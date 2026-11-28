@@ -566,3 +566,57 @@ def test_offer_detail_shows_totals_footer_without_line_total_column(
     assert "Uygulanan Komisyon" in detail.text
     assert "Komisyon Sonrası" in detail.text
     assert "Toplam Kampanya Hakedişi" in detail.text
+
+
+def test_offer_detail_shows_note(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    note = "Müşteri 3 gün içinde teslim alacak; montaj randevusu aranacak."
+    created = client.post(
+        "/offers",
+        data={
+            "customer_name": "Notlu Müşteri",
+            "note": note,
+            "payment_type": "cash",
+            "dealer_discount_percent": "10",
+            "product_id": str(product.id),
+            "quantity": "1",
+            "campaign_id": "",
+            "gift_present": "",
+            "unit_price_cash": "",
+            "unit_price_card": "",
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    detail = client.get(created.headers["location"])
+    assert detail.status_code == 200
+    assert "Teklif Notu" in detail.text
+    assert note in detail.text
+    assert 'class="offer-note-text"' in detail.text
+
+
+def test_offer_detail_hides_note_panel_when_empty(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    created = client.post(
+        "/offers",
+        data={
+            "customer_name": "Notsuz Müşteri",
+            "payment_type": "cash",
+            "dealer_discount_percent": "10",
+            "product_id": str(product.id),
+            "quantity": "1",
+            "campaign_id": "",
+            "gift_present": "",
+            "unit_price_cash": "",
+            "unit_price_card": "",
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    detail = client.get(created.headers["location"])
+    assert detail.status_code == 200
+    assert "Teklif Notu" not in detail.text

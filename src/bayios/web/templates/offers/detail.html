@@ -86,6 +86,20 @@
   </div>
 </div>
 
+{% if offer.note %}
+<section class="panel" style="margin-bottom: 16px;">
+  <div class="panel-header">
+    <div>
+      <h2>Teklif Notu</h2>
+      <p>Teklifle birlikte kaydedilen müşteri notu.</p>
+    </div>
+  </div>
+  <div class="panel-body">
+    <p class="offer-note-text">{{ offer.note }}</p>
+  </div>
+</section>
+{% endif %}
+
 <div class="dashboard-grid" style="margin-bottom: 16px;">
   <section class="panel">
     <div class="panel-header">

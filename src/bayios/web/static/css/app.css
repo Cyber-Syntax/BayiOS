@@ -2552,6 +2552,13 @@ table.products-table input[type="checkbox"],
   font-size: 12px;
 }
 .profit-total strong { color: var(--ink-strong); font-family: var(--font-mono); }
+.offer-note-text {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .product-price-section .accordion-body { padding-top: 12px; }
 .product-campaigns-section .campaign-card { padding: 10px 0; }
 .product-campaigns-section .campaign-body { margin-top: 6px; gap: 6px; }
