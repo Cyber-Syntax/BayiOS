@@ -187,6 +187,11 @@
     </div>
     {% if profit_summary.lines %}
     <div class="profit-total">
+      <span>Toplam Satış: <strong>{{ profit_summary.total_sale_price | tr_money }} TL</strong></span>
+      <span>Uygulanan Komisyon: <strong>{% if profit_summary.commission_percent is not none %}{{ profit_summary.commission_percent | tr_percent }}{% else %}Değişken{% endif %}</strong> · <strong>{{ profit_summary.total_commission_amount | tr_money }} TL</strong></span>
+      <span>Komisyon Sonrası: <strong>{{ profit_summary.total_net_after_commission | tr_money }} TL</strong></span>
+      <span>Toplam Kampanya Hakedişi: <strong>{{ profit_summary.total_campaign_share | tr_money }} TL</strong></span>
+      {% if ns.has_oliz %}<span>Toplam Oliz Hakedişi: <strong>{{ profit_summary.total_oliz_share | tr_money }} TL</strong></span>{% endif %}
       <span>Toplam Gelir: <strong>{{ profit_summary.total_revenue | tr_money }} TL</strong></span>
       <span>Toplam Maliyet: <strong>{{ profit_summary.total_cost | tr_money }} TL</strong></span>
       <span>Toplam Kâr: <strong>{{ profit_summary.total_profit | tr_money }} TL</strong></span>
@@ -208,7 +213,7 @@
       <table class="data-table mobile-cards offer-lines-table">
         <thead>
           <tr>
-            <th>Ürün</th><th>Adet</th><th class="hide-mobile">Normal</th>{% if ns.has_oliz %}<th class="hide-mobile">Oliz</th>{% endif %}<th class="hide-mobile">Kampanya</th><th class="hide-mobile">Taban</th><th>Nakit</th><th>Kart</th><th>Satır Toplamı</th>
+            <th>Ürün</th><th>Adet</th><th class="hide-mobile">Normal</th>{% if ns.has_oliz %}<th class="hide-mobile">Oliz</th>{% endif %}<th class="hide-mobile">Kampanya</th><th class="hide-mobile">Taban</th><th>Nakit</th><th>Kart</th>
           </tr>
         </thead>
         <tbody>
@@ -227,14 +232,23 @@
             <td class="hide-mobile mono" data-label="Taban">{{ item.base_price_used | tr_money }}</td>
             <td class="mono" data-label="Nakit"><strong>{{ item.unit_price_cash | tr_money }}</strong></td>
             <td class="mono" data-label="Kart"><strong>{{ item.unit_price_card | tr_money }}</strong></td>
-            <td class="mono" data-label="Satır Toplamı">{{ item.line_total_cash | tr_money }} / {{ item.line_total_card | tr_money }}</td>
           </tr>
           {% else %}
-          <tr><td colspan="{{ 9 if ns.has_oliz else 8 }}"><div class="table-empty"><strong>Teklif satırı yok</strong><p>Sepete ürün ekleyin.</p></div></td></tr>
+          <tr><td colspan="{{ 8 if ns.has_oliz else 7 }}"><div class="table-empty"><strong>Teklif satırı yok</strong><p>Sepete ürün ekleyin.</p></div></td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    {% if detail.items %}
+    <div class="profit-total" style="padding: 12px 16px 16px; margin-top: 0;">
+      <span>Toplam Adet: <strong>{{ display_totals.total_quantity }}</strong></span>
+      <span>Normal Toplam: <strong>{{ display_totals.regular_total | tr_money }} TL</strong></span>
+      {% if ns.has_oliz %}<span>Oliz Toplam: <strong>{{ display_totals.oliz_total | tr_money }} TL</strong></span>{% endif %}
+      <span>Taban Toplam: <strong>{{ display_totals.base_total | tr_money }} TL</strong></span>
+      <span>Nakit Toplam: <strong>{{ offer.cash_total | tr_money }} TL</strong></span>
+      <span>Kart Toplam: <strong>{{ offer.card_total | tr_money }} TL</strong></span>
+    </div>
+    {% endif %}
   </div>
 </section>
 

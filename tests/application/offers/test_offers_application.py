@@ -833,3 +833,38 @@ def test_manual_totals_are_split_across_multiple_lines() -> None:
     detail = get_offer_detail(uow, offer_id)
     assert detail is not None
     assert build_offer_profit_summary(detail).manual_adjustment == Decimal("0.00")
+
+
+def test_profit_summary_exposes_offer_totals() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="Buzdolabı",
+        name_normalized="buzdolabi",
+        regular_price=Decimal("10000.00"),
+        cost_price=Decimal("8000.00"),
+        physical_stock=1,
+    )
+    uow.products.add(product)
+
+    offer_id = create_offer(
+        uow,
+        OfferInput(
+            customer_name="Toplam Müşterisi",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 2),),
+        ),
+    )
+    detail = get_offer_detail(uow, offer_id)
+    assert detail is not None
+
+    summary = build_offer_profit_summary(detail)
+
+    assert summary.total_sale_price == Decimal("18000.00")
+    assert summary.total_net_after_commission == Decimal("18000.00")
+    assert summary.total_campaign_share == Decimal("0.00")
+    assert summary.total_oliz_share == Decimal("0.00")
+    assert summary.total_commission_amount == Decimal("0.00")
+    assert summary.commission_percent == Decimal(0)

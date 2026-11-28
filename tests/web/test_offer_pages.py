@@ -516,3 +516,53 @@ def test_offer_json_import_preview_accepts_exported_payload(
     assert preview.status_code == 200
     assert "Teklif JSON İçe Aktarma Önizlemesi" in preview.text
     assert "JSON Müşterisi" in preview.text
+
+
+def test_offer_form_has_pos_value_fields(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    form = client.get(f"/offers/new?product_id={product.id}")
+
+    assert form.status_code == 200
+    assert "Hedef Nihai Fiyat" in form.text
+    assert "POS Kampanya Oranı" in form.text
+    assert "POS Değeri" in form.text
+    assert "POS Sabit İndirim" in form.text
+    assert "POS Toplamı" in form.text
+    assert "Toplam POS Değeri" in form.text
+    assert '"pos_campaign_percent": 10' in form.text
+
+
+def test_offer_detail_shows_totals_footer_without_line_total_column(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    created = client.post(
+        "/offers",
+        data={
+            "customer_name": "Toplam Müşterisi",
+            "payment_type": "cash",
+            "dealer_discount_percent": "10",
+            "product_id": str(product.id),
+            "quantity": "2",
+            "campaign_id": "",
+            "gift_present": "",
+            "unit_price_cash": "",
+            "unit_price_card": "",
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    detail = client.get(created.headers["location"])
+    assert detail.status_code == 200
+    assert "Satır Toplamı" not in detail.text
+    assert "Toplam Adet" in detail.text
+    assert "Normal Toplam" in detail.text
+    assert "Taban Toplam" in detail.text
+    assert "Nakit Toplam" in detail.text
+    assert "Kart Toplam" in detail.text
+    assert "Toplam Satış" in detail.text
+    assert "Uygulanan Komisyon" in detail.text
+    assert "Komisyon Sonrası" in detail.text
+    assert "Toplam Kampanya Hakedişi" in detail.text

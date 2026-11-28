@@ -231,6 +231,26 @@ def summarize_offer(
     )
 
 
+def pos_value_for_target(
+    target: Decimal,
+    percent: Decimal,
+    fixed: Decimal = ZERO,
+) -> Decimal:
+    """Return the pre-discount value to enter into the POS for a target price.
+
+    The POS applies fixed and percent to the entered value, so the customer
+    pays entered * (1 - percent / 100) - fixed. Inverse:
+    entered = (target + fixed) * 100 / (100 - percent).
+    """
+    if target < ZERO:
+        raise ValueError("Hedef fiyat negatif olamaz.")
+    if fixed < ZERO:
+        raise ValueError("POS sabit indirimi negatif olamaz.")
+    if percent < ZERO or percent >= HUNDRED:
+        raise ValueError("POS kampanya oranı %0 ile %100 arasında olmalıdır.")
+    return quantize_money((target + fixed) * HUNDRED / (HUNDRED - percent))
+
+
 def can_transition_status(
     current: OfferStatus, target: OfferStatus
 ) -> bool:

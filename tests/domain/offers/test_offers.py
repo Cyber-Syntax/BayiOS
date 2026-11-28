@@ -10,6 +10,7 @@ from bayios.domain.offers import (
     OfferStatus,
     PaymentType,
     ensure_status_transition,
+    pos_value_for_target,
     quote_offer_item,
     summarize_offer,
 )
@@ -142,3 +143,24 @@ def test_missing_base_price_returns_warning() -> None:
     assert quote.base_price is None
     assert quote.unit_price_cash is None
     assert quote.warnings
+
+
+def test_pos_value_for_target_inverts_percent_discount() -> None:
+    assert pos_value_for_target(Decimal("5000.00"), Decimal(10)) == Decimal("5555.56")
+    assert pos_value_for_target(Decimal("5000.00"), Decimal(15)) == Decimal("5882.35")
+    assert pos_value_for_target(Decimal("5000.00"), Decimal(0)) == Decimal("5000.00")
+    assert pos_value_for_target(
+        Decimal("35000.00"), Decimal(0), Decimal("2000.00")
+    ) == Decimal("37000.00")
+    assert pos_value_for_target(
+        Decimal("35000.00"), Decimal(10), Decimal("2000.00")
+    ) == Decimal("41111.11")
+
+
+def test_pos_value_for_target_rejects_invalid_percent() -> None:
+    with pytest.raises(ValueError):
+        pos_value_for_target(Decimal("5000.00"), Decimal(100))
+    with pytest.raises(ValueError):
+        pos_value_for_target(Decimal("5000.00"), Decimal(-1))
+    with pytest.raises(ValueError):
+        pos_value_for_target(Decimal("5000.00"), Decimal(10), Decimal(-1))

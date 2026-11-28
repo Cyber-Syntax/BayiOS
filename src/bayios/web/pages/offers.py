@@ -525,6 +525,10 @@ def _item_from_payload(
         "company_discount": selected.get("discount_amount"),
         "company_share": selected.get("share_amount"),
         "is_basket": bool(selected.get("is_basket")),
+        "has_campaign": bool(selected.get("campaign_id")),
+        "target_price": "",
+        "pos_campaign_percent": 10,
+        "pos_fixed_discount": 0,
     }
 
 
@@ -676,6 +680,7 @@ def _detail_initial_items(
                 company_share = Decimal(0)
         base["campaign_id"] = campaign_id
         base["campaign_name"] = campaign_name
+        base["has_campaign"] = bool(campaign_name) and campaign_name != "Oliz"
         base["campaign_price"] = (
             str(campaign_price) if campaign_price is not None else None
         )
@@ -754,20 +759,33 @@ def _offer_external_ids(
     }
 
 
-def _offer_display_totals(detail: object) -> dict[str, Decimal]:
+def _offer_display_totals(detail: object) -> dict[str, object]:
     offer = detail.offer
+    items = getattr(detail, "items", ())
+    base_total = quantize_money(
+        sum(
+            (
+                (item.base_price_used or Decimal(0)) * item.quantity
+                for item in items
+            ),
+            Decimal(0),
+        )
+    )
+    total_quantity = sum(item.quantity for item in items)
     if getattr(offer, "pricing_version", "legacy") == "v2":
         return {
             "regular_total": offer.regular_total,
             "oliz_total": offer.oliz_total,
             "company_discount_total": offer.company_discount_total,
             "cost_total": offer.cost_total,
+            "base_total": base_total,
+            "total_quantity": total_quantity,
         }
     regular_total = Decimal(0)
     oliz_total = Decimal(0)
     company_discount_total = Decimal(0)
     cost_total = Decimal(0)
-    for item in detail.items:
+    for item in items:
         quantity = item.quantity
         if item.regular_price_snapshot is not None:
             regular_total += item.regular_price_snapshot * quantity
@@ -788,6 +806,8 @@ def _offer_display_totals(detail: object) -> dict[str, Decimal]:
         "oliz_total": quantize_money(oliz_total),
         "company_discount_total": quantize_money(company_discount_total),
         "cost_total": quantize_money(cost_total),
+        "base_total": base_total,
+        "total_quantity": total_quantity,
     }
 
 

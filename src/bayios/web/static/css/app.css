@@ -1509,6 +1509,39 @@ table.products-table input[type="checkbox"],
   .offer-line-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .offer-line { padding: 10px; }
 }
+.offer-line-pos {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+.offer-line-pos .form-group { margin-bottom: 0; }
+.offer-line-pos .form-control { min-height: 36px; padding: 6px 8px; font-size: 12px; }
+.basket-pos-panel {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-3);
+}
+.basket-pos-panel h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--ink-strong);
+}
+.basket-pos-panel .form-group { margin-bottom: 0; }
+.basket-pos-panel .form-control { min-height: 36px; padding: 6px 8px; font-size: 12px; }
+.pos-value {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-3);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
 
 /* Product picker (row add pattern) */
 .picker-list { display: grid; gap: 6px; }

@@ -174,6 +174,12 @@ class OfferProfitSummary:
     margin_percent: Decimal | None
     has_missing_cost: bool
     manual_adjustment: Decimal = Decimal(0)
+    total_sale_price: Decimal = Decimal(0)
+    total_net_after_commission: Decimal = Decimal(0)
+    total_campaign_share: Decimal = Decimal(0)
+    total_oliz_share: Decimal = Decimal(0)
+    total_commission_amount: Decimal = Decimal(0)
+    commission_percent: Decimal | None = None
 
 
 def build_offer_line_analyses(
@@ -368,6 +374,23 @@ def build_offer_profit_summary(detail: OfferDetail) -> OfferProfitSummary:
         if total_revenue and not has_missing_cost
         else None
     )
+    total_sale_price = quantize_money(line_sales_total)
+    total_net_after_commission = quantize_money(
+        sum((line.net_after_commission for line in lines), Decimal(0))
+    )
+    total_campaign_share = quantize_money(
+        sum((line.campaign_share for line in lines), Decimal(0))
+    )
+    total_oliz_share = quantize_money(
+        sum((line.oliz_share for line in lines), Decimal(0))
+    )
+    total_commission_amount = quantize_money(
+        total_sale_price - total_net_after_commission
+    )
+    commission_rates = {line.commission_percent for line in lines}
+    commission_percent = (
+        next(iter(commission_rates)) if len(commission_rates) == 1 else None
+    )
     return OfferProfitSummary(
         lines=tuple(lines),
         total_revenue=quantize_money(total_revenue),
@@ -376,6 +399,12 @@ def build_offer_profit_summary(detail: OfferDetail) -> OfferProfitSummary:
         margin_percent=margin,
         has_missing_cost=has_missing_cost,
         manual_adjustment=manual_adjustment,
+        total_sale_price=total_sale_price,
+        total_net_after_commission=total_net_after_commission,
+        total_campaign_share=total_campaign_share,
+        total_oliz_share=total_oliz_share,
+        total_commission_amount=total_commission_amount,
+        commission_percent=commission_percent,
     )
 
 

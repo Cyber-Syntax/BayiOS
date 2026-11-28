@@ -5,7 +5,7 @@
 {% block body_class %}no-tabbar{% endblock %}
 {% block mobile_nav %}{% endblock %}
 {% block content %}
-<div x-data='{ ...offerBuilder({{ initial_items | tojson }}), paymentType: {{ values.payment_type | tojson }}, cashTotalOverride: {{ values.cash_total_override | tojson }}, cardTotalOverride: {{ values.card_total_override | tojson }} }'>
+<div x-data='{ ...offerBuilder({{ initial_items | tojson }}), paymentType: {{ values.payment_type | tojson }}, cashTotalOverride: {{ values.cash_total_override | tojson }}, cardTotalOverride: {{ values.card_total_override | tojson }}, posTotalTarget: "", posTotalPercent: "", posTotalFixed: "" }'>
 
   <div class="page-header">
     <div class="page-heading">
@@ -111,6 +111,30 @@
                 </div>
                 <button type="button" class="btn btn-sm btn-danger" @click="remove(index)" title="Satırı çıkar">{{ icon("trash", "icon icon-sm") }}<span class="sr-only">Satırı çıkar</span></button>
               </div>
+              <div class="offer-line-pos" x-show="item.has_campaign || item.oliz_price" x-cloak>
+                <div class="form-grid-3">
+                  <div class="form-group">
+                    <label>Hedef Nihai Fiyat (TL)</label>
+                    <input type="text" name="target_price" class="form-control" inputmode="decimal" placeholder="örn: 5000" x-model="item.target_price">
+                  </div>
+                  <div class="form-group">
+                    <label>POS Kampanya Oranı (%)</label>
+                    <input type="number" name="pos_campaign_percent" class="form-control" min="0" max="99.99" step="0.01" inputmode="decimal" x-model="item.pos_campaign_percent">
+                  </div>
+                  <div class="form-group">
+                    <label>POS Sabit İndirim (TL)</label>
+                    <input type="text" name="pos_fixed_discount" class="form-control" inputmode="decimal" placeholder="0" x-model="item.pos_fixed_discount">
+                  </div>
+                  <div class="form-group">
+                    <label>POS Değeri (Birim)</label>
+                    <div class="pos-value" x-text="posValue(item) ? formatMoney(posValue(item)) + ' TL' : '—'"></div>
+                  </div>
+                  <div class="form-group">
+                    <label>POS Toplamı</label>
+                    <div class="pos-value" x-text="posTotal(item) ? formatMoney(posTotal(item)) + ' TL' : '—'"></div>
+                  </div>
+                </div>
+              </div>
             </div>
           </template>
           <div x-show="items.length === 0" class="empty-state">
@@ -203,6 +227,29 @@
         <p class="form-hint" style="margin: 6px 0 12px;">Manuel toplam satır fiyatlarına orantılı dağıtılır; yuvarlama artığı kâr özetinde gösterilir.</p>
 
         {{ basket_totals(none, false) }}
+
+        <div class="basket-pos-panel" x-show="items.length > 0">
+          <h3>POS Değeri (Toplam)</h3>
+          <p class="form-hint" style="margin: 0 0 10px;">Tüm sepet için hedef ve toplam indirim gir; POS'a girilecek toplam değeri gör.</p>
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label>Toplam Hedef Fiyat (TL)</label>
+              <input type="text" name="pos_total_target" class="form-control" inputmode="decimal" placeholder="örn: 165000" x-model="posTotalTarget">
+            </div>
+            <div class="form-group">
+              <label>Toplam POS Oranı (%)</label>
+              <input type="number" name="pos_total_percent" class="form-control" min="0" max="99.99" step="0.01" inputmode="decimal" placeholder="0" x-model="posTotalPercent">
+            </div>
+            <div class="form-group">
+              <label>Toplam POS Sabit İndirim (TL)</label>
+              <input type="text" name="pos_total_fixed" class="form-control" inputmode="decimal" placeholder="0" x-model="posTotalFixed">
+            </div>
+            <div class="form-group">
+              <label>Toplam POS Değeri</label>
+              <div class="pos-value" x-text="basketPosValue() ? formatMoney(basketPosValue()) + ' TL' : '—'"></div>
+            </div>
+          </div>
+        </div>
 
         <div id="offer-basket-preview"
              hx-post="/offers/basket-preview"
@@ -315,9 +362,14 @@
         company_discount: item.company_discount || '0',
         company_share: item.company_share || '0',
         is_basket: item.is_basket || false,
+        has_campaign: item.has_campaign || false,
+        target_price: item.target_price || '',
+        pos_campaign_percent: item.pos_campaign_percent ?? 10,
+        pos_fixed_discount: item.pos_fixed_discount ?? 0,
         key: (item.product_id || item.product_name) + '-' + index + '-' + Date.now(),
       })),
       init() {
+        this.items.forEach((item) => this.syncPosDefaults(item));
         this.$nextTick(() => this.notifyChange());
       },
       addProduct(payload) {
@@ -345,8 +397,13 @@
           company_discount: selected.discount_amount || '0',
           company_share: selected.share_amount || '0',
           is_basket: selected.is_basket || false,
+          has_campaign: !!(selected.campaign_id),
+          target_price: '',
+          pos_campaign_percent: 10,
+          pos_fixed_discount: 0,
           key: payload.product_id + '-' + Date.now(),
         });
+        this.syncPosDefaults(this.items[this.items.length - 1]);
         this.$nextTick(() => {
           this.recalculateUnitPrices();
           this.notifyChange();
@@ -456,6 +513,8 @@
         item.company_discount = preview.discount_amount || '0';
         item.company_share = preview.share_amount || '0';
         item.is_basket = preview.is_basket || false;
+        item.has_campaign = !!(preview.campaign_id);
+        this.syncPosDefaults(item);
         this.recalculateUnitPrices();
       },
       campaignEffect(item) {
@@ -469,6 +528,63 @@
         if (item.discount_type === 'special_price') return 'özel fiyat';
         if (item.gift_description) return item.gift_description;
         return '';
+      },
+      posValue(item) {
+        const target = this.parseMoney(item.target_price);
+        const percent = this.parseMoney(item.pos_campaign_percent) ?? 0;
+        const fixed = this.parseMoney(item.pos_fixed_discount) ?? 0;
+        if (target === null || target <= 0) return '';
+        if (fixed < 0 || percent < 0 || percent >= 100) return '';
+        const raw = (target + fixed) / (1 - percent / 100);
+        return (Math.round((raw + Number.EPSILON) * 100) / 100).toFixed(2);
+      },
+      posTotal(item) {
+        const unit = this.posValue(item);
+        if (unit === '') return '';
+        const quantity = Number(item.quantity) || 1;
+        return (Math.round((Number(unit) * quantity + Number.EPSILON) * 100) / 100).toFixed(2);
+      },
+      basketPosValue() {
+        const target = this.parseMoney(this.posTotalTarget);
+        const percent = this.parseMoney(this.posTotalPercent) ?? 0;
+        const fixed = this.parseMoney(this.posTotalFixed) ?? 0;
+        if (target === null || target <= 0) return '';
+        if (fixed < 0 || percent < 0 || percent >= 100) return '';
+        const raw = (target + fixed) / (1 - percent / 100);
+        return (Math.round((raw + Number.EPSILON) * 100) / 100).toFixed(2);
+      },
+      selectedPreview(item) {
+        const key = item.campaign_id === '' ? 'none' : item.campaign_id;
+        return item.previews[key] || item.previews.auto || item.previews.none || {};
+      },
+      syncPosDefaults(item) {
+        const preview = this.selectedPreview(item);
+        const regular = this.parseMoney(item.regular_price);
+        const oliz = this.parseMoney(item.oliz_price);
+        const price = this.parseMoney(preview.price);
+        const discountType = preview.discount_type || '';
+        const discountValue = this.parseMoney(preview.discount_value);
+        if (discountType === 'percent' && discountValue !== null) {
+          item.pos_campaign_percent = discountValue;
+          item.pos_fixed_discount = 0;
+        } else if (discountType === 'fixed_amount' && discountValue !== null) {
+          item.pos_campaign_percent = 0;
+          item.pos_fixed_discount = discountValue;
+        } else if (discountType === 'special_price' && regular !== null && price !== null) {
+          item.pos_campaign_percent = 0;
+          item.pos_fixed_discount = Math.max(0, regular - price);
+        } else if (regular !== null && oliz !== null && regular > oliz) {
+          item.pos_campaign_percent = 0;
+          item.pos_fixed_discount = regular - oliz;
+        } else {
+          item.pos_campaign_percent = 0;
+          item.pos_fixed_discount = 0;
+        }
+      },
+      parseMoney(value) {
+        if (value === null || value === undefined || String(value).trim() === '') return null;
+        const number = Number(String(value).replace(',', '.'));
+        return Number.isFinite(number) ? number : null;
       },
       formatMoney(value) {
         if (value === null || value === undefined || value === '') return '—';
