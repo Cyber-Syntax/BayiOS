@@ -552,13 +552,10 @@ def _per_line_benefit(
     campaign: BasketCampaign, line: BasketLine
 ) -> LineBenefit | None:
     contract = campaign.contract
-    links = contract.explicit_benefit_links
-    if links:
-        links = tuple(
-            link for link in links if link.applies_per_unit is not False
-        )
-    else:
-        links = contract.legacy_benefit_links
+    links = contract.explicit_benefit_links or contract.legacy_benefit_links
+    links = tuple(
+        link for link in links if link.applies_per_unit is not False
+    )
     matches = [link for link in links if _link_matches_line(link, line)]
     if not matches:
         return None

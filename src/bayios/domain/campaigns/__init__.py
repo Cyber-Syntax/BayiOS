@@ -306,9 +306,10 @@ class CampaignContract:
 
     @property
     def one_time_links(self) -> tuple[CampaignProductLink, ...]:
+        links = self.explicit_benefit_links or self.legacy_benefit_links
         return tuple(
             link
-            for link in self.explicit_benefit_links
+            for link in links
             if link.applies_per_unit is False
         )
 

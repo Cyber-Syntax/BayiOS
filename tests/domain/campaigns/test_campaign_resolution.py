@@ -180,6 +180,48 @@ def test_climate_and_dryer_do_not_add_two_basket_discounts() -> None:
     assert _total(resolution.lines) == Decimal("27700.00")
 
 
+def _legacy_one_time_campaign() -> CampaignContract:
+    return CampaignContract(
+        name="Sepet İndirimi",
+        campaign_type=CampaignType.PRODUCT_DISCOUNT,
+        starts_at=NOW,
+        ends_at=NOW,
+        base_price_type=BasePriceType.REGULAR,
+        discount_type=DiscountType.FIXED_AMOUNT,
+        discount_value=Decimal(100),
+        products=(
+            CampaignProductLink(
+                None,
+                "Kurutma Makinesi",
+                ProductRelationType.BENEFIT,
+                category_id="cat-kurutma",
+                applies_per_unit=False,
+            ),
+        ),
+    )
+
+
+def test_legacy_one_time_link_is_exposed_as_one_time() -> None:
+    contract = _legacy_one_time_campaign()
+    assert contract.explicit_benefit_links == ()
+    assert len(contract.legacy_benefit_links) == 1
+    assert len(contract.one_time_links) == 1
+    assert [link.applies_per_unit for link in contract.one_time_links] == [False]
+
+
+def test_legacy_one_time_link_is_allocated_once_not_per_unit() -> None:
+    lines = [
+        BasketLine("l4", "p4", "cat-kurutma", 2, Decimal(35699), None),
+    ]
+    resolution = resolve_basket(lines, _campaigns(_legacy_one_time_campaign()))
+    benefit = resolution.lines["l4"]
+    assert benefit.campaign_name == "Sepet İndirimi"
+    assert benefit.is_flat_allocation is True
+    # Fixed 100 is allocated once across quantity 2 => 50 per unit, not 100.
+    assert benefit.unit_discount == Decimal("50.00")
+    assert benefit.unit_discount * 2 == Decimal("100.00")
+
+
 def _gift_campaign() -> CampaignContract:
     return CampaignContract(
         name="World Çay Makinesi",
