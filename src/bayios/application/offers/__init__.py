@@ -1533,6 +1533,8 @@ def _update_offer_in_uow(
 ) -> uuid.UUID:
     actor = actor or ActorContext()
     now = datetime.now(UTC)
+    if not data.items:
+        raise ValidationError("En az bir ürün satırı gereklidir.")
     if not (Decimal(0) <= data.dealer_discount_percent <= Decimal(100)):
         raise ValidationError("Kart bayi indirimi %0 ile %100 arasında olmalıdır.")
     if not (

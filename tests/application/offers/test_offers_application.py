@@ -891,3 +891,36 @@ def test_profit_summary_exposes_offer_totals() -> None:
     assert summary.total_oliz_share == Decimal("0.00")
     assert summary.total_commission_amount == Decimal("0.00")
     assert summary.commission_percent == Decimal(0)
+
+
+def test_update_offer_rejects_empty_items_without_erasing_lines() -> None:
+    uow, product_id = _active_card_uow()
+    offer_id = create_offer(
+        uow,
+        OfferInput(
+            customer_name="Boş Teklif",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product_id, 1),),
+        ),
+    )
+    before = list(uow.offers.get_items(offer_id))
+    assert len(before) == 1
+
+    with pytest.raises(ValidationError, match="En az bir ürün satırı gereklidir"):
+        update_offer(
+            uow,
+            offer_id,
+            OfferInput(
+                customer_name="Boş Teklif",
+                customer_phone=None,
+                payment_type=PaymentType.CASH,
+                dealer_discount_percent=Decimal(10),
+                items=(),
+            ),
+        )
+
+    after = list(uow.offers.get_items(offer_id))
+    assert len(after) == 1
+    assert after[0].product_id == before[0].product_id
