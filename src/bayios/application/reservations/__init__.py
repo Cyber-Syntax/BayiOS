@@ -220,6 +220,34 @@ def create_reservation(
     note: str | None = None,
     actor: ActorContext | None = None,
 ) -> ReservationView:
+    with uow:
+        view = _create_reservation_in_uow(
+            uow,
+            customer_name=customer_name,
+            items=items,
+            reservation_date=reservation_date,
+            note=note,
+            actor=actor,
+        )
+        uow.commit()
+        return view
+
+
+def _create_reservation_in_uow(
+    uow: UnitOfWork,
+    *,
+    customer_name: str,
+    items: Sequence[NewReservationItem],
+    reservation_date: datetime | None = None,
+    note: str | None = None,
+    actor: ActorContext | None = None,
+) -> ReservationView:
+    """Build and stage a reservation (rows + events) in the caller's UoW.
+
+    Does not open a transaction and does not commit; the caller owns the commit
+    boundary so the reservation can be created atomically together with other
+    writes (e.g. linking an offer's converted_reservation_id).
+    """
     actor = actor or ActorContext()
     clean_name = customer_name.strip()
     if not clean_name:
@@ -236,74 +264,72 @@ def create_reservation(
     now = datetime.now(UTC)
     moment = _ensure_utc(reservation_date) if reservation_date else now
 
-    with uow:
-        products = {
-            product.id: product
-            for product in uow.products.get_by_ids(list(requested))
-        }
-        missing = [product_id for product_id in requested if product_id not in products]
-        if missing:
-            raise ValidationError(
-                f"{len(missing)} ürün bulunamadı; rezervasyon oluşturulmadı."
-            )
+    products = {
+        product.id: product
+        for product in uow.products.get_by_ids(list(requested))
+    }
+    missing = [product_id for product_id in requested if product_id not in products]
+    if missing:
+        raise ValidationError(
+            f"{len(missing)} ürün bulunamadı; rezervasyon oluşturulmadı."
+        )
 
-        reservation = ReservationRow(
+    reservation = ReservationRow(
+        id=uuid.uuid4(),
+        customer_name=clean_name,
+        reservation_date=moment,
+        reminder_due_at=initial_reminder_due(
+            moment, _reminder_months_in_uow(uow)
+        ),
+        reminder_status=ReminderStatus.PENDING.value,
+        note=note,
+        created_by_name=actor.worker_name,
+        created_by_device=actor.device_name,
+    )
+    uow.reservations.add(reservation)
+
+    lines = [
+        ReservationItemRow(
             id=uuid.uuid4(),
-            customer_name=clean_name,
-            reservation_date=moment,
-            reminder_due_at=initial_reminder_due(
-                moment, _reminder_months_in_uow(uow)
-            ),
-            reminder_status=ReminderStatus.PENDING.value,
-            note=note,
-            created_by_name=actor.worker_name,
-            created_by_device=actor.device_name,
+            reservation_id=reservation.id,
+            product_id=product_id,
+            product_name_snapshot=products[product_id].name,
+            quantity=quantity,
+            delivered_quantity=0,
+            cancelled_quantity=0,
+            status=ReservationStatus.RESERVED.value,
         )
-        uow.reservations.add(reservation)
+        for product_id, quantity in requested.items()
+    ]
+    uow.reservations.add_items(lines)
 
-        lines = [
-            ReservationItemRow(
-                id=uuid.uuid4(),
-                reservation_id=reservation.id,
-                product_id=product_id,
-                product_name_snapshot=products[product_id].name,
-                quantity=quantity,
-                delivered_quantity=0,
-                cancelled_quantity=0,
-                status=ReservationStatus.RESERVED.value,
-            )
-            for product_id, quantity in requested.items()
-        ]
-        uow.reservations.add_items(lines)
-
-        events = [
-            _new_event(
-                line,
-                old_status=None,
-                new_status=ReservationStatus.RESERVED,
-                quantity_delta=None,
-                note="Rezervasyon oluşturuldu",
-                actor=actor,
-                event_at=now,
-            )
-            for line in lines
-        ]
-        for event in events:
-            uow.reservations.add_event(event)
-        uow.commit()
-
-        return _build_view(
-            reservation,
-            lines,
-            events,
-            (),
-            now,
-            external_ids={
-                product_id: product.external_id
-                for product_id, product in products.items()
-                if product.external_id
-            },
+    events = [
+        _new_event(
+            line,
+            old_status=None,
+            new_status=ReservationStatus.RESERVED,
+            quantity_delta=None,
+            note="Rezervasyon oluşturuldu",
+            actor=actor,
+            event_at=now,
         )
+        for line in lines
+    ]
+    for event in events:
+        uow.reservations.add_event(event)
+
+    return _build_view(
+        reservation,
+        lines,
+        events,
+        (),
+        now,
+        external_ids={
+            product_id: product.external_id
+            for product_id, product in products.items()
+            if product.external_id
+        },
+    )
 
 
 def get_reservation_detail(

@@ -18,7 +18,7 @@ from bayios.application.errors import NotFoundError, ValidationError
 from bayios.application.ports.unit_of_work import UnitOfWork
 from bayios.application.reservations import (
     NewReservationItem,
-    create_reservation,
+    _create_reservation_in_uow,
     deliver_item,
 )
 from bayios.domain.campaigns import PaymentContext
@@ -1726,7 +1726,7 @@ def convert_offer_to_reservation(
 ) -> uuid.UUID:
     actor = actor or ActorContext()
     with uow:
-        offer = uow.offers.get(offer_id)
+        offer = uow.offers.get_for_update(offer_id)
         if offer is None:
             raise NotFoundError("Teklif bulunamadı.")
         if offer.converted_reservation_id is not None:
@@ -1746,19 +1746,16 @@ def convert_offer_to_reservation(
         customer_name = offer.customer_name or "Teklif müşterisi"
         note = f"Teklif #{offer.offer_number} dönüşümü"
 
-    view = create_reservation(
-        uow,
-        customer_name=customer_name,
-        items=reservation_items,
-        note=note,
-        actor=actor,
-    )
-    with uow:
-        offer = uow.offers.get_for_update(offer_id)
-        if offer is not None:
-            offer.converted_reservation_id = view.id
-            uow.offers.save(offer)
-            uow.commit()
+        view = _create_reservation_in_uow(
+            uow,
+            customer_name=customer_name,
+            items=reservation_items,
+            note=note,
+            actor=actor,
+        )
+        offer.converted_reservation_id = view.id
+        uow.offers.save(offer)
+        uow.commit()
     return view.id
 
 
@@ -1770,7 +1767,9 @@ def reserve_offer(
     """Create a reservation from an offer and mark the offer accepted.
 
     This is the quick path from the offer detail screen. It is idempotent: an
-    offer that already has a converted reservation returns the same id.
+    offer that already has a converted reservation returns the same id. The
+    offer row is locked for the whole transaction, so concurrent clicks cannot
+    create more than one reservation.
     """
     actor = actor or ActorContext()
     with uow:
@@ -1799,34 +1798,32 @@ def reserve_offer(
         offer_number = offer.offer_number
         note = f"Teklif #{offer_number} rezervasyonu"
 
-    view = create_reservation(
-        uow,
-        customer_name=customer_name,
-        items=reservation_items,
-        note=note,
-        actor=actor,
-    )
-    with uow:
-        offer = uow.offers.get_for_update(offer_id)
-        if offer is not None:
-            offer.converted_reservation_id = view.id
-            if offer.status != OfferStatus.ACCEPTED.value:
-                old_status = offer.status
-                offer.status = OfferStatus.ACCEPTED.value
-                uow.offers.add_history(
-                    OfferHistory(
-                        id=uuid.uuid4(),
-                        offer_id=offer.id,
-                        old_status=old_status,
-                        new_status=OfferStatus.ACCEPTED.value,
-                        note=f"Rezervasyon açıldı: #{view.reservation_number}",
-                        changed_at=datetime.now(UTC),
-                        changed_by_name=actor.worker_name,
-                        changed_by_device=actor.device_name,
-                    )
+        view = _create_reservation_in_uow(
+            uow,
+            customer_name=customer_name,
+            items=reservation_items,
+            note=note,
+            actor=actor,
+        )
+
+        offer.converted_reservation_id = view.id
+        if offer.status != OfferStatus.ACCEPTED.value:
+            old_status = offer.status
+            offer.status = OfferStatus.ACCEPTED.value
+            uow.offers.add_history(
+                OfferHistory(
+                    id=uuid.uuid4(),
+                    offer_id=offer.id,
+                    old_status=old_status,
+                    new_status=OfferStatus.ACCEPTED.value,
+                    note=f"Rezervasyon açıldı: #{view.reservation_number}",
+                    changed_at=datetime.now(UTC),
+                    changed_by_name=actor.worker_name,
+                    changed_by_device=actor.device_name,
                 )
-            uow.offers.save(offer)
-            uow.commit()
+            )
+        uow.offers.save(offer)
+        uow.commit()
     return view.id
 
 
