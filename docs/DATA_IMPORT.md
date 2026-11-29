@@ -94,7 +94,7 @@ Kullanıcıya gösterilen tüm metinler Türkçedir; teknik hata ayrıntıları 
 
 - Kampanya kimliği `id` slug'ıdır; `campaigns.external_id` olarak saklanır. Aynı slug tekrar gelirse mevcut kampanya güncellenir; dosyada aynı slug iki kez varsa ilk kayıt işlenir.
 - `conditions` listesi kampanya sürümünde JSONB olarak saklanır; detay ekranında açılır/kapanır panelde gösterilir.
-- Ürünler önce `product_id` (güncel ID veya alias), bulunamazsa ad ile çözülür. Katalogda olmayan ürünler **commit sırasında fiyatsız/stoksuz otomatik oluşturulur** (`external_id` scraper ID'si, ad `product_name`); önizleme yalnızca uyarı gösterir ve veritabanına yazmaz. Aynı ürün birden fazla kampanyada geçerse tek kayıt oluşturulur.
+- Ürünler önce `product_id` (güncel ID veya alias) ile çözülür; ID dolu ama bulunamazsa ada göre fallback yapılmaz (yanlış ürüne bağlanmaz). ID boşsa adla çözülür. Katalogda olmayan ürünler **commit sırasında fiyatsız/stoksuz otomatik oluşturulur** (`external_id` scraper ID'si, ad `product_name`); önizleme yalnızca uyarı gösterir ve veritabanına yazmaz. Aynı ürün birden fazla kampanyada geçerse tek kayıt oluşturulur.
 - JSON'da yapısal indirim/tutar alanı yoktur; kampanya `Genel` / `Sadece bilgi` olarak içe aktarılır, koşullar bilgi amaçlıdır.
 - Dışa aktarma aynı şemayı üretir. Kampanya listesi ve detayından **JSON Dışa Aktar**, import ekranından **Örnek JSON İndir** kullanılabilir.
 
@@ -114,11 +114,11 @@ Kullanıcıya gösterilen tüm metinler Türkçedir; teknik hata ayrıntıları 
 
 ### Teklifler JSON
 
-`schema_version` 1.0, `offers[]`. Her teklifte müşteri, tarih, durum, ödeme/kanal/banka/taksit/kart tipi, indirimler, nakit/kart/seçili toplamlar, manuel toplamlar, not ve `items[]` bulunur. `items[]`: `product_id` (önce scraper ID/alias, yoksa iç UUID veya ad), `product_name`, `quantity`, `campaign_id` (opsiyonel; dışa aktarımda doldurulur), `campaign_name`, `unit_price_cash`, `unit_price_card`.
+`schema_version` 1.0, `offers[]`. Her teklifte müşteri, tarih, durum, ödeme/kanal/banka/taksit/kart tipi, indirimler, nakit/kart/seçili toplamlar, manuel toplamlar, not ve `items[]` bulunur. `items[]`: `product_id` (önce scraper ID/alias, sonra iç UUID; ID doluysa bulunamazsa satır hata verir — ada göre fallback yapılmaz; ID boşsa adla eşleşir), `product_name`, `quantity`, `campaign_id` (opsiyonel; dışa aktarımda doldurulur), `campaign_name`, `unit_price_cash`, `unit_price_card`.
 
 - Import önce `offer_number` ile eşleşir; yalnızca taslak teklif güncellenir. Yeni tekliflerde durum, geçerli geçişlerle (taslak → sunuldu → kabul) geri yüklenir.
 - Aynı taslak teklif değişmeden tekrar yüklenirse satır "Değişiklik yok" olarak atlanır; güncellenen sayısına eklenmez. `campaign_id` dışa aktarımda yazılır ve geri yüklemede aynı kampanyayı eşler.
-- Ürün ID'si bulunamazsa ad denenir; o da yoksa satır hata verir.
+- Ürün ID'si doluysa yalnızca ID/alias ile eşleşir; bulunamazsa satır hata verir (ada göre fallback yapılmaz). ID boşsa adla eşleşir; o da bulunamazsa satır hata verir.
 - JSON import/export, CSV/Excel'e alternatif değil; ikisi de desteklenir.
 
 

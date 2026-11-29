@@ -438,6 +438,7 @@ def _resolve_product(lookup: ProductLookup, product_id: str | None, name: str) -
         matches = lookup.by_id.get(uuid.UUID(product_id)) if _is_uuid(product_id) else None
         if matches is not None:
             return matches
+        return None  # unknown non-empty ID: no name fallback
     if not name:
         return None
     matches = lookup.by_name.get(normalize_name(name), ())

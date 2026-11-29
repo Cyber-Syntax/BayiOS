@@ -754,6 +754,7 @@ def _resolve_product(
         )
         if product is not None:
             return product
+        return None  # unknown non-empty ID: no name fallback
     if not product_name:
         return None
     matches = lookup.by_name.get(normalize_product_name(product_name), ())
