@@ -541,13 +541,19 @@ def remove_reservation_item(
     actor = actor or ActorContext()
 
     with uow:
-        line = uow.reservations.get_item(item_id)
+        line = uow.reservations.lock_item(item_id)
         if line is None:
             raise NotFoundError("Rezervasyon satırı bulunamadı.")
         try:
             _domain_item(line).ensure_removable()
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
+        if uow.products.get_stock_movements_for_reference(
+            "reservation_item", line.id
+        ):
+            raise ValidationError(
+                "Stok hareketi kaydı olan rezervasyon satırı kaldırılamaz."
+            )
         reservation_id = line.reservation_id
         uow.reservations.delete_item(line)
         reservation = _require_reservation(uow, reservation_id)
@@ -575,6 +581,13 @@ def delete_reservation(
             raise ValidationError(
                 "Teslim edilmiş ürünü olan rezervasyon silinemez. Önce iade alın."
             )
+        for line in lines:
+            if uow.products.get_stock_movements_for_reference(
+                "reservation_item", line.id
+            ):
+                raise ValidationError(
+                    "Stok hareketi kaydı olan rezervasyon silinemez."
+                )
         uow.reservations.delete(reservation)
         uow.commit()
 

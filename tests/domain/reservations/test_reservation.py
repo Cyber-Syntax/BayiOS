@@ -307,6 +307,26 @@ def test_quantity_cannot_drop_below_closed_quantity() -> None:
         item.change_quantity(0)
 
 
+def test_change_quantity_rejects_terminal_line() -> None:
+    delivered = ReservationItem(
+        product_id="product-1",
+        quantity=2,
+        delivered_quantity=2,
+        status=ReservationStatus.DELIVERED,
+    )
+    with pytest.raises(ValueError, match="miktarı değiştirilemez"):
+        delivered.change_quantity(3)
+
+    cancelled = ReservationItem(
+        product_id="product-1",
+        quantity=2,
+        cancelled_quantity=2,
+        status=ReservationStatus.CANCELLED,
+    )
+    with pytest.raises(ValueError, match="miktarı değiştirilemez"):
+        cancelled.change_quantity(3)
+
+
 def test_line_with_closed_quantity_cannot_be_removed() -> None:
     items = (ReservationItem(product_id="a", quantity=2, delivered_quantity=1),)
 

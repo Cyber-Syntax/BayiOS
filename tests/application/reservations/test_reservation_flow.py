@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 
+from bayios.adapters.db.models.inventory import StockMovement
 from bayios.adapters.db.models.products import Product
 from bayios.application.errors import NotFoundError, ValidationError
 from bayios.application.reservations import (
@@ -585,6 +586,60 @@ def test_delete_missing_reservation_raises_not_found() -> None:
 
     with pytest.raises(NotFoundError):
         delete_reservation(uow, uuid.uuid4())
+
+
+def test_delete_blocked_when_stock_movement_references_line(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 2))
+    item_id = _first_item_id(uow, reservation_id)
+
+    uow.products.add_stock_movement(
+        StockMovement(
+            id=uuid.uuid4(),
+            product_id=first.id,
+            movement_type="delivery_out",
+            quantity_delta=-1,
+            quantity_before=5,
+            quantity_after=4,
+            reference_type="reservation_item",
+            reference_id=item_id,
+            created_at=NOW,
+        )
+    )
+
+    with pytest.raises(ValidationError, match="Stok hareketi kaydı olan rezervasyon silinemez"):
+        delete_reservation(uow, reservation_id)
+
+    assert get_reservation_detail(uow, reservation_id, now=NOW) is not None
+
+
+def test_remove_item_blocked_when_stock_movement_references_line(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 2))
+    item_id = _first_item_id(uow, reservation_id)
+
+    uow.products.add_stock_movement(
+        StockMovement(
+            id=uuid.uuid4(),
+            product_id=first.id,
+            movement_type="return_in",
+            quantity_delta=1,
+            quantity_before=4,
+            quantity_after=5,
+            reference_type="reservation_item",
+            reference_id=item_id,
+            created_at=NOW,
+        )
+    )
+
+    with pytest.raises(ValidationError, match="satırı kaldırılamaz"):
+        remove_reservation_item(uow, item_id)
+
+    assert get_reservation_detail(uow, reservation_id, now=NOW) is not None
 
 
 def test_product_screens_report_real_open_reservation_quantity(

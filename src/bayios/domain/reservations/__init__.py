@@ -107,6 +107,8 @@ class ReservationItem:
             )
 
     def change_quantity(self, new_quantity: int) -> ReservationItem:
+        if self.is_terminal:
+            raise ValueError("Tamamlanmış rezervasyon satırının miktarı değiştirilemez.")
         if new_quantity <= 0:
             raise ValueError("Miktar sıfırdan büyük olmalıdır.")
         closed_quantity = self.delivered_quantity + self.cancelled_quantity
