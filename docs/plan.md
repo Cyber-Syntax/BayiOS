@@ -745,7 +745,7 @@ Scraper Excel/CSV ve catalog.json aynı ürün modeline düşer; yeni ID eski ü
 
 ### Milestone 8 — Katalog ve liste kullanılabilirliği
 
-**Durum (29 Kasım 2026):** 1. dilim — arşiv davranışı, toplu işlem çubuğu yerleşimi ve Alpine ürün seçimi düzeltmesi — uygulandı ve test edildi. 2–6. dilimler planlandı.
+**Durum (29 Kasım 2026):** 1. dilim — arşiv davranışı, toplu işlem çubuğu yerleşimi ve Alpine ürün seçimi düzeltmesi — uygulandı ve test edildi. 2. dilim — sayfa boyutu seçicisi ve ölçüme dayalı 350 üst sınırı — uygulandı ve test edildi. 3–6. dilimler planlandı.
 
 **Amaç**
 
@@ -754,7 +754,7 @@ Scraper Excel/CSV ve catalog.json aynı ürün modeline düşer; yeni ID eski ü
 **Vertical slice sırası**
 
 1. **Arşiv — uygulandı**: Ürünler sekmesinden tekil/toplu arşivden çıkarma geri gelir; toplu işlem çubuğunda "Arşivle" ve "Arşivden Çıkar" aynı grupta, "Sil" ayrı tehlike grubunda yer alır. CSV/Excel/JSON importundan `product.is_archived = False` ve önizlemedeki "Arşivden çıkar" değişikliği kaldırılır; import fiyat/stok güncellemeye devam eder. Toplu işlem çubuğu mobil ve masaüstünde aynı mantıksal sırayı korur; kategori seçimi + "Kategori Ata" yan yana kalır, eylemler aşağı kaymaz.
-2. **Sayfa boyutu**: Varsayılan 25; üstte 25/50/100/150/200/250/350/500/1000 seçicisi. Seçim değişince sayfa 1'e döner, `q/status/category_id` korunur. 1000 satır için sorgu + render ölçülür; hedef aşılırsa üst sınır 350'ye çekilir.
+2. **Sayfa boyutu — uygulandı**: Varsayılan 25; üstte sayfa boyutu seçicisi. Seçim değişince sayfa 1'e döner, `q/status/category_id` korunur. 1000 satır için sorgu + render ölçülür; hedef aşılırsa üst sınır 350'ye çekilir. **Ölçüm (29.11.2026, 3.534 ürünlü geliştirme kataloğu):** 1000 satır 2,9 MB HTML ve p95 ≈ 327 ms (sorgu + render); 350 satır p95 ≈ 264 ms. 300 ms arama hedefi aşıldığı için planlı geri dönüş uygulandı: seçenekler 25/50/100/150/200/250/350, üst sınır 350; 350 üzeri `limit` 350'ye, geçersiz veya 0'dan küçük değerler 25'e kırpılır.
 3. **Tek düzenleme**: Ürün adı, normal/Oliz fiyatı, alış maliyeti, kategori, nakit/kart taban fiyatı, bayi notu, scraper ID'si ve fiziksel stok aynı modalda. Ürün alanları, `apply_dealer_pricing_values`, scraper ID alias'ı ve `manual_adjustment` stok hareketi tek UoW/transaction içinde yazılır. Ayrı "Fiyatları Güncelle" ve "Stok Güncelle" butonları/modalı kaldırılır; listedeki hızlı stok girişi kalır.
 4. **Bağlam koruma**: `q/status/category_id/page/limit` ürün detayına `return_to` olarak taşınır; breadcrumb, düzenleme, stok, arşiv, silme ve toplu kategori/arşiv/silme dönüşleri aynı URL'ye döner. `return_to` yalnız `/products` ve izinli parametrelerle doğrulanır.
 5. **Hızlı filtreler**: Ürünlerde son fiyat değişimi (7/30 gün, en son değişenler) ve stok durumu (stokta/stok yok/negatif); stok sayfasında fiziksel stok ve açık rezervasyon (var/yok); tekliflerde `created_at`, rezervasyonlarda `reservation_date` için Bugün/7 gün/30 gün/Bu ay/özel aralık. Tüm filtreler SQL'de uygulanır; toplam sayı, sayfalama, export ve A5 aynı filtreyi kullanır.
@@ -763,7 +763,7 @@ Scraper Excel/CSV ve catalog.json aynı ürün modeline düşer; yeni ID eski ü
 **Davranış testleri**
 
 - [x] Arşivli ürün import sonrası arşivli kalır; ürünler sekmesinden tekil/toplu arşivden çıkarılabilir; toplu çubukta iki eylem birlikte görünür.
-- [ ] 25 varsayılan; 1000'e kadar limit kabul edilir; geçersiz/üst sınır değerleri güvenli kırpılır; arama ve sayfalama limiti korur.
+- [x] 25 varsayılan; 350'ye kadar limit kabul edilir (1000 satır ölçümde 300 ms hedefini aştı); geçersiz/üst sınır değerleri güvenli kırpılır; arama ve sayfalama limiti korur; seçim değişince 1. sayfaya dönülür.
 - [ ] Tek formda ürün + bayi fiyatı + scraper ID + stok birlikte kaydedilir; herhangi bir hata tümünü geri alır; stok değişmezse hareket yazılmaz.
 - [ ] Toplu kategori sonrası arama kutusu ve aynı ürünler korunur; detay breadcrumb'ı filtreli listeye döner; geçersiz `return_to` yok sayılır.
 - [ ] Ürün/stok/teklif/rezervasyon filtreleri toplam sayı ve sayfalamayla tutarlıdır; tarih sınırları Europe/Istanbul'a göre hesaplanır.
@@ -776,11 +776,13 @@ Scraper Excel/CSV ve catalog.json aynı ürün modeline düşer; yeni ID eski ü
 - `templates/products/list.html`: tekil/toplu arşivden çıkarma; `Arşivle` + `Arşivden Çıkar` aynı grupta, `Sil` ayrı grupta.
 - `static/css/app.css`: bulk bar açık grid kolonu, kategori satırı `minmax(0, 1fr) auto`, mobil ikincil eylemler 2 sütun; yatay taşma yok.
 - Alpine `x-data` içindeki seçici tırnak hatası düzeltildi; HTML parser + JS syntax regresyon testi eklendi.
-- Doğrulama: `uv run pytest -q` → 498 passed, 11 skipped; `ruff check` temiz.
+- 2. dilim — `web/pages/products`: `PAGE_SIZE_OPTIONS` (25–350) ve `_normalize_page_size`; `limit` ham değer olarak okunur, 350 üstü 350'ye ve geçersiz değer 25'e kırpılır. `templates/products/list.html`: arama formunda "Sayfa boyutu" seçicisi; form `page` taşımadığı için seçim 1. sayfaya döner, `q/status/category_id` ve sayfalama `limit` değeri korunur. `static/css/app.css`: `.page-size-field`; mobilde filtrelerden sonra, 761–1359 px'te ürün araç çubuğu iki satıra iner (kategori seçicisinin uzun seçenekleri taşmaz ve arama alanı daralmaz).
+- 2. dilim ölçümü: 3.534 ürünlü katalogda `limit=25` p95 ≈ 73 ms, `limit=350` p95 ≈ 264 ms, `limit=1000` p95 ≈ 327 ms ve 2,9 MB HTML. Ölçüm tek istek sorgu + render üzerinden alındı (hedef 300 ms); 4 istemcili Locust kapısı release öncesi hedef hostta ayrıca ölçülür. Hedef aşıldığı için seçenek listesi 350'de biter.
+- Doğrulama: `uv run pytest -q` → 512 passed, 11 skipped; `ruff check` temiz; 375/390/768/820/900/1024/1366/1440 px'de yatay kaydırma yok ve seçici görünür.
 
 **Çıkış kriteri**
 
-Arşiv yönetimi ürünler sekmesinden tam çalışır, import arşivi bozmaz; 25–1000 arası sayfa boyutu performansla doğrulanır; tek düzenleme formu tüm alanları atomik günceller; arama/filtre bağlamı korunur; hızlı filtreler dört listede çalışır; fiyat geçmişi etiketleri Türkçedir.
+Arşiv yönetimi ürünler sekmesinden tam çalışır, import arşivi bozmaz; 25–350 arası sayfa boyutu performansla doğrulanır (1000 satır hedefi aştığı için üst sınır 350); tek düzenleme formu tüm alanları atomik günceller; arama/filtre bağlamı korunur; hızlı filtreler dört listede çalışır; fiyat geçmişi etiketleri Türkçedir.
 
 ### Cross-milestone — Ayarlar (banka, kategori ve rezervasyon ayarları)
 

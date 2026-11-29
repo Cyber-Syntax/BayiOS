@@ -103,6 +103,130 @@ def test_get_products_list_shows_at_most_25_per_page(
     assert second_page.text.count('class="product-checkbox"') == 6
 
 
+def _add_products(uow: FakeUnitOfWork, count: int, prefix: str = "Ürün") -> None:
+    for index in range(count):
+        name = f"{prefix} {index:04d}"
+        uow.products.add(
+            Product(
+                id=uuid.uuid4(),
+                name=name,
+                name_normalized=name.lower(),
+                regular_price=Decimal("100.00"),
+                physical_stock=1,
+            )
+        )
+
+
+def _selected_page_size(html: str) -> int:
+    import re
+
+    select = html.split('id="limit-filter"', 1)[1].split("</select>", 1)[0]
+    match = re.search(r'<option value="([0-9]+)" selected>', select)
+    assert match is not None, "sayfa boyutu seçicisinde seçili seçenek yok"
+    return int(match.group(1))
+
+
+def test_product_list_page_size_selector_defaults_to_25(client: TestClient) -> None:
+    html = client.get("/products").text
+
+    assert 'id="limit-filter"' in html
+    assert 'name="limit"' in html
+    for option in ("25", "50", "100", "150", "200", "250", "350"):
+        assert f'<option value="{option}"' in html
+    # Performance measurement capped the list at 350 rows (plan.md milestone 8).
+    assert '<option value="500"' not in html
+    assert '<option value="1000"' not in html
+    assert _selected_page_size(html) == 25
+    assert "change from:#limit-filter" in html
+
+    search_form = html.split('id="search-form"', 1)[1].split("</form>", 1)[0]
+    # No page field: a page size change submits the filters only and lands on page 1.
+    assert 'name="page"' not in search_form
+
+
+def test_product_list_page_size_honors_supported_values(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    _add_products(fake_uow, 120)
+
+    first_page = client.get("/products?limit=100")
+    assert first_page.status_code == 200
+    assert first_page.text.count('class="product-checkbox"') == 100
+    assert _selected_page_size(first_page.text) == 100
+    assert "limit=100" in first_page.text
+
+    second_page = client.get("/products?limit=100&page=2")
+    assert second_page.status_code == 200
+    assert second_page.text.count('class="product-checkbox"') == 21
+    assert _selected_page_size(second_page.text) == 100
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_size"),
+    [
+        ("limit=1000", 350),
+        ("limit=500", 350),
+        ("limit=420", 350),
+        ("limit=350", 350),
+        ("limit=349", 250),
+        ("limit=37", 25),
+        ("limit=1", 25),
+        ("limit=0", 25),
+        ("limit=-9", 25),
+        ("limit=", 25),
+        ("limit=abc", 25),
+    ],
+)
+def test_product_list_page_size_clamps_invalid_and_over_limit_values(
+    client: TestClient,
+    fake_uow: FakeUnitOfWork,
+    query: str,
+    expected_size: int,
+) -> None:
+    _add_products(fake_uow, 400)
+
+    response = client.get(f"/products?{query}")
+
+    assert response.status_code == 200
+    assert response.text.count('class="product-checkbox"') == expected_size
+    assert _selected_page_size(response.text) == expected_size
+    assert "Toplam 401 ürün" in response.text
+
+
+def test_product_list_page_size_survives_search_and_pagination(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    _add_products(fake_uow, 60, prefix="Katalog")
+    _add_products(fake_uow, 5, prefix="Diğer")
+
+    page = client.get("/products?q=Katalog&status=all&limit=50")
+    html = page.text
+    assert page.status_code == 200
+    assert html.count('class="product-checkbox"') == 50
+    assert _selected_page_size(html) == 50
+    assert "Toplam 60 ürün" in html
+    footer = html.split('class="table-footer"', 1)[1]
+    assert "q=Katalog" in footer
+    assert "status=all" in footer
+    assert "limit=50" in footer
+    assert "page=2" in footer
+    assert '<input type="hidden" name="limit" value="50">' in footer
+
+    second_page = client.get("/products?q=Katalog&status=all&limit=50&page=2")
+    assert second_page.text.count('class="product-checkbox"') == 10
+    assert _selected_page_size(second_page.text) == 50
+
+    partial = client.get(
+        "/products?q=Katalog&status=all&limit=50&page=2",
+        headers={"HX-Request": "true"},
+    )
+    assert partial.status_code == 200
+    assert partial.text.count('class="product-checkbox"') == 10
+    assert "limit=50" in partial.text
+    assert 'id="limit-filter"' not in partial.text
+    assert "<!doctype html>" not in partial.text
+
+
 def test_product_status_filter_is_exclusive(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

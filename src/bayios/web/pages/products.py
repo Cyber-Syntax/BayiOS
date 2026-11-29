@@ -46,6 +46,13 @@ from bayios.web.templating import templates
 
 router = APIRouter(prefix="/products", tags=["products"])
 
+PAGE_SIZE_OPTIONS: tuple[int, ...] = (25, 50, 100, 150, 200, 250, 350)
+DEFAULT_PAGE_SIZE = PAGE_SIZE_OPTIONS[0]
+# 1000 rows measured 2.9 MB HTML and p95 ~327 ms on the 3.5k-product dev catalog
+# (29.11.2026), above the 300 ms product-search target, so the planned fallback
+# caps the list at 350 rows (p95 ~264 ms).
+MAX_PAGE_SIZE = PAGE_SIZE_OPTIONS[-1]
+
 
 def _parse_decimal_form(val: str | None) -> Decimal | None:
     if not val or not val.strip():
@@ -74,6 +81,30 @@ def _parse_uuid_query(val: str | None) -> uuid.UUID | None:
         raise HTTPException(status_code=400, detail="Geçersiz kategori") from exc
 
 
+def _normalize_page_size(raw: str | None) -> int:
+    """Clamp a requested page size onto a supported option.
+
+    Unparsable or non-positive values fall back to the default, values above the
+    cap clamp to the cap, and values between options round down so the list never
+    renders more rows than requested.
+    """
+    if not raw or not raw.strip():
+        return DEFAULT_PAGE_SIZE
+    try:
+        requested = int(raw.strip())
+    except (TypeError, ValueError):
+        return DEFAULT_PAGE_SIZE
+    if requested <= 0:
+        return DEFAULT_PAGE_SIZE
+    if requested >= MAX_PAGE_SIZE:
+        return MAX_PAGE_SIZE
+    selected = DEFAULT_PAGE_SIZE
+    for option in PAGE_SIZE_OPTIONS:
+        if option <= requested:
+            selected = option
+    return selected
+
+
 def _safe_redirect(url: str | None, fallback: str, msg: str) -> str:
     if not url or not url.startswith("/") or url.startswith("//"):
         url = fallback
@@ -97,10 +128,10 @@ def list_products(
     status: Annotated[str, Query()] = "active",
     category_id: Annotated[str | None, Query()] = None,
     page: int = 1,
-    limit: int = 25,
+    limit: Annotated[str | None, Query()] = None,
 ) -> HTMLResponse:
     page = max(1, page)
-    limit = max(1, limit)
+    limit = _normalize_page_size(limit)
     offset = (page - 1) * limit
     if status not in {"active", "archived", "all"}:
         status = "active"
@@ -146,6 +177,7 @@ def list_products(
         "selected_category": selected_category,
         "page": page,
         "limit": limit,
+        "page_size_options": PAGE_SIZE_OPTIONS,
         "total_pages": total_pages,
     }
 

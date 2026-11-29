@@ -161,7 +161,7 @@
     <div class="panel-body" style="padding: 12px;">
       <form id="search-form" method="get" action="/products"
             hx-get="/products"
-            hx-trigger="keyup changed delay:300ms from:#product-search-input, search from:#product-search-input, change from:#status-filter, change from:#category-filter"
+            hx-trigger="keyup changed delay:300ms from:#product-search-input, search from:#product-search-input, change from:#status-filter, change from:#category-filter, change from:#limit-filter"
             hx-target="#products-table-container"
             hx-push-url="true">
         <div class="search-toolbar">
@@ -191,6 +191,14 @@
               <option value="{{ category.id }}" {% if selected_category == category.id %}selected{% endif %}>{{ category.name }}</option>
               {% endfor %}
             </select>
+            <label class="page-size-field" for="limit-filter">
+              <span class="page-size-label">Sayfa boyutu</span>
+              <select id="limit-filter" name="limit" class="form-control" aria-label="Sayfa boyutu">
+                {% for option in page_size_options %}
+                <option value="{{ option }}" {% if limit == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+              </select>
+            </label>
             {% if q or status != 'active' or selected_category %}
             <a href="/products" class="btn search-clear">Temizle</a>
             {% endif %}

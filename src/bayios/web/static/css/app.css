@@ -2149,6 +2149,53 @@ table.products-table input[type="checkbox"],
   .search-toolbar .filter-row .form-control { flex: 1 1 calc(50% - 4px); min-width: 0; width: auto; }
   .search-toolbar .filter-row .search-clear { flex: 0 0 auto; }
 }
+
+/* Page size selector (products list filter bar) */
+.page-size-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.page-size-field .page-size-label {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.search-toolbar .filter-row .page-size-field .form-control,
+.catalog-toolbar .filter-row .page-size-field .form-control {
+  width: auto;
+  min-width: 84px;
+  flex: 0 0 auto;
+}
+@media (max-width: 760px) {
+  /* The filter selects get order:3 from the legacy mobile rules; keep the page
+     size selector after them so the bar reads status → category → page size. */
+  .search-toolbar .filter-row .page-size-field,
+  .catalog-toolbar .filter-row .page-size-field {
+    flex: 1 1 calc(50% - 4px);
+    order: 3;
+  }
+  .search-toolbar .filter-row .page-size-field .form-control,
+  .catalog-toolbar .filter-row .page-size-field .form-control {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}
+@media (min-width: 761px) and (max-width: 1359px) {
+  /* The category select auto-sizes to its longest option; keeping the page size
+     selector beside it would squeeze the search field, so the products toolbar
+     uses the documented two-row pattern until there is room for one row. */
+  .products-toolbar .search-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .products-toolbar .search-row { width: 100%; }
+  .products-toolbar .filter-row { width: 100%; flex-wrap: wrap; }
+  .products-toolbar .filter-row .search-clear { flex: 0 0 auto; }
+}
+@media (min-width: 761px) and (max-width: 1023px) {
+  .products-toolbar .filter-row .search-filter { flex: 0 1 auto; min-width: 0; max-width: 220px; }
+}
 @media (max-width: 1023px) {
   .list-page-header .page-heading h1,
   .catalog-page-header .page-heading h1 {
