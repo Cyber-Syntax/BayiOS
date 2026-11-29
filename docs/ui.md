@@ -160,6 +160,7 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 - Kontrol yüksekliği 40px laptop, 44px telefon; odak halkası 2px accent, offset 2px.
 - Hata: alan kenarı danger, altında danger metin; hata özeti formun üstünde.
 - Sayı alanlarında inputmode="decimal" veya "numeric"; para alanlarında tr_money formatı korunur.
+- Teklif para alanları `type=text` + `inputmode=decimal`; Türkçe binlik `.` ve kuruş `,` kabul edilir (örn. `4.914,98`). `4 914,98`, `4914.98` ve `₺`/`TL` sonekli giriş kabul edilmez. Yüzde alanları `type=number` kalabilir.
 - Select'lerde ilk seçenek “—” veya “Tümü” olarak açıkça yazılır.
 - Form grupları mobilde tek sütun, laptopta en fazla iki/üç sütun.
 

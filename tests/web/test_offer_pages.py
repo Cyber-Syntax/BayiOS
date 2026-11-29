@@ -12,6 +12,7 @@ from bayios.application.offers import (
     OfferInput,
     OfferItemInput,
     create_offer,
+    get_offer_detail,
 )
 from bayios.application.offers.json_io import export_offers_json
 from bayios.bootstrap import ApplicationSettings
@@ -620,3 +621,121 @@ def test_offer_detail_hides_note_panel_when_empty(
     detail = client.get(created.headers["location"])
     assert detail.status_code == 200
     assert "Teklif Notu" not in detail.text
+
+
+def _offer_id_from_location(location: str) -> uuid.UUID:
+    return uuid.UUID(location.split("?")[0].rstrip("/").split("/")[-1])
+
+
+def _post_offer(
+    client: TestClient,
+    product_id: uuid.UUID,
+    **overrides: str,
+) -> object:
+    data = {
+        "customer_name": "Para Formatı",
+        "payment_type": "cash",
+        "dealer_discount_percent": "10",
+        "dealer_discount_cash_percent": "10",
+        "product_id": str(product_id),
+        "quantity": "1",
+        "campaign_id": "",
+        "gift_present": "",
+        "unit_price_cash": "",
+        "unit_price_card": "",
+    }
+    data.update(overrides)
+    return client.post("/offers", data=data, follow_redirects=False)
+
+
+def test_offer_accepts_turkish_money_amounts(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    created = _post_offer(
+        client,
+        product.id,
+        unit_price_cash="4.914,98",
+        unit_price_card="4.914,98",
+    )
+    assert created.status_code == 303
+    detail = client.get(created.headers["location"])
+    assert detail.status_code == 200
+    assert "4.914,98 TL" in detail.text
+    stored = get_offer_detail(
+        fake_uow, _offer_id_from_location(created.headers["location"])
+    )
+    assert stored is not None
+    assert stored.items[0].unit_price_cash == Decimal("4914.98")
+    assert stored.items[0].unit_price_card == Decimal("4914.98")
+
+
+def test_offer_accepts_turkish_thousands_without_kurus(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    created = _post_offer(client, product.id, unit_price_cash="4.914")
+    assert created.status_code == 303
+    stored = get_offer_detail(
+        fake_uow, _offer_id_from_location(created.headers["location"])
+    )
+    assert stored is not None
+    assert stored.items[0].unit_price_cash == Decimal("4914.00")
+
+
+def test_offer_accepts_turkish_manual_total(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    created = _post_offer(client, product.id, cash_total_override="4.914,98")
+    assert created.status_code == 303
+    detail = client.get(created.headers["location"])
+    assert detail.status_code == 200
+    assert "Manuel Toplam" in detail.text
+    offer_id = _offer_id_from_location(created.headers["location"])
+    stored = get_offer_detail(fake_uow, offer_id)
+    assert stored is not None
+    assert stored.offer.cash_total_override == Decimal("4914.98")
+    edit = client.get(f"/offers/{offer_id}/edit")
+    assert edit.status_code == 200
+    assert "4.914,98" in edit.text
+
+
+@pytest.mark.parametrize("raw", ["4914.98", "4 914,98"])
+def test_offer_rejects_non_turkish_money_input(
+    client: TestClient, fake_uow: FakeUnitOfWork, raw: str
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    response = _post_offer(client, product.id, unit_price_cash=raw)
+    assert response.status_code == 400
+    assert "Fiyat değeri geçersiz." in response.text
+
+
+def test_offer_edit_form_formats_money_as_turkish(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    created = _post_offer(client, product.id, unit_price_cash="4.914,98")
+    assert created.status_code == 303
+    offer_id = _offer_id_from_location(created.headers["location"])
+    edit = client.get(f"/offers/{offer_id}/edit")
+    assert edit.status_code == 200
+    assert "4.914,98" in edit.text
+
+
+def test_offer_still_accepts_dot_decimal_discount(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    created = _post_offer(
+        client,
+        product.id,
+        dealer_discount_percent="10.5",
+        dealer_discount_cash_percent="10.5",
+    )
+    assert created.status_code == 303
+    stored = get_offer_detail(
+        fake_uow, _offer_id_from_location(created.headers["location"])
+    )
+    assert stored is not None
+    assert stored.offer.dealer_discount_percent == Decimal("10.5")

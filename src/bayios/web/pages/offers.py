@@ -14,6 +14,7 @@ from bayios.application.campaigns import list_campaigns
 from bayios.application.commissions import list_banks
 from bayios.application.dealer_pricing import get_default_dealer_discount
 from bayios.application.errors import NotFoundError, ValidationError
+from bayios.application.money_input import format_money_input, parse_money_input
 from bayios.application.offers import (
     LineCampaignPreview,
     OfferInput,
@@ -607,16 +608,8 @@ def _detail_initial_items(
                 if item.campaign_gift_present is not None
                 else ""
             ),
-            unit_price_cash=(
-                str(item.unit_price_cash)
-                if item.unit_price_cash is not None
-                else ""
-            ),
-            unit_price_card=(
-                str(item.unit_price_card)
-                if item.unit_price_card is not None
-                else ""
-            ),
+            unit_price_cash=format_money_input(item.unit_price_cash),
+            unit_price_card=format_money_input(item.unit_price_card),
         )
         if not preview_payload:
             base["product_id"] = str(item.product_id) if item.product_id else ""
@@ -855,8 +848,8 @@ def _render_form(
         "card_total_override": "",
     }
     if form is None and detail is None and prefill_product_id is not None:
-        dealer_discount = _decimal_value(str(values["dealer_discount_percent"])) or Decimal(10)
-        dealer_discount_cash = _decimal_value(str(values["dealer_discount_cash_percent"])) or Decimal(10)
+        dealer_discount = _percent_value(str(values["dealer_discount_percent"])) or Decimal(10)
+        dealer_discount_cash = _percent_value(str(values["dealer_discount_cash_percent"])) or Decimal(10)
         preview = preview_offer_line(
             uow,
             prefill_product_id,
@@ -897,22 +890,18 @@ def _render_form(
                 "dealer_discount_cash_percent": str(
                     offer.dealer_discount_cash_percent
                 ),
-                "cash_total_override": (
-                    str(offer.cash_total_override)
-                    if offer.cash_total_override is not None
-                    else ""
+                "cash_total_override": format_money_input(
+                    offer.cash_total_override
                 ),
-                "card_total_override": (
-                    str(offer.card_total_override)
-                    if offer.card_total_override is not None
-                    else ""
+                "card_total_override": format_money_input(
+                    offer.card_total_override
                 ),
             }
         )
-        dealer_discount = _decimal_value(
+        dealer_discount = _percent_value(
             str(values["dealer_discount_percent"])
         ) or Decimal(10)
-        dealer_discount_cash = _decimal_value(
+        dealer_discount_cash = _percent_value(
             str(values["dealer_discount_cash_percent"])
         ) or Decimal(10)
         initial_items = _detail_initial_items(
@@ -921,10 +910,10 @@ def _render_form(
             dealer_discount,
             dealer_discount_cash,
         )
-    dealer_discount = _decimal_value(
+    dealer_discount = _percent_value(
         str(values["dealer_discount_percent"])
     ) or Decimal(10)
-    dealer_discount_cash = _decimal_value(
+    dealer_discount_cash = _percent_value(
         str(values["dealer_discount_cash_percent"])
     ) or Decimal(10)
     if form is not None:
@@ -1084,10 +1073,10 @@ def _offer_input_from_form(form: object) -> OfferInput:
                     and gift_values[index] in {"0", "1"}
                     else None
                 ),
-                unit_price_cash=_decimal_value(
+                unit_price_cash=_money_value(
                     cash_values[index] if index < len(cash_values) else ""
                 ),
-                unit_price_card=_decimal_value(
+                unit_price_card=_money_value(
                     card_values[index] if index < len(card_values) else ""
                 ),
             )
@@ -1095,10 +1084,10 @@ def _offer_input_from_form(form: object) -> OfferInput:
     payment_type = PaymentType(str(get("payment_type") or "cash"))
     channel_value = str(get("channel") or "")
     card_value = str(get("card_type") or "")
-    discount = _decimal_value(
+    discount = _percent_value(
         str(get("dealer_discount_percent") or "10")
     )
-    cash_discount = _decimal_value(
+    cash_discount = _percent_value(
         str(
             get("dealer_discount_cash_percent")
             or get("dealer_discount_percent")
@@ -1125,10 +1114,10 @@ def _offer_input_from_form(form: object) -> OfferInput:
             cash_discount if cash_discount is not None else Decimal(10)
         ),
         note=str(get("note") or "") or None,
-        cash_total_override=_decimal_value(
+        cash_total_override=_money_value(
             str(get("cash_total_override") or "")
         ),
-        card_total_override=_decimal_value(
+        card_total_override=_money_value(
             str(get("card_total_override") or "")
         ),
         items=tuple(items),
@@ -1151,10 +1140,17 @@ def _int_value(value: str) -> int:
         raise ValidationError("Miktar tam sayı olmalıdır.") from exc
 
 
-def _decimal_value(value: str) -> Decimal | None:
+def _percent_value(value: str) -> Decimal | None:
     if not value or not value.strip():
         return None
     try:
         return Decimal(value.replace(",", "."))
     except InvalidOperation as exc:
+        raise ValidationError("Yüzde değeri geçersiz.") from exc
+
+
+def _money_value(value: str) -> Decimal | None:
+    try:
+        return parse_money_input(value, label="Fiyat")
+    except ValueError as exc:
         raise ValidationError("Fiyat değeri geçersiz.") from exc

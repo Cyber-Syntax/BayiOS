@@ -78,7 +78,7 @@
                   </div>
                 </div>
                 <div class="offer-line-total">
-                  <div x-text="formatMoney((Number(item.unit_price_cash || item.campaign_price || item.regular_price || 0)) * (item.quantity || 1)) + ' TL'"></div>
+                  <div x-text="formatMoney((parseMoney(item.unit_price_cash) ?? parseNumber(item.campaign_price) ?? parseNumber(item.regular_price) ?? 0) * (item.quantity || 1)) + ' TL'"></div>
                   <div class="muted micro" x-text="'Nakit ×' + (item.quantity || 1)"></div>
                 </div>
               </div>
@@ -115,7 +115,7 @@
                 <div class="form-grid-3">
                   <div class="form-group">
                     <label>Hedef Nihai Fiyat (TL)</label>
-                    <input type="text" name="target_price" class="form-control" inputmode="decimal" placeholder="örn: 5000" x-model="item.target_price">
+                    <input type="text" name="target_price" class="form-control" inputmode="decimal" placeholder="örn: 4.914,98" x-model="item.target_price">
                   </div>
                   <div class="form-group">
                     <label>POS Kampanya Oranı (%)</label>
@@ -234,7 +234,7 @@
           <div class="form-grid-3">
             <div class="form-group">
               <label>Toplam Hedef Fiyat (TL)</label>
-              <input type="text" name="pos_total_target" class="form-control" inputmode="decimal" placeholder="örn: 165000" x-model="posTotalTarget">
+              <input type="text" name="pos_total_target" class="form-control" inputmode="decimal" placeholder="örn: 165.000,00" x-model="posTotalTarget">
             </div>
             <div class="form-group">
               <label>Toplam POS Oranı (%)</label>
@@ -414,11 +414,6 @@
         this.$nextTick(() => this.notifyChange());
       },
       applyManualTotals() {
-        const parse = (value) => {
-          if (value === null || value === undefined || String(value).trim() === '') return null;
-          const number = Number(String(value).replace(',', '.'));
-          return Number.isFinite(number) ? number : null;
-        };
         const allocate = (total, weights) => {
           const target = Math.round(Number(total) * 100) / 100;
           const positive = weights.map((weight) => (weight > 0 ? weight : 0));
@@ -437,30 +432,30 @@
           shares.push(Math.round((target - used) * 100) / 100);
           return shares;
         };
-        const cashTotal = parse(this.cashTotalOverride);
-        const cardTotal = parse(this.cardTotalOverride);
+        const cashTotal = this.parseMoney(this.cashTotalOverride);
+        const cardTotal = this.parseMoney(this.cardTotalOverride);
         if (cashTotal === null && cardTotal === null) {
           this.$nextTick(() => this.notifyChange());
           return;
         }
         if (cashTotal !== null) {
           const weights = this.items.map((item) => {
-            const unit = parse(item.unit_price_cash) ?? parse(item.regular_price) ?? 0;
+            const unit = this.parseMoney(item.unit_price_cash) ?? this.parseNumber(item.regular_price) ?? 0;
             return Math.max(0, unit * (item.quantity || 1));
           });
           const shares = allocate(cashTotal, weights);
           this.items.forEach((item, index) => {
-            item.unit_price_cash = (shares[index] / (item.quantity || 1)).toFixed(2);
+            item.unit_price_cash = this.formatMoneyInput(shares[index] / (item.quantity || 1));
           });
         }
         if (cardTotal !== null) {
           const weights = this.items.map((item) => {
-            const unit = parse(item.unit_price_card) ?? parse(item.regular_price) ?? 0;
+            const unit = this.parseMoney(item.unit_price_card) ?? this.parseNumber(item.regular_price) ?? 0;
             return Math.max(0, unit * (item.quantity || 1));
           });
           const shares = allocate(cardTotal, weights);
           this.items.forEach((item, index) => {
-            item.unit_price_card = (shares[index] / (item.quantity || 1)).toFixed(2);
+            item.unit_price_card = this.formatMoneyInput(shares[index] / (item.quantity || 1));
           });
         }
         this.$nextTick(() => this.notifyChange());
@@ -492,13 +487,15 @@
       recalculateUnitPrices() {
         const cardPercent = Number(document.getElementById('offer-discount')?.value || 0);
         const cashPercent = Number(document.getElementById('offer-cash-discount')?.value || 0);
-        const round = (value) => (Math.round((value + Number.EPSILON) * 100) / 100).toFixed(2);
         this.items.forEach((item) => {
           if (item.is_basket) return;
-          const base = Number(item.company_price || item.campaign_price || item.regular_price || 0);
+          const base = this.parseNumber(item.company_price)
+            ?? this.parseNumber(item.campaign_price)
+            ?? this.parseNumber(item.regular_price)
+            ?? 0;
           if (!base) return;
-          item.unit_price_cash = round(base * (100 - cashPercent) / 100);
-          item.unit_price_card = round(base * (100 - cardPercent) / 100);
+          item.unit_price_cash = this.formatMoneyInput(base * (100 - cashPercent) / 100);
+          item.unit_price_card = this.formatMoneyInput(base * (100 - cardPercent) / 100);
         });
       },
       campaignChanged(item) {
@@ -531,7 +528,7 @@
       },
       posValue(item) {
         const target = this.parseMoney(item.target_price);
-        const percent = this.parseMoney(item.pos_campaign_percent) ?? 0;
+        const percent = this.parseNumber(item.pos_campaign_percent) ?? 0;
         const fixed = this.parseMoney(item.pos_fixed_discount) ?? 0;
         if (target === null || target <= 0) return '';
         if (fixed < 0 || percent < 0 || percent >= 100) return '';
@@ -546,7 +543,7 @@
       },
       basketPosValue() {
         const target = this.parseMoney(this.posTotalTarget);
-        const percent = this.parseMoney(this.posTotalPercent) ?? 0;
+        const percent = this.parseNumber(this.posTotalPercent) ?? 0;
         const fixed = this.parseMoney(this.posTotalFixed) ?? 0;
         if (target === null || target <= 0) return '';
         if (fixed < 0 || percent < 0 || percent >= 100) return '';
@@ -559,32 +556,52 @@
       },
       syncPosDefaults(item) {
         const preview = this.selectedPreview(item);
-        const regular = this.parseMoney(item.regular_price);
-        const oliz = this.parseMoney(item.oliz_price);
-        const price = this.parseMoney(preview.price);
+        const regular = this.parseNumber(item.regular_price);
+        const oliz = this.parseNumber(item.oliz_price);
+        const price = this.parseNumber(preview.price);
         const discountType = preview.discount_type || '';
-        const discountValue = this.parseMoney(preview.discount_value);
+        const discountValue = this.parseNumber(preview.discount_value);
         if (discountType === 'percent' && discountValue !== null) {
           item.pos_campaign_percent = discountValue;
-          item.pos_fixed_discount = 0;
+          item.pos_fixed_discount = this.formatMoneyInput(0);
         } else if (discountType === 'fixed_amount' && discountValue !== null) {
           item.pos_campaign_percent = 0;
-          item.pos_fixed_discount = discountValue;
+          item.pos_fixed_discount = this.formatMoneyInput(discountValue);
         } else if (discountType === 'special_price' && regular !== null && price !== null) {
           item.pos_campaign_percent = 0;
-          item.pos_fixed_discount = Math.max(0, regular - price);
+          item.pos_fixed_discount = this.formatMoneyInput(Math.max(0, regular - price));
         } else if (regular !== null && oliz !== null && regular > oliz) {
           item.pos_campaign_percent = 0;
-          item.pos_fixed_discount = regular - oliz;
+          item.pos_fixed_discount = this.formatMoneyInput(regular - oliz);
         } else {
           item.pos_campaign_percent = 0;
           item.pos_fixed_discount = 0;
         }
       },
       parseMoney(value) {
-        if (value === null || value === undefined || String(value).trim() === '') return null;
-        const number = Number(String(value).replace(',', '.'));
+        if (value === null || value === undefined) return null;
+        const text = String(value).trim();
+        if (text === '') return null;
+        const match = text.match(/^([0-9]{1,3}(?:\.[0-9]{3})*|[0-9]+)(?:,([0-9]{1,2}))?$/);
+        if (!match) return null;
+        const normalized = match[1].replace(/\./g, '') + (match[2] !== undefined ? '.' + match[2] : '');
+        const number = Number(normalized);
         return Number.isFinite(number) ? number : null;
+      },
+      parseNumber(value) {
+        if (value === null || value === undefined) return null;
+        const text = String(value).trim();
+        if (text === '') return null;
+        const number = Number(text);
+        return Number.isFinite(number) ? number : null;
+      },
+      formatMoneyInput(value) {
+        const number = Number(value);
+        if (!Number.isFinite(number)) return '';
+        return number.toLocaleString('tr-TR', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
       },
       formatMoney(value) {
         if (value === null || value === undefined || value === '') return '—';

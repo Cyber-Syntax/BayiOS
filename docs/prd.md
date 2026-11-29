@@ -351,6 +351,7 @@ Bu hesap, POS komisyonu kesintisi sonrasında maliyet + seçilen hedef kârı ka
 - Komisyon oranı yüzde olarak saklanır; hesaplamada ondalık değere çevrilir.
 - Para hesaplarında binary floating point kullanılmaz; `Decimal`/sabit hassasiyetli decimal veri tipi kullanılır.
 - Yuvarlama yöntemi ekranda/çıktıda tutarlı olmalıdır; kuruş hassasiyeti saklanır, TL sunumu iki ondalık basamak gösterebilir.
+- Teklif formu para girişlerinde Türkçe para biçimi esastır: binlik `.`, kuruş `,` (örn. `4.914,98`). Teklif para alanlarında `4 914,98`, `4914.98` ve `₺`/`TL` sonekli giriş kabul edilmez. Dosya içe aktarmada `38.099 TL` ve nokta ondalıklı biçim geriye uyum için ayrıca desteklenir. Giriş `Decimal`e çevrilir; `float` kullanılmaz.
 - Hesaplanan fiyat ile patronun girdiği bayi minimum fiyatı ayrı gösterilir. MVP'de otomatik fiyat engeli uygulanmaz; uyarı ve karşılaştırma gösterilir.
 - Nakit fiyatında POS komisyonu yoktur; bayi nakit alt sınırı ayrıca saklanır.
 - Komisyon kanalları POS, Ödero (mail order) ve Chippin'dir. Her üç kanalda oran bankasız genel veya bankaya özel olabilir. Bankasız satır tüm bankalar için geçerlidir; bankaya özel satır o bankada geneli geçersiz kılar.
@@ -660,6 +661,8 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 **FR-OFFER-25 (P0):** Teklif formunda **Vazgeç** ve **Teklif Oluştur / Kaydet** eylemleri her zaman erişilebilir olmalıdır. **Taksit Seçenekleri** ürün/ödeme değiştiğinde otomatik yenilenmelidir. **Senaryo Özeti** sepetin hemen üstünde ayrı kartta gösterilmelidir. Yerleşim ve sticky davranış [ui.md](./ui.md) içindedir.
 
 **FR-OFFER-26 (P0):** Teklifler JSON (`schema_version` 1.0) olarak dışa ve içe aktarılabilmelidir. JSON müşteri, tarih, durum, ödeme/kanal/banka/taksit/kart tipi, indirimler, nakit/kart/seçili toplamlar, manuel toplamlar ve ürün satırlarını taşımalıdır. Mevcut taslaklar `offer_number` ile güncellenmeli; taslak olmayanlar atlanmalıdır. CSV/Excel içe/dışa aktarma korunmalıdır.
+
+**FR-OFFER-27 (P0):** Teklif formundaki para alanları (nakit/kart birim fiyatı, manuel nakit/kart toplamı, POS hedef/sabit indirim) `4.914,98`, `4.914` ve `4914,98` biçimlerini kabul etmelidir: binlik `.`, kuruş `,`. `4 914,98`, `4914.98`, `₺`/`TL` sonekli ve 2'den fazla ondalıklı giriş kabul edilmez. Giriş `Decimal`e çevrilmeli, `float` kullanılmamalı ve kuruş hassasiyeti `ROUND_HALF_UP` ile korunmalıdır. Geçersiz giriş alan hatasıyla reddedilir; geçerli giriş kaydedilir ve tüm toplamlar bu değerden hesaplanır.
 
 **FR-RES-28 (P0):** Rezervasyonlar JSON (`schema_version` 1.0) olarak dışa ve içe aktarılabilmelidir. JSON müşteri, tarihler, hatırlatma durumu, not ve ürün satırlarında miktar, teslim/iptal adetleri, durum ve servis bilgisini taşımalıdır. Import mevcut numaraları atlamalı; yeni kayıtları mevcut durumlarıyla stok hareketi oluşturmadan yazmalıdır. CSV/Excel desteği korunmalıdır.
 
