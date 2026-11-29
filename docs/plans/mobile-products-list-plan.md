@@ -35,7 +35,20 @@ Kapsam: Ürünler listesi mobil düzeni. Masaüstü (≥600 px) davranışı de�
 - Kart iç boşluğu 14→12 px, satır aralığı 10→8 px, eylem üstü boşluk 12→8 px; dokunma hedefleri 44 px'in altına inmez.
 - Masaüstü tablosunda stok sütunu ve rozet aynen kalır.
 
-## 5. Kabul kontrolleri
+## 5. Diğer listeler (29.11.2026)
+
+Aynı desen altı listeye uygulandı; ürünlere özel kart/rozet düzenlemeleri diğerlerinde yoktur.
+
+- **Ortak:** ≤380 px'te liste başlığı sarmaz; birincil eylem + ⋯ başlığın sağında kalır. <600 px'te `.catalog-toolbar .filter-row` kapalıdır; ⋯ menüsündeki **Filtreler** maddesi açar/kapatır ve menüyü kapatır. Filtre etkinken ⋯ üzerinde nokta, filtre panelinde "Temizle" görünür; başlık toplamı ve dışa aktarma/A5 bağlantıları `list-context.js` ile güncellenir.
+- **Teklifler:** durum + tarih filtreleri; dışa aktarma bağlantıları.
+- **Rezervasyonlar:** durum + tarih filtreleri; telefon başlığı **"Rezerveler"** (≥600 px "Rezervasyonlar"); A5/Excel/JSON bağlantıları.
+- **Kampanyalar:** tip/durum + tarih girişleri ("Başlangıç"/"Bitiş" yer tutuculu, Flatpickr sarmalı); Excel/JSON/A5 bağlantıları, başlık toplamı.
+- **Stok / Sayım:** kategori + stok durumu + açık rezervasyon; Excel/A5 bağlantıları.
+- **Komisyonlar:** filtre çubuğu yok; yalnız başlık eylemleri düzeltildi.
+
+Kabul: 320/360/375/390/425/599/600/768/1024/1366/1440/1920 px'de yatay kaydırma yok; her sekmede ⋯ menüsü ve filtre paneli çalışır; ≥600 px'te filtre satırı açıktır.
+
+## 6. Kabul kontrolleri
 
 - 375, 390, 425, 599, 768, 1440 px: yatay kaydırma yok (`scrollWidth === innerWidth`).
 - 375/390/425: "Yeni Ürün" ve "⋯" başlığın sağında, tek satırda.

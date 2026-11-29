@@ -607,6 +607,19 @@ def test_reservation_detail_shows_current_product_external_id(
 
 
 
+
+def test_reservation_list_has_mobile_filter_menu_and_short_title(
+    client: TestClient,
+) -> None:
+    html = client.get("/reservations").text
+
+    assert "mobile-filter-toggle" in html
+    assert "Filtreler" in html
+    assert "data-list-filter-dot" in html
+    assert "filters-open" in html
+    assert 'class="title-full">Rezervasyonlar</span>' in html
+    assert 'class="title-short">Rezerveler</span>' in html
+
 def test_reservation_list_date_filter_print_and_export(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

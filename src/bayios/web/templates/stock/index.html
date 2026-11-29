@@ -2,7 +2,7 @@
 {% from "_icons.html" import icon %}
 {% block title %}Stok / Sayım{% endblock %}
 {% block content %}
-<div x-data="{ showSessionModal: false, tab: 'open' }">
+<div x-data="{ showSessionModal: false, tab: 'open', filtersOpen: false }">
 
   <div class="page-header list-page-header">
     <div class="page-heading">
@@ -25,8 +25,15 @@
         </details>
       </div>
       <details class="menu mobile-actions">
-        <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">{{ icon("more") }}</summary>
+        <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">
+          {{ icon("more") }}
+          <span class="filter-active-dot" data-list-filter-dot='{}' aria-hidden="true"{% if not has_filters %} hidden{% endif %}></span>
+        </summary>
         <div class="menu-panel">
+          <button type="button" class="mobile-filter-toggle" @click="filtersOpen = !filtersOpen; $el.closest('details').removeAttribute('open')">
+            {{ icon("filter", "icon icon-sm") }}
+            Filtreler
+          </button>
           <a href="/imports/products">Excel İçe Aktar</a>
           <a data-list-link="/stock/export/xlsx" href="/stock/export/xlsx{% if filter_query %}?{{ filter_query }}{% endif %}">Excel (Mevcut Filtre)</a>
           <a data-list-link="/stock/export/xlsx" data-list-params="stock_status=in_stock" href="/stock/export/xlsx{% if export_in_stock_query %}?{{ export_in_stock_query }}{% endif %}">Excel (Sadece Stokta)</a>
@@ -38,7 +45,7 @@
     </div>
   </div>
 
-  <div class="catalog-toolbar">
+  <div class="catalog-toolbar" :class="{ 'filters-open': filtersOpen }">
     <div class="panel">
       <div class="panel-body" style="padding: 12px;">
         <form id="stock-filter-form" method="get" action="/stock"

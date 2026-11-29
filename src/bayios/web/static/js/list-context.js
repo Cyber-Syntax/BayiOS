@@ -11,6 +11,10 @@
     "date_filter",
     "date_start",
     "date_end",
+    "campaign_type",
+    "state",
+    "date_from",
+    "date_to",
   ];
   var IGNORED = ["page", "limit", "msg", "new"];
 
@@ -19,10 +23,17 @@
     IGNORED.forEach(function (key) {
       params.delete(key);
     });
-    Array.from(params.keys()).forEach(function (key) {
-      if (!params.get(key)) params.delete(key);
-    });
+    // Empty values are kept here: an empty status/state is a real filter when
+    // the page default is not empty (e.g. reservations default to "open").
     return params;
+  }
+
+  function exportParams(params) {
+    var merged = new URLSearchParams(params);
+    Array.from(merged.keys()).forEach(function (key) {
+      if (!merged.get(key)) merged.delete(key);
+    });
+    return merged;
   }
 
   function defaultsOf(element, attribute) {
@@ -47,7 +58,7 @@
     document.querySelectorAll("a[data-list-link]").forEach(function (link) {
       var base = link.getAttribute("data-list-link");
       if (!base) return;
-      var merged = new URLSearchParams(params);
+      var merged = exportParams(params);
       var extra = link.getAttribute("data-list-params");
       if (extra) {
         new URLSearchParams(extra).forEach(function (value, key) {

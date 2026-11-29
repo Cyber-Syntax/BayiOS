@@ -418,6 +418,16 @@ def test_invalid_gift_campaign_shows_turkish_errors(
     )
 
 
+
+def test_campaign_list_has_mobile_filter_menu(client: TestClient) -> None:
+    html = client.get("/campaigns").text
+
+    assert "mobile-filter-toggle" in html
+    assert "Filtreler" in html
+    assert "data-list-filter-dot" in html
+    assert "filters-open" in html
+    assert 'data-list-clear=' in html
+
 def test_product_detail_shows_active_campaigns_and_dealer_pricing(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

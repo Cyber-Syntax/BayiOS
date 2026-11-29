@@ -2140,6 +2140,9 @@ table.products-table input[type="checkbox"],
     flex-wrap: nowrap;
     align-items: center;
   }
+  .list-page-header .page-actions .btn {
+    flex: 0 0 auto;
+  }
   .list-page-header .page-actions .btn-primary {
     flex: 0 0 auto;
     min-height: 40px;
@@ -2248,15 +2251,14 @@ table.products-table input[type="checkbox"],
   }
 }
 @media (max-width: 380px) {
-  .list-page-header {
-    flex-wrap: wrap;
-  }
+  /* Liste başlıkları 375 px'te sarmaz: eylemler başlığın sağında kalır. */
+  .list-page-header { flex-wrap: nowrap; align-items: flex-start; }
+  .list-page-header .page-heading { flex: 1 1 auto; min-width: 0; }
   .list-page-header .page-actions {
-    width: 100%;
-    margin-left: 0;
+    width: auto;
+    margin-left: auto;
     justify-content: flex-end;
   }
-  /* Ürünler başlığı 375 px'te sarmaz: eylemler başlığın sağında kalır. */
   .catalog-page-header {
     flex-wrap: nowrap;
     align-items: flex-start;
@@ -2885,10 +2887,11 @@ table.products-table input[type="checkbox"],
   table.data-table.mobile-cards tr.campaign-row td.campaign-actions { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 2px; }
 }
 @media (max-width: 380px) {
-  .page-header.list-page-header { flex-wrap: wrap; }
+  .page-header.list-page-header { flex-wrap: nowrap; align-items: flex-start; }
+  .list-page-header .page-heading { flex: 1 1 auto; min-width: 0; }
   .list-page-header .page-actions {
-    width: 100%;
-    margin-left: 0;
+    width: auto;
+    margin-left: auto;
     justify-content: flex-end;
   }
   /* Ürünler başlığı 375 px'te sarmaz; eylemler başlığın sağında kalır. */
@@ -3436,7 +3439,13 @@ table.data-table.product-preview-table tbody tr.preview-row-warning td {
 }
 .filter-active-dot[hidden] { display: none; }
 .mobile-stock-badge { display: none; }
-.catalog-page-header .mobile-actions > summary { position: relative; }
+.catalog-page-header .mobile-actions > summary,
+.list-page-header .mobile-actions > summary { position: relative; }
+.title-short { display: none; }
+@media (max-width: 599px) {
+  .title-full { display: none; }
+  .title-short { display: inline; }
+}
 
 @media (min-width: 600px) {
   .menu-panel .mobile-filter-toggle { display: none; }
@@ -3444,8 +3453,8 @@ table.data-table.product-preview-table tbody tr.preview-row-warning td {
 
 @media (max-width: 599px) {
   /* Telefonda filtreler varsayılan kapalı; üç noktalı menüdeki "Filtreler" açar. */
-  .products-toolbar .filter-row { display: none; }
-  .products-toolbar.filters-open .filter-row { display: flex; }
+  .catalog-toolbar .filter-row { display: none; }
+  .catalog-toolbar.filters-open .filter-row { display: flex; }
 }
 
 @media (max-width: 1023px) {

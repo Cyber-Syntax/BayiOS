@@ -2,6 +2,7 @@
 {% from "_icons.html" import icon %}
 {% block title %}Rezervasyonlar{% endblock %}
 {% block content %}
+<div x-data="{ filtersOpen: false }">
 {% set msg = request.query_params.get('msg') %}
 {% if msg == 'created' %}
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Rezervasyon oluşturuldu.</span></div>
@@ -34,7 +35,7 @@
 
 <div class="page-header list-page-header">
   <div class="page-heading">
-    <h1>Rezervasyonlar</h1>
+    <h1><span class="title-full">Rezervasyonlar</span><span class="title-short">Rezerveler</span></h1>
     <p class="page-subtitle"><span data-list-total>{{ total_count }} rezervasyon</span></p>
   </div>
   <div class="page-actions">
@@ -54,8 +55,15 @@
       <a class="btn" data-list-link="/reservations/print" href="/reservations/print{% if filter_query %}?{{ filter_query }}{% endif %}">{{ icon("print") }} A5 Liste</a>
     </div>
     <details class="menu mobile-actions">
-      <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">{{ icon("more") }}</summary>
+      <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">
+        {{ icon("more") }}
+        <span class="filter-active-dot" data-list-filter-dot='{"status":"open"}' aria-hidden="true"{% if not has_filters %} hidden{% endif %}></span>
+      </summary>
       <div class="menu-panel">
+        <button type="button" class="mobile-filter-toggle" @click="filtersOpen = !filtersOpen; $el.closest('details').removeAttribute('open')">
+          {{ icon("filter", "icon icon-sm") }}
+          Filtreler
+        </button>
         <a href="/imports/reservations">İçe Aktar</a>
         <a data-list-link="/reservations/export/xlsx" href="/reservations/export/xlsx{% if filter_query %}?{{ filter_query }}{% endif %}">Excel Dışa Aktar</a>
         <a data-list-link="/reservations/export/json" href="/reservations/export/json{% if filter_query %}?{{ filter_query }}{% endif %}">JSON Dışa Aktar</a>
@@ -65,7 +73,7 @@
   </div>
 </div>
 
-<div class="catalog-toolbar">
+<div class="catalog-toolbar" :class="{ 'filters-open': filtersOpen }">
   <div class="panel">
     <div class="panel-body" style="padding: 12px;">
       <form method="get" action="/reservations"
@@ -108,5 +116,6 @@
 
 <div id="reservations-table-container">
   {% include "reservations/_results.html" %}
+</div>
 </div>
 {% endblock %}

@@ -2,6 +2,7 @@
 {% from "_icons.html" import icon %}
 {% block title %}Teklifler{% endblock %}
 {% block content %}
+<div x-data="{ filtersOpen: false }">
 {% set msg = request.query_params.get('msg') %}
 {% if msg == 'created' %}
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif oluşturuldu.</span></div>
@@ -41,8 +42,15 @@
       </details>
     </div>
     <details class="menu mobile-actions">
-      <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">{{ icon("more") }}</summary>
+      <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">
+        {{ icon("more") }}
+        <span class="filter-active-dot" data-list-filter-dot='{}' aria-hidden="true"{% if not has_filters %} hidden{% endif %}></span>
+      </summary>
       <div class="menu-panel">
+        <button type="button" class="mobile-filter-toggle" @click="filtersOpen = !filtersOpen; $el.closest('details').removeAttribute('open')">
+          {{ icon("filter", "icon icon-sm") }}
+          Filtreler
+        </button>
         <a href="/imports/offers">İçe Aktar</a>
         <a data-list-link="/offers/export/xlsx" href="/offers/export/xlsx{% if filter_query %}?{{ filter_query }}{% endif %}">Excel Dışa Aktar</a>
         <a data-list-link="/offers/export/json" href="/offers/export/json{% if filter_query %}?{{ filter_query }}{% endif %}">JSON Dışa Aktar</a>
@@ -51,7 +59,7 @@
   </div>
 </div>
 
-<div class="catalog-toolbar">
+<div class="catalog-toolbar" :class="{ 'filters-open': filtersOpen }">
   <div class="panel">
     <div class="panel-body" style="padding: 12px;">
       <form method="get" action="/offers"
@@ -92,5 +100,6 @@
 
 <div id="offers-table-container">
   {% include "offers/_results.html" %}
+</div>
 </div>
 {% endblock %}

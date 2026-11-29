@@ -376,6 +376,15 @@ def _reserve_product(fake_uow: FakeUnitOfWork, product: Product) -> None:
     )
 
 
+
+def test_stock_page_has_mobile_filter_menu(client: TestClient) -> None:
+    html = client.get("/stock").text
+
+    assert "mobile-filter-toggle" in html
+    assert "Filtreler" in html
+    assert "data-list-filter-dot" in html
+    assert "filters-open" in html
+
 def test_stock_page_stock_and_reservation_quick_filters(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

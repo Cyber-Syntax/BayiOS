@@ -460,6 +460,16 @@ def test_offer_list_products_column_and_json_export(
 
 
 
+
+def test_offer_list_has_mobile_filter_menu(client: TestClient) -> None:
+    html = client.get("/offers").text
+
+    assert "mobile-filter-toggle" in html
+    assert "Filtreler" in html
+    assert "data-list-filter-dot" in html
+    assert "catalog-toolbar" in html
+    assert "filters-open" in html
+
 def test_offer_list_date_filter_and_exports(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

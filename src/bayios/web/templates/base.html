@@ -150,7 +150,7 @@
     {% for item in nav_items if item.key in ['home', 'products', 'offers', 'reservations'] %}
     <a class="tabbar-item" href="{{ item.href }}"{% if item.key == active_nav %} aria-current="page"{% endif %}>
       {{ icon(item.icon) }}
-      <span>{% if item.key == 'reservations' %}Rezervasyon{% else %}{{ item.label }}{% endif %}</span>
+      <span>{% if item.key == 'reservations' %}Rezerveler{% else %}{{ item.label }}{% endif %}</span>
     </a>
     {% endfor %}
     <button type="button" class="tabbar-item" @click="moreOpen = true" :aria-expanded="moreOpen ? 'true' : 'false'" aria-controls="more-navigation"{% if active_nav in more_keys %} aria-current="page"{% endif %}>

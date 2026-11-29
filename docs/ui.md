@@ -104,7 +104,7 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 
 ### 3.4 Telefon alt sekme çubuğu
 
-- <1024px'de görünür; 5 öğe: Ana Sayfa, Ürünler, Teklifler, Rezervasyonlar, Daha fazla.
+- <1024px'de görünür; 5 öğe: Ana Sayfa, Ürünler, Teklifler, Rezerveler, Daha fazla. Mobil sekmede ve rezervasyon başlığında kısa ad "Rezerveler" kullanılır; masaüstü menüde "Rezervasyonlar" kalır.
 - Yükseklik 60px + safe-area; sticky/fixed, içerik altında boşluk bırakır.
 - Aktif öğe accent renk ve aria-current="page".
 - “Daha fazla” alttan açılan sayfa: Kampanyalar, Stok/Sayım, Komisyonlar, Ayarlar; her öğe ikon + etiket.
@@ -331,6 +331,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 ### 6.4 Kampanyalar
 
 - Liste: arama, tip, durum ve tarih filtresi; kart/tablo; sayfalama.
+- Telefonda filtre satırı ⋯ → **Filtreler** ile açılır; "Yeni Kampanya" ve ⋯ başlığın sağındadır. Tarih girişleri "Başlangıç" / "Bitiş" yer tutucularıyla filtre panelinde görünür.
 - Satır/kart: ad, tip, geçerlilik, durum, indirim/hediye özeti, ürün sayısı.
 - Mobil kampanya kartı: 1. satır ad + durum; 2. satır tip + geçerlilik; 3. satır indirim/hediye + ürün sayısı; altta tek eylem. Açıklama mobil listede gizlenir, ad en fazla 2 satır.
 - Detay: sürüm geçmişi, ürün ilişkileri, hediye senaryosu, kaynak bilgisi, Koşullar (kapalı), içe/dışa aktarma.
@@ -340,6 +341,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 ### 6.5 Teklifler
 
 - Liste: arama, durum/tarih filtresi, tablo (laptop) / kart (telefon); Ürünler tek sütun.
+- Telefonda (<600 px) filtre satırı kapalıdır; başlıktaki ⋯ → **Filtreler** açar/kapatır, filtre etkinken ⋯ üzerinde nokta görünür. "Yeni Teklif" ve ⋯ başlığın sağındadır.
 - Tarih filtresi “Tüm Tarihler / Bugün / Son 7 Gün / Son 30 Gün / Bu Ay / Özel Aralık” seçenekleridir. “Özel Aralık” seçilince iki tarih girişi görünür (Flatpickr, YYYY-MM-DD sunulur); diğer seçeneklerde gizlidir. Seçilen tarih aralığı sayfalama, Excel/JSON dışa aktarma ve A5 liste bağlantısına taşınır.
 - Mobil teklif kartı: 1. satır teklif no + müşteri + durum; 2. satır ürün özeti (tek satır, ellipsis); 3. satır tarih · ödeme · toplam; altta aksiyonlar. Gereksiz sütun etiketleri gösterilmez.
 - Form tek akış: **Müşteri → Sepet (ürün ekleme en üstte) → Ödeme ve İndirimler → Toplamlar → Senaryo Özeti → Taksit Seçenekleri**. Masaüstünde de tek sütun, azami 1080px.
@@ -360,6 +362,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 ### 6.6 Rezervasyonlar
 
 - Liste: müşteri araması, durum filtresi, tarih filtresi (Bugün / son 7 gün / son 30 gün / bu ay / özel aralık), sayfalama; masaüstü tablo, telefon kart.
+- Telefonda filtre satırı ⋯ → **Filtreler** ile açılır; "Yeni Rezervasyon" ve ⋯ başlığın sağındadır. Telefon başlığı kısa **"Rezerveler"**, ≥600 px'te **"Rezervasyonlar"** yazar.
 - Tarih filtresi “Tüm Tarihler / Bugün / Son 7 Gün / Son 30 Gün / Bu Ay / Özel Aralık” seçenekleridir; “Özel Aralık” iki Flatpickr tarih girişi açar. Seçilen aralık sayfalama, Excel/JSON dışa aktarma ve A5 liste çıktısında uygulanır; mevcut durum filtresi korunur.
 - Kart/satır: no, müşteri, tarih, hatırlatma, özet durum, açık/toplam miktar, ürünler.
 - Mobil rezervasyon kartı: 1. satır no + müşteri + durum; 2. satır ürün özeti; 3. satır tarih + hatırlatma + açık/toplam; altta eylem.
@@ -373,6 +376,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 ### 6.7 Komisyonlar
 
 - Liste: dönemler, durum, tarih aralığı; yeni dönem kopyalama; içe/dışa aktarma.
+- Dönem listesinde filtre çubuğu yoktur; "Yeni Dönem" ve ⋯ telefonda başlığın sağında, tek satırdadır.
 - Detay: kanal sekmeleri (POS, Ödero, Chippin), oran matrisi, kategori limitleri, banka bazlı limit tablosu, kategori-grup eşlemesi, geçmiş, A5.
 - Oran matrisi: satır banka/kanal, sütun taksit; hücrede oran. Tablo bölümün kendisidir; ekstra kart/çerçeve yoktur. Banka kolonu sabittir; telefonda iki boyutlu matris yatay kaydırılabilir.
 - Komisyon oranları ve limit tabloları mobilde kart listesidir; yatay kaydırma yoktur. Kart içinde kanal + banka, ürün grubu + bant, taksit + işlem ve oran formu satırları kullanılır.
@@ -383,7 +387,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 ### 6.8 Stok / Sayım
 
 - Üstte açık oturumlar ve sayım geçmişi iki iç sekme; açık oturumlar en üstte. Geçmişte tamamlanan ve iptal edilen oturumlar “Tamamlandı / İptal · Geri Alındı” rozetiyle görünür.
-- Kategori filtresi ve arama otomatik; “Ara” gerekmez. Fiziksel stok (stokta / stok yok / negatif) ve açık rezervasyon (var / yok) hızlı filtreleri bulunur; seçim değişince sonuçlar otomatik yenilenir ve sayfa 1'e döner.
+- Kategori filtresi ve arama otomatik; “Ara” gerekmez. Fiziksel stok (stokta / stok yok / negatif) ve açık rezervasyon (var / yok) hızlı filtreleri bulunur; seçim değişince sonuçlar otomatik yenilenir ve sayfa 1'e döner. Telefonda filtre satırı ⋯ → **Filtreler** ile açılır; "Yeni Sayım Oturumu" ve ⋯ başlığın sağındadır.
 - Stok özeti: ürün, kategori, fiziksel stok, açık rezervasyon, fark. 0 stok “Stok yok”, negatif stok “Stok düzeltmesi gerekli” olarak gösterilir.
 - Mobil stok kartı: ürün adı + stok rozeti; kategori + açık rezervasyon; altta tek “Detay” eylemi. Etiketler gizlenir.
 - Açık/geçmiş sayım oturumu kartı: no + kategori + durum; başlangıç/kapanma + eylem. Geçmişte başlangıç ve kapatan mobilde gizlenir.
