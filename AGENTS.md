@@ -90,6 +90,10 @@ where the PRD disagrees, code/plan.md wins.
 
 ## Agent skills
 
+### deepseek-harness
+
+For any coding task (feature, bug fix, refactor, code review, test work), call the skill tool with fullstack-developer before planning or editing...
+
 ### Issue tracker
 
 Issues and specs live in GitHub Issues and are managed with `gh`. See `docs/agents/issue-tracker.md`.
