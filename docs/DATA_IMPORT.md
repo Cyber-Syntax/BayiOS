@@ -14,6 +14,7 @@ Kullanıcıya gösterilen tüm metinler Türkçedir; teknik hata ayrıntıları 
 - Önizleme onaylanmadan yazılmaz; commit tek transaction'dır. Aynı import token'ı tekrar gönderilirse önceki sonuç döner.
 - Büyük `catalog.json` dosyaları preview/commit arasında Base64 olarak taşınır; commit multipart parça limiti 32 MB'tır. 8–10 MB dosyalar desteklenir. Ters proxy kullanılıyorsa `client_max_body_size` en az Base64 boyutu (~1.34× dosya) kadar olmalıdır.
 - Ürün adı metin olarak tutulmalıdır; Excel sayısal hücreye çevirirse baştaki sıfırlar kaybolabilir.
+- Dışa aktarmalar ve indirilebilir şablonlar `bayios-<modül>-<GGAAYYYY>-<SSDDSS>.<uzantı>` adıyla iner (Türkiye saati). İçe aktarma dosya adına bağlı değildir; uzantı ve içerik yeterlidir.
 
 ## Ürünler
 

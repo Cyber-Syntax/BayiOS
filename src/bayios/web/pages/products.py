@@ -39,6 +39,7 @@ from bayios.domain.commissions import PRODUCT_GROUP_LABELS, ProductCommissionGro
 from bayios.domain.products import calculate_oliz_discount
 from bayios.domain.products.details import ProductDetails
 from bayios.web.deps import ActorDep, UnitOfWorkDep
+from bayios.web.downloads import attachment_headers
 from bayios.web.templating import templates
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -641,7 +642,7 @@ def export_csv(
     return Response(
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": "attachment; filename=bayios-urunler.csv"},
+        headers=attachment_headers("bayios-urunler", "csv"),
     )
 
 
@@ -669,7 +670,7 @@ def export_xlsx(
     return Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": "attachment; filename=bayios-urunler.xlsx"},
+        headers=attachment_headers("bayios-urunler", "xlsx"),
     )
 
 

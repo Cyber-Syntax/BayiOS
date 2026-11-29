@@ -242,6 +242,7 @@ Gerçek bayi dosyasının incelenmesi sonucunda saptanan biçim özellikleri ve 
    - Kolonlar: `product_name`, `category`, `regular_price`, `website_discounted_price`, `quantity`, `cost_price`.
    - `category` içe aktarmada opsiyonel, dışa aktarmada her zaman bulunur.
    - Filtreli export MVP dışıdır.
+   - Dosya adları `bayios-<modül>-<GGAAYYYY>-<SSDDSS>.<uzantı>` biçiminde Europe/Istanbul saatli zaman damgası taşır; içe aktarma dosya adına bağlı değildir.
 9. **Web arayüzü ve HTMX entegrasyonu:**
    - `/products`: Ürün listesi, responsive arama kutusu ("Ara" butonu tek satırda), "Yeni Ürün Ekle" butonu, sayfalama.
    - Üst arama/filtre alanı sticky; seçim varken toplu işlem çubuğu ekran altında sticky footer olarak gösterilir (seçilen sayısı, "Tümünü seç", "Kategori Ata", "Seçilenleri Arşivle", "Seçilenleri Sil") ve içerik için alt boşluk bırakılır.

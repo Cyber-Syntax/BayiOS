@@ -56,6 +56,7 @@ from bayios.domain.offers import (
     PaymentType,
 )
 from bayios.web.deps import ActorDep, UnitOfWorkDep
+from bayios.web.downloads import attachment_headers
 from bayios.web.templating import templates
 
 router = APIRouter(prefix="/offers", tags=["offers"])
@@ -156,7 +157,7 @@ def export_offers_route(
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": "attachment; filename=bayios-teklifler.xlsx"},
+        headers=attachment_headers("bayios-teklifler", "xlsx"),
     )
 
 
@@ -182,7 +183,7 @@ def export_offers_json_route(
     return Response(
         content=content,
         media_type="application/json",
-        headers={"Content-Disposition": "attachment; filename=bayios-teklifler.json"},
+        headers=attachment_headers("bayios-teklifler", "json"),
     )
 
 

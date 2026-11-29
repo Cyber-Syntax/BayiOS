@@ -18,6 +18,7 @@ from bayios.application.campaigns import (
     create_campaign,
 )
 from bayios.application.commissions import create_commission_period
+from bayios.application.date_filters import ISTANBUL
 from bayios.application.offers import OfferInput, OfferItemInput, create_offer
 from bayios.application.reservations import NewReservationItem, create_reservation
 from bayios.bootstrap import ApplicationSettings
@@ -29,6 +30,7 @@ from bayios.domain.campaigns import (
 from bayios.domain.offers import PaymentType
 from bayios.main import create_app
 from bayios.web.deps import get_unit_of_work
+from bayios.web.downloads import export_filename
 from tests.fakes import FakeUnitOfWork
 
 
@@ -121,6 +123,93 @@ def test_import_pages_and_export_endpoints(client: TestClient) -> None:
         assert response.content.startswith(b"PK")
 
 
+def test_export_filename_uses_istanbul_time() -> None:
+    assert (
+        export_filename(
+            "bayios-rezervasyonlar",
+            "xlsx",
+            now=datetime(2026, 11, 29, 15, 9, 1, tzinfo=UTC),
+        )
+        == "bayios-rezervasyonlar-29112026-180901.xlsx"
+    )
+
+
+def test_every_download_has_istanbul_timestamped_filename(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    campaign = next(iter(fake_uow.campaigns.campaigns.values()))
+    cases = (
+        ("/products/export/csv", "bayios-urunler", "csv"),
+        ("/products/export/xlsx", "bayios-urunler", "xlsx"),
+        ("/campaigns/export/xlsx", "bayios-kampanyalar", "xlsx"),
+        ("/campaigns/export/json", "bayios-kampanyalar", "json"),
+        (
+            f"/campaigns/{campaign.id}/export/xlsx",
+            f"bayios-kampanya-{campaign.id}",
+            "xlsx",
+        ),
+        (
+            f"/campaigns/{campaign.id}/export/json",
+            f"bayios-kampanya-{campaign.id}",
+            "json",
+        ),
+        ("/offers/export/xlsx", "bayios-teklifler", "xlsx"),
+        ("/offers/export/json", "bayios-teklifler", "json"),
+        ("/reservations/export/xlsx", "bayios-rezervasyonlar", "xlsx"),
+        ("/reservations/export/json", "bayios-rezervasyonlar", "json"),
+        ("/stock/export/xlsx", "bayios-stok", "xlsx"),
+        ("/stock/export/xlsx?stock_status=in_stock", "bayios-stok-stokta", "xlsx"),
+        (
+            "/commissions/export/rates.xlsx",
+            "bayios-komisyon-oranlari",
+            "xlsx",
+        ),
+        (
+            "/commissions/export/limits.xlsx",
+            "bayios-taksit-limitleri",
+            "xlsx",
+        ),
+        ("/settings/banks/export.xlsx", "bayios-bankalar", "xlsx"),
+        ("/settings/categories/export.xlsx", "bayios-kategoriler", "xlsx"),
+        ("/imports/products/template", "bayios-sablon-urunler", "xlsx"),
+        (
+            "/imports/campaigns/template",
+            "bayios-sablon-kampanyalar",
+            "xlsx",
+        ),
+        ("/imports/offers/template", "bayios-sablon-teklifler", "xlsx"),
+        (
+            "/imports/reservations/template",
+            "bayios-sablon-rezervasyonlar",
+            "xlsx",
+        ),
+        (
+            "/imports/commissions/rates/template",
+            "bayios-sablon-komisyon-oranlari",
+            "xlsx",
+        ),
+        (
+            "/imports/commissions/limits/template",
+            "bayios-sablon-taksit-limitleri",
+            "xlsx",
+        ),
+    )
+    before = datetime.now(ISTANBUL)
+    for path, stem, extension in cases:
+        response = client.get(path)
+        assert response.status_code == 200, path
+        header = response.headers["content-disposition"]
+        match = re.fullmatch(
+            rf"attachment; filename={re.escape(stem)}-(\d{{8}})-(\d{{6}})\.{extension}",
+            header,
+        )
+        assert match is not None, (path, header)
+        stamp = datetime.strptime(
+            f"{match.group(1)}{match.group(2)}", "%d%m%Y%H%M%S"
+        ).replace(tzinfo=ISTANBUL)
+        assert abs((stamp - before).total_seconds()) < 120, (path, stamp)
+
+
 def test_product_export_contains_new_columns(client: TestClient) -> None:
     response = client.get("/products/export/xlsx")
     workbook = load_workbook(io.BytesIO(response.content))
@@ -134,12 +223,16 @@ def test_product_export_contains_new_columns(client: TestClient) -> None:
 def test_campaign_preview_and_commit_routes(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:
-    exported = client.get("/campaigns/export/xlsx").content
+    export_response = client.get("/campaigns/export/xlsx")
+    exported = export_response.content
+    filename = export_response.headers["content-disposition"].split(
+        "filename=", 1
+    )[1]
     preview = client.post(
         "/imports/campaigns/preview",
         files={
             "file": (
-                "kampanyalar.xlsx",
+                filename,
                 exported,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             )
@@ -151,7 +244,7 @@ def test_campaign_preview_and_commit_routes(
     commit = client.post(
         "/imports/campaigns/commit",
         data={
-            "file_name": "kampanyalar.xlsx",
+            "file_name": filename,
             "file_type": "xlsx",
             "source_b64": base64.b64encode(exported).decode("ascii"),
             "import_token": "campaign-web-1",

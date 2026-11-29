@@ -47,6 +47,7 @@ from bayios.domain.commissions import (
     CommissionLimit as DomainLimit,
 )
 from bayios.web.deps import UnitOfWorkDep
+from bayios.web.downloads import attachment_headers
 from bayios.web.templating import templates
 
 router = APIRouter(prefix="/commissions", tags=["commissions"])
@@ -199,9 +200,7 @@ def export_rates_route(
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={
-            "Content-Disposition": "attachment; filename=bayios-komisyon-oranlari.xlsx"
-        },
+        headers=attachment_headers("bayios-komisyon-oranlari", "xlsx"),
     )
 
 
@@ -216,9 +215,7 @@ def export_limits_route(
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={
-            "Content-Disposition": "attachment; filename=bayios-taksit-limitleri.xlsx"
-        },
+        headers=attachment_headers("bayios-taksit-limitleri", "xlsx"),
     )
 
 

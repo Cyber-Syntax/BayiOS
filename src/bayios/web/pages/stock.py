@@ -27,6 +27,7 @@ from bayios.application.inventory import (
 from bayios.application.inventory.io import export_stock_xlsx
 from bayios.application.ports.unit_of_work import UnitOfWork
 from bayios.web.deps import ActorDep, UnitOfWorkDep
+from bayios.web.downloads import attachment_headers
 from bayios.web.templating import templates
 
 router = APIRouter(prefix="/stock", tags=["stock"])
@@ -423,15 +424,11 @@ def export_stock_route(
         stock_status=selected_stock or None,
         reservation_status=selected_reservation or None,
     )
-    filename = (
-        "bayios-stok-stokta.xlsx"
-        if selected_stock == "in_stock"
-        else "bayios-stok.xlsx"
-    )
+    stem = "bayios-stok-stokta" if selected_stock == "in_stock" else "bayios-stok"
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f"attachment; filename={filename}"},
+        headers=attachment_headers(stem, "xlsx"),
     )
 
 

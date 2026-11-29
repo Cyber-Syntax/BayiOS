@@ -36,6 +36,7 @@ from bayios.application.settings.io import (
     import_categories_xlsx,
 )
 from bayios.web.deps import ActorDep, UnitOfWorkDep
+from bayios.web.downloads import attachment_headers
 from bayios.web.templating import templates
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -243,9 +244,7 @@ def export_banks_route(uow: UnitOfWorkDep) -> Response:
     return Response(
         content=export_banks_xlsx(uow),
         media_type=XLSX_MEDIA,
-        headers={
-            "Content-Disposition": "attachment; filename=bayios-bankalar.xlsx"
-        },
+        headers=attachment_headers("bayios-bankalar", "xlsx"),
     )
 
 
@@ -406,9 +405,7 @@ def export_categories_route(uow: UnitOfWorkDep) -> Response:
     return Response(
         content=export_categories_xlsx(uow),
         media_type=XLSX_MEDIA,
-        headers={
-            "Content-Disposition": "attachment; filename=bayios-kategoriler.xlsx"
-        },
+        headers=attachment_headers("bayios-kategoriler", "xlsx"),
     )
 
 

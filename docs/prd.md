@@ -869,6 +869,12 @@ Teslim anında fiziksel stok yetersizse sistem uyarı göstermeli ancak onayla d
 
 PDF ekleri MVP dışıdır; rezervasyona PDF ekleme ve tarayıcı içinde görüntüleme sonraki fazda ele alınacaktır. PDF/UBL-TR XML içeriğinden otomatik alan/ürün çıkarma daha sonraki sürümdür.
 
+### 5.12 Dışa aktarma dosya adları
+
+**FR-EXP-01 (P0):** Ürün, kampanya, teklif, rezervasyon, stok, komisyon, banka ve kategori dışa aktarmaları ile indirilebilir içe aktarma şablonları, dosya adının sonunda Türkiye saatine (Europe/Istanbul) göre `GGAAYYYY-SSDDSS` zaman damgası taşımalıdır. Biçim `bayios-<modül>-<GGAAYYYY>-<SSDDSS>.<uzantı>` şeklindedir; örnek: `bayios-rezervasyonlar-29112026-180901.xlsx` veya `bayios-teklifler-29112026-180901.json`. Zaman damgası yalnızca dosya adındadır; dosya içeriğindeki tarih/saat değerleri UTC saklanmaya devam eder.
+
+**FR-EXP-02 (P0):** İçe aktarma dosya adına bağlı olmamalıdır; aynı uzantı ve içerik, zaman damgalı adla indirilen dosyada da kabul edilmelidir.
+
 ---
 
 ## 6. Ekran haritası ve ana kullanıcı akışları
@@ -1535,6 +1541,8 @@ Komisyon oranları, alış maliyetleri, bayi taban fiyatları ve kâr hedefleri 
 20. Ürünler sayfasında kategori seçildiğinde o kategorideki tüm ürünler listelenir; filtre arama ve durum filtresiyle birlikte çalışır.
 21. İçe aktarmada `category` kolonu dolu gelirse ürün ilgili kategoriye atanır; bilinmeyen kategori otomatik oluşturulur; boş gelirse mevcut kategori korunur.
 22. CSV ve Excel dışa aktarma `category` kolonunu her zaman içerir.
+23. Tüm dışa aktarma ve şablon indirmelerinde dosya adı `bayios-<modül>-<GGAAYYYY>-<SSDDSS>.<uzantı>` biçiminde Türkiye saatli zaman damgası taşır.
+24. Zaman damgalı adla indirilen dışa aktarma dosyası aynı içe aktarma akışında kabul edilir; dosya adı içe aktarmayı engellemez.
 
 ### 13.2 Stok ve rezervasyon testleri
 

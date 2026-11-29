@@ -40,6 +40,7 @@ from bayios.application.reservations.io import export_reservations_xlsx
 from bayios.application.reservations.json_io import export_reservations_json
 from bayios.domain.reservations import ACTIVE_STATUSES
 from bayios.web.deps import ActorDep, UnitOfWorkDep
+from bayios.web.downloads import attachment_headers
 from bayios.web.templating import templates
 
 router = APIRouter(prefix="/reservations", tags=["reservations"])
@@ -248,9 +249,7 @@ def export_reservations_json_route(
     return Response(
         content=content,
         media_type="application/json",
-        headers={
-            "Content-Disposition": "attachment; filename=bayios-rezervasyonlar.json"
-        },
+        headers=attachment_headers("bayios-rezervasyonlar", "json"),
     )
 
 
@@ -278,9 +277,7 @@ def export_reservations_route(
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={
-            "Content-Disposition": "attachment; filename=bayios-rezervasyonlar.xlsx"
-        },
+        headers=attachment_headers("bayios-rezervasyonlar", "xlsx"),
     )
 
 

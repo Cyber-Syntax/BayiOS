@@ -54,6 +54,7 @@ from bayios.domain.commissions import (
     PaymentChannel,
 )
 from bayios.web.deps import ActorDep, UnitOfWorkDep
+from bayios.web.downloads import attachment_headers
 from bayios.web.templating import templates
 
 router = APIRouter(prefix="/campaigns", tags=["campaigns"])
@@ -269,7 +270,7 @@ def export_campaigns_route(
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": "attachment; filename=bayios-kampanyalar.xlsx"},
+        headers=attachment_headers("bayios-kampanyalar", "xlsx"),
     )
 
 
@@ -306,7 +307,7 @@ def export_campaigns_json_route(
     return Response(
         content=content,
         media_type="application/json",
-        headers={"Content-Disposition": "attachment; filename=bayios-kampanyalar.json"},
+        headers=attachment_headers("bayios-kampanyalar", "json"),
     )
 
 
@@ -322,11 +323,7 @@ def export_campaign_detail_json_route(
     return Response(
         content=content,
         media_type="application/json",
-        headers={
-            "Content-Disposition": (
-                f"attachment; filename=bayios-kampanya-{campaign_id}.json"
-            )
-        },
+        headers=attachment_headers(f"bayios-kampanya-{campaign_id}", "json"),
     )
 
 
@@ -342,11 +339,7 @@ def export_campaign_detail_route(
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={
-            "Content-Disposition": (
-                f"attachment; filename=bayios-kampanya-{campaign_id}.xlsx"
-            )
-        },
+        headers=attachment_headers(f"bayios-kampanya-{campaign_id}", "xlsx"),
     )
 
 

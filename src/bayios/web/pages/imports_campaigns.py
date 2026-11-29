@@ -19,6 +19,7 @@ from bayios.application.imports.campaigns_json import (
     preview_campaign_json,
 )
 from bayios.web.deps import ActorDep, UnitOfWorkDep
+from bayios.web.downloads import attachment_headers
 from bayios.web.templating import templates
 
 router = APIRouter(prefix="/imports/campaigns", tags=["imports"])
@@ -49,9 +50,7 @@ def download_template() -> Response:
     return Response(
         content=campaign_import_template(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={
-            "Content-Disposition": "attachment; filename=bayios-sablon-kampanyalar.xlsx"
-        },
+        headers=attachment_headers("bayios-sablon-kampanyalar", "xlsx"),
     )
 
 

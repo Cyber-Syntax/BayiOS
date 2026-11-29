@@ -19,6 +19,7 @@ from bayios.application.imports.reservations_json import (
 )
 from bayios.application.reservations.io import reservation_import_template
 from bayios.web.deps import ActorDep, UnitOfWorkDep
+from bayios.web.downloads import attachment_headers
 from bayios.web.templating import templates
 
 router = APIRouter(prefix="/imports/reservations", tags=["imports"])
@@ -43,9 +44,7 @@ def download_template() -> Response:
     return Response(
         content=reservation_import_template(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={
-            "Content-Disposition": "attachment; filename=bayios-sablon-rezervasyonlar.xlsx"
-        },
+        headers=attachment_headers("bayios-sablon-rezervasyonlar", "xlsx"),
     )
 
 

@@ -20,6 +20,7 @@ from bayios.application.imports.commissions import (
     preview_commission_rates,
 )
 from bayios.web.deps import ActorDep, UnitOfWorkDep
+from bayios.web.downloads import attachment_headers
 from bayios.web.templating import templates
 
 router = APIRouter(prefix="/imports/commissions", tags=["imports"])
@@ -53,14 +54,14 @@ def limits_upload_page(request: Request) -> HTMLResponse:
 @router.get("/rates/template")
 def rates_template() -> Response:
     return _template_response(
-        commission_rates_template(), "bayios-sablon-komisyon-oranlari.xlsx"
+        commission_rates_template(), "bayios-sablon-komisyon-oranlari"
     )
 
 
 @router.get("/limits/template")
 def limits_template() -> Response:
     return _template_response(
-        commission_limits_template(), "bayios-sablon-taksit-limitleri.xlsx"
+        commission_limits_template(), "bayios-sablon-taksit-limitleri"
     )
 
 
@@ -227,9 +228,9 @@ def _upload(
     )
 
 
-def _template_response(content: bytes, filename: str) -> Response:
+def _template_response(content: bytes, stem: str) -> Response:
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f"attachment; filename={filename}"},
+        headers=attachment_headers(stem, "xlsx"),
     )
