@@ -20,6 +20,7 @@ from bayios.application.imports.common import (
     ImportResult,
     PreviewRow,
     ProductLookup,
+    normalize_source_url,
     record_batch,
     replay_result,
 )
@@ -314,7 +315,7 @@ def _parse_one(
         errors.append("Bitiş tarihi başlangıçtan önce olamaz.")
 
     source_category = _text(raw.get("category")) or None
-    source_url = _text(raw.get("url")) or None
+    source_url = normalize_source_url(_text(raw.get("url")))
     scraped_at = _parse_datetime(raw.get("scraped_at"), warnings)
     conditions = _text_list(raw.get("conditions"), warnings, "Koşullar")
     product_count = _int_or_none(raw.get("product_count"))

@@ -22,6 +22,7 @@ from bayios.adapters.db.models.products import (
 )
 from bayios.application.dealer_pricing import apply_dealer_pricing_values
 from bayios.application.errors import ImportFormatError
+from bayios.application.imports.common import normalize_source_url
 from bayios.application.ports.unit_of_work import UnitOfWork
 from bayios.application.tabular import (
     ColumnSpec,
@@ -262,7 +263,7 @@ def preview_product_import(
             "kampanya",
         )
         raw_kind = _value(raw_row, *KIND_HEADERS).strip().casefold()
-        source_url = _value(raw_row, *SOURCE_URL_HEADERS).strip() or None
+        source_url = normalize_source_url(_value(raw_row, *SOURCE_URL_HEADERS))
         scraped_at = _value(raw_row, *SCRAPED_AT_HEADERS).strip() or None
         currency = _value(raw_row, *CURRENCY_HEADERS).strip().upper()
         details_raw = _value(raw_row, *DETAILS_HEADERS)

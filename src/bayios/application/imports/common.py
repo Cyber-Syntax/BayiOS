@@ -6,11 +6,27 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from bayios.adapters.db.models.imports import DataImportBatch
 from bayios.adapters.db.models.products import Product
 from bayios.application.ports.unit_of_work import UnitOfWork
 from bayios.domain.products import ActorContext, normalize_product_name
+
+_ALLOWED_URL_SCHEMES = frozenset({"http", "https"})
+
+
+def normalize_source_url(value: str | None) -> str | None:
+    """Return value only when it is an absolute http/https URL; else None."""
+    if not value:
+        return None
+    url = value.strip()
+    if not url:
+        return None
+    parts = urlsplit(url)
+    if parts.scheme.casefold() in _ALLOWED_URL_SCHEMES and parts.netloc:
+        return url
+    return None
 
 
 @dataclass(frozen=True)

@@ -7,6 +7,7 @@ from decimal import Decimal
 from functools import lru_cache
 from importlib.metadata import version
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi.templating import Jinja2Templates
@@ -153,6 +154,22 @@ def tr_movement_note(value: str | None) -> str:
     return value
 
 
+_ALLOWED_EXTERNAL_URL_SCHEMES = frozenset({"http", "https"})
+
+
+def safe_external_url(value: str | None) -> str | None:
+    """Return value only when it is an absolute http/https URL; else None."""
+    if not value:
+        return None
+    url = value.strip()
+    if not url:
+        return None
+    parts = urlsplit(url)
+    if parts.scheme.casefold() in _ALLOWED_EXTERNAL_URL_SCHEMES and parts.netloc:
+        return url
+    return None
+
+
 @lru_cache(maxsize=4)
 def _static_digest(signature: tuple[tuple[str, int, int], ...]) -> str:
     digest = hashlib.sha256()
@@ -180,5 +197,6 @@ templates.env.filters.update(
     tr_price_field=tr_price_field,
     tr_price_source=tr_price_source,
     tr_movement_note=tr_movement_note,
+    safe_external_url=safe_external_url,
 )
 templates.env.globals.update(nav_items=NAV_ITEMS)
