@@ -18,6 +18,7 @@
     </thead>
     <tbody>
       {% for product in products %}
+      {% set detail_href = "/products/" ~ product.id ~ "?return_to=" ~ (list_url | urlencode) %}
       <tr data-product-id="{{ product.id }}" data-archived="{{ 'true' if product.is_archived else 'false' }}"{% if product.is_archived %} class="row-archived"{% endif %}>
         <td class="col-select">
           <input type="checkbox" class="product-checkbox" value="{{ product.id }}" aria-label="{{ product.name }} ürününü seç">
@@ -26,7 +27,7 @@
           <div class="product-identity">
             <span class="product-glyph" aria-hidden="true">{{ icon("products") }}</span>
             <div style="min-width: 0;">
-              <div class="product-title"><a href="/products/{{ product.id }}">{{ product.name }}</a></div>
+              <div class="product-title"><a href="{{ detail_href }}">{{ product.name }}</a></div>
               <div class="product-meta">
                 {% if product.external_id %}<span class="mono">ID: {{ product.external_id }}</span>{% endif %}
                 {% if product.is_archived %}<span class="badge badge-warning">Arşivde</span>{% endif %}
@@ -74,11 +75,11 @@
         <td class="col-actions" data-label="İşlem">
           <div class="actions-inline">
             <form method="post" action="/products/{{ product.id }}/stock" class="stock-form">
-              <input type="hidden" name="redirect_to" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+              <input type="hidden" name="return_to" value="{{ list_url }}">
               <input type="number" name="physical_stock" value="{{ product.physical_stock }}" min="0" class="form-control stock-input" aria-label="{{ product.name }} fiziksel stoku" required>
               <button type="submit" class="btn btn-sm" title="Stok güncelle" aria-label="Stok güncelle">{{ icon("save", "icon icon-sm") }}</button>
             </form>
-            <a class="btn btn-sm" href="/products/{{ product.id }}" title="Detay" aria-label="Ürün detayı">{{ icon("chevron-right", "icon icon-sm") }}</a>
+            <a class="btn btn-sm" href="{{ detail_href }}" title="Detay" aria-label="Ürün detayı">{{ icon("chevron-right", "icon icon-sm") }}</a>
           </div>
         </td>
       </tr>

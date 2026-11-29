@@ -48,6 +48,9 @@ DEFAULT_PAGE_SIZE = PAGE_SIZE_OPTIONS[0]
 # caps the list at 350 rows (p95 ~264 ms).
 MAX_PAGE_SIZE = PAGE_SIZE_OPTIONS[-1]
 
+LIST_PATH = "/products"
+RETURN_TO_PARAMS: tuple[str, ...] = ("q", "status", "category_id", "page", "limit")
+
 
 def _parse_decimal_form(val: str | None) -> Decimal | None:
     if not val or not val.strip():
@@ -100,19 +103,98 @@ def _normalize_page_size(raw: str | None) -> int:
     return selected
 
 
-def _safe_redirect(url: str | None, fallback: str, msg: str) -> str:
-    if not url or not url.startswith("/") or url.startswith("//"):
-        url = fallback
+def _list_url(
+    *,
+    query: str | None,
+    status: str,
+    category_id: uuid.UUID | None,
+    page: int,
+    limit: int,
+) -> str:
+    """Canonical filtered product list URL for links and return navigation."""
+    params: list[tuple[str, str]] = []
+    if query:
+        params.append(("q", query))
+    if status != "active":
+        params.append(("status", status))
+    if category_id is not None:
+        params.append(("category_id", str(category_id)))
+    if page > 1:
+        params.append(("page", str(page)))
+    if limit != DEFAULT_PAGE_SIZE:
+        params.append(("limit", str(limit)))
+    query_string = urlencode(params)
+    return f"{LIST_PATH}?{query_string}" if query_string else LIST_PATH
+
+
+def _positive_int(value: str) -> int | None:
+    if not value.isascii() or not value.isdigit():
+        return None
+    number = int(value)
+    return number if number >= 1 else None
+
+
+def _clean_return_param(key: str, value: str) -> str | None:
+    if key == "status":
+        return value if value in {"active", "archived", "all"} else None
+    if key == "category_id":
+        try:
+            uuid.UUID(value)
+        except ValueError:
+            return None
+        return value
+    if key == "page":
+        number = _positive_int(value)
+        return None if number is None else str(number)
+    if key == "limit":
+        number = _positive_int(value)
+        return None if number is None else str(_normalize_page_size(str(number)))
+    return value
+
+
+def _sanitize_return_to(value: str | None) -> str | None:
+    """Accept only the product list path with its allowed filter parameters.
+
+    Anything else (absolute URLs, protocol-relative URLs, other paths,
+    fragments or unknown parameters) is dropped so a crafted link cannot turn
+    into an open redirect, an error page or leak unrelated query state.
+    """
+    if not value:
+        return None
+    parsed = urlsplit(value)
+    if parsed.scheme or parsed.netloc or parsed.fragment:
+        return None
+    if parsed.path.rstrip("/") != LIST_PATH:
+        return None
+    incoming = parse_qs(parsed.query, keep_blank_values=True)
+    params: list[tuple[str, str]] = []
+    for key in RETURN_TO_PARAMS:
+        for item in incoming.get(key, []):
+            cleaned = _clean_return_param(key, item)
+            if cleaned is not None:
+                params.append((key, cleaned))
+    query_string = urlencode(params)
+    return f"{LIST_PATH}?{query_string}" if query_string else LIST_PATH
+
+
+def _with_msg(url: str, msg: str, **extra: str) -> str:
     parsed = urlsplit(url)
-    query = parse_qs(parsed.query)
+    query = parse_qs(parsed.query, keep_blank_values=True)
     query["msg"] = [msg]
+    for key, value in extra.items():
+        query[key] = [value]
     return urlunsplit(parsed._replace(query=urlencode(query, doseq=True)))
 
 
+def _detail_url(product_id: uuid.UUID, return_to: str | None) -> str:
+    target = _sanitize_return_to(return_to)
+    if target is None:
+        return f"{LIST_PATH}/{product_id}"
+    return f"{LIST_PATH}/{product_id}?{urlencode({'return_to': target})}"
+
+
 def _error_redirect(url: str, message: str) -> RedirectResponse:
-    return RedirectResponse(
-        url=_safe_redirect(url, "/products", f"error:{message}"), status_code=303
-    )
+    return RedirectResponse(url=_with_msg(url, f"error:{message}"), status_code=303)
 
 
 @router.get("", response_class=HTMLResponse)
@@ -161,6 +243,14 @@ def list_products(
         )
 
     categories = list_categories(uow)
+    list_url = _list_url(
+        query=q,
+        status=status,
+        category_id=selected_category,
+        page=page,
+        limit=limit,
+    )
+    has_filters = bool(q) or status != "active" or selected_category is not None
     context = {
         "active_nav": "products",
         "products": products,
@@ -174,11 +264,13 @@ def list_products(
         "limit": limit,
         "page_size_options": PAGE_SIZE_OPTIONS,
         "total_pages": total_pages,
+        "list_url": list_url,
+        "has_filters": has_filters,
     }
 
     # If requested by HTMX search input, render only the table fragment
     if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
-        return templates.TemplateResponse(request, "products/_table.html", context)
+        return templates.TemplateResponse(request, "products/_htmx_results.html", context)
 
     return templates.TemplateResponse(request, "products/list.html", context)
 
@@ -224,6 +316,7 @@ def bulk_archive_route(
     uow: UnitOfWorkDep,
     product_ids: Annotated[list[str], Form()],
     action: Annotated[str, Form()] = "archive",
+    return_to: Annotated[str | None, Form()] = None,
 ) -> Response:
     if action not in {"archive", "unarchive"}:
         raise HTTPException(status_code=400, detail="Geçersiz arşiv işlemi.")
@@ -231,7 +324,10 @@ def bulk_archive_route(
     should_archive = action == "archive"
     archive_products(uow, uuids, archive=should_archive)
     msg = "archived" if should_archive else "unarchived"
-    return RedirectResponse(url=f"/products?msg={msg}&count={len(uuids)}", status_code=303)
+    target = _sanitize_return_to(return_to) or LIST_PATH
+    return RedirectResponse(
+        url=_with_msg(target, msg, count=str(len(uuids))), status_code=303
+    )
 
 
 @router.post("/bulk-delete")
@@ -239,17 +335,23 @@ def bulk_delete_route(
     uow: UnitOfWorkDep,
     product_ids: Annotated[list[str], Form()],
     confirmed: Annotated[str, Form()] = "",
+    return_to: Annotated[str | None, Form()] = None,
 ) -> Response:
     if confirmed != "yes_delete_permanently":
         raise HTTPException(
             status_code=400, detail="Silme işlemi iki aşamalı doğrulama gerektirir."
         )
+    target = _sanitize_return_to(return_to) or LIST_PATH
     uuids = [uuid.UUID(pid) for pid in product_ids if pid]
     try:
         delete_products(uow, uuids)
     except ProductHasOpenReservationsError:
-        return RedirectResponse(url="/products?msg=delete_blocked", status_code=303)
-    return RedirectResponse(url=f"/products?msg=deleted&count={len(uuids)}", status_code=303)
+        return RedirectResponse(
+            url=_with_msg(target, "delete_blocked"), status_code=303
+        )
+    return RedirectResponse(
+        url=_with_msg(target, "deleted", count=str(len(uuids))), status_code=303
+    )
 
 
 @router.post("/bulk-category")
@@ -257,6 +359,7 @@ def bulk_category_route(
     uow: UnitOfWorkDep,
     product_ids: Annotated[list[str], Form()],
     category_id: Annotated[str | None, Form()] = None,
+    return_to: Annotated[str | None, Form()] = None,
 ) -> Response:
     uuids = [uuid.UUID(pid) for pid in product_ids if pid]
     try:
@@ -265,8 +368,9 @@ def bulk_category_route(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    target = _sanitize_return_to(return_to) or LIST_PATH
     return RedirectResponse(
-        url=f"/products?msg=category_assigned&count={count}", status_code=303
+        url=_with_msg(target, "category_assigned", count=str(count)), status_code=303
     )
 
 
@@ -278,6 +382,7 @@ def update_product_stock_route(
     physical_stock: Annotated[int, Form()],
     note: Annotated[str | None, Form()] = None,
     redirect_to: Annotated[str | None, Form()] = None,
+    return_to: Annotated[str | None, Form()] = None,
 ) -> Response:
     if physical_stock < 0:
         raise HTTPException(status_code=400, detail="Fiziksel stok negatif olamaz.")
@@ -292,10 +397,12 @@ def update_product_stock_route(
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    target = _safe_redirect(
-        redirect_to, f"/products/{product_id}", "stock_updated"
+    target = (
+        _sanitize_return_to(return_to)
+        or _sanitize_return_to(redirect_to)
+        or f"{LIST_PATH}/{product_id}"
     )
-    return RedirectResponse(url=target, status_code=303)
+    return RedirectResponse(url=_with_msg(target, "stock_updated"), status_code=303)
 
 
 @router.post("/{product_id}/edit")
@@ -314,7 +421,9 @@ def update_product_route(
     card_floor_price: Annotated[str | None, Form()] = None,
     dealer_note: Annotated[str | None, Form()] = None,
     physical_stock: Annotated[int | None, Form()] = None,
+    return_to: Annotated[str | None, Form()] = None,
 ) -> Response:
+    detail_url = _detail_url(product_id, return_to)
     try:
         update_product(
             uow=uow,
@@ -335,14 +444,14 @@ def update_product_route(
             physical_stock=physical_stock,
         )
     except HTTPException as exc:
-        return _error_redirect(f"/products/{product_id}", str(exc.detail))
+        return _error_redirect(detail_url, str(exc.detail))
     except ProductAlreadyExistsError as exc:
-        return _error_redirect(f"/products/{product_id}", str(exc))
+        return _error_redirect(detail_url, str(exc))
     except (ValueError, ValidationError, NotFoundError) as exc:
-        return _error_redirect(f"/products/{product_id}", str(exc))
+        return _error_redirect(detail_url, str(exc))
 
     return RedirectResponse(
-        url=f"/products/{product_id}?msg=product_updated", status_code=303
+        url=_with_msg(detail_url, "product_updated"), status_code=303
     )
 
 
@@ -351,13 +460,15 @@ def archive_single_product_route(
     product_id: uuid.UUID,
     uow: UnitOfWorkDep,
     action: Annotated[str, Form()] = "archive",
+    return_to: Annotated[str | None, Form()] = None,
 ) -> Response:
     if action not in {"archive", "unarchive"}:
         raise HTTPException(status_code=400, detail="Geçersiz arşiv işlemi.")
     should_archive = action == "archive"
     archive_products(uow, [product_id], archive=should_archive)
     msg = "archived" if should_archive else "unarchived"
-    return RedirectResponse(url=f"/products/{product_id}?msg={msg}", status_code=303)
+    target = _detail_url(product_id, return_to)
+    return RedirectResponse(url=_with_msg(target, msg), status_code=303)
 
 
 @router.post("/{product_id}/delete")
@@ -365,16 +476,22 @@ def delete_single_product_route(
     product_id: uuid.UUID,
     uow: UnitOfWorkDep,
     confirmed: Annotated[str, Form()] = "",
+    return_to: Annotated[str | None, Form()] = None,
 ) -> Response:
     if confirmed != "yes_delete_permanently":
         raise HTTPException(
             status_code=400, detail="Silme işlemi iki aşamalı doğrulama gerektirir."
         )
+    target = _sanitize_return_to(return_to) or LIST_PATH
     try:
         delete_products(uow, [product_id])
     except ProductHasOpenReservationsError:
-        return RedirectResponse(url="/products?msg=delete_blocked", status_code=303)
-    return RedirectResponse(url="/products?msg=deleted&count=1", status_code=303)
+        return RedirectResponse(
+            url=_with_msg(target, "delete_blocked"), status_code=303
+        )
+    return RedirectResponse(
+        url=_with_msg(target, "deleted", count="1"), status_code=303
+    )
 
 
 @router.get("/export/csv")
@@ -403,6 +520,7 @@ def product_detail(
     request: Request,
     product_id: uuid.UUID,
     uow: UnitOfWorkDep,
+    return_to: Annotated[str | None, Query()] = None,
 ) -> HTMLResponse:
     detail = get_product_detail(
         uow,
@@ -459,5 +577,6 @@ def product_detail(
                 uow, product_id
             ),
             "dealer_pricing": get_dealer_pricing(uow, product_id),
+            "return_to": _sanitize_return_to(return_to) or LIST_PATH,
         },
     )

@@ -1177,6 +1177,7 @@ table.products-table input[type="checkbox"],
 .search-toolbar .search-input { flex: 1 1 auto; min-width: 0; }
 .search-toolbar .search-filter { flex: 0 0 auto; width: auto; min-width: 145px; }
 .search-toolbar .search-submit, .search-toolbar .search-clear { flex: 0 0 auto; white-space: nowrap; }
+.search-clear[hidden] { display: none; }
 .filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .filter-row .form-control { width: auto; min-width: 145px; }
 .filter-count { color: var(--muted); font-size: 12px; }

@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import uuid
 from decimal import Decimal
+from html import unescape
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
@@ -689,6 +692,338 @@ def test_bulk_category_assigns_multiple_products(client: TestClient, fake_uow: F
     assert p1.category_id == category.id
     assert p2.category_id == category.id
 
+
+
+def _return_to_inputs(html: str) -> list[str]:
+    return [
+        unescape(value)
+        for value in re.findall(r'name="return_to" value="([^"]*)"', html)
+    ]
+
+
+def _breadcrumb_href(html: str) -> str:
+    match = re.search(r'<a class="breadcrumb" href="([^"]*)"', html)
+    assert match is not None
+    return unescape(match.group(1))
+
+
+def _query_of(location: str) -> dict[str, list[str]]:
+    return parse_qs(urlsplit(unescape(location)).query)
+
+
+
+
+def test_product_list_header_count_and_clear_link_track_htmx_filters(
+    client: TestClient,
+) -> None:
+    page = client.get("/products")
+    assert 'id="products-total-count"' in page.text
+    assert (
+        '<a id="products-clear-filters" href="/products" class="btn search-clear" hidden>'
+        in page.text
+    )
+
+    filtered = client.get("/products?q=07325")
+    assert (
+        '<a id="products-clear-filters" href="/products" class="btn search-clear">'
+        in filtered.text
+    )
+
+    partial = client.get("/products?q=07325", headers={"HX-Request": "true"})
+    assert (
+        '<span id="products-total-count" hx-swap-oob="true">1 ürün</span>'
+        in partial.text
+    )
+    clear = re.search(r'<a id="products-clear-filters"[^>]*>', partial.text)
+    assert clear is not None
+    assert "hx-swap-oob=\"true\"" in clear.group(0)
+    assert "hidden" not in clear.group(0)
+
+    empty_partial = client.get("/products", headers={"HX-Request": "true"})
+    clear = re.search(r'<a id="products-clear-filters"[^>]*>', empty_partial.text)
+    assert clear is not None
+    assert "hidden" in clear.group(0)
+
+def test_htmx_results_refresh_bulk_bar_with_current_filters(client: TestClient) -> None:
+    full_page = client.get("/products?q=07325&limit=50")
+    assert full_page.status_code == 200
+    assert full_page.text.count("bulk-bar bulk-bar-sticky") == 1
+
+    response = client.get(
+        "/products?q=07325&status=all&limit=50",
+        headers={"HX-Request": "true"},
+    )
+
+    assert response.status_code == 200
+    assert "<!doctype html>" not in response.text
+    # Toplu işlem çubuğu HTMX sonucuyla birlikte yeniden çizilmezse eski
+    # listeye döner; bu yüzden güncel filtreleri taşımalı.
+    assert response.text.count("bulk-bar bulk-bar-sticky") == 1
+    assert response.text.count("product-checkbox-all") == 2
+    assert _return_to_inputs(response.text)
+    assert all(
+        value == "/products?q=07325&status=all&limit=50"
+        for value in _return_to_inputs(response.text)
+    )
+
+def test_product_list_links_carry_filtered_return_to(client: TestClient) -> None:
+    response = client.get("/products?q=07325&status=all&limit=50")
+    assert response.status_code == 200
+    expected = "/products?q=07325&status=all&limit=50"
+
+    detail_links = re.findall(r'href="([^"]*return_to=[^"]*)"', response.text)
+    assert detail_links
+    for href in detail_links:
+        values = parse_qs(urlsplit(unescape(href)).query)["return_to"]
+        assert values == [expected]
+
+    hidden = _return_to_inputs(response.text)
+    # Toplu kategori, iki arşiv formu, iki onaylı silme ve hızlı stok formu
+    assert len(hidden) >= 4
+    assert all(value == expected for value in hidden)
+
+
+def test_product_detail_breadcrumb_and_forms_keep_return_to(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    expected = "/products?q=07325&status=all&limit=50"
+
+    response = client.get(f"/products/{product.id}", params={"return_to": expected})
+
+    assert response.status_code == 200
+    assert _breadcrumb_href(response.text) == expected
+    # Düzenleme, arşiv ve iki onaylı silme formları aynı listeye döner.
+    assert _return_to_inputs(response.text) == [expected, expected, expected]
+
+
+@pytest.mark.parametrize(
+    ("return_to", "expected"),
+    [
+        ("https://evil.example/products", "/products"),
+        ("//evil.example/products", "/products"),
+        ("/admin", "/products"),
+        ("/products/abc", "/products"),
+        ("/products?q=x&msg=deleted&foo=1", "/products?q=x"),
+        ("/products/?q=x", "/products?q=x"),
+        ("/products?page=abc", "/products"),
+        ("/products?page=0", "/products"),
+        ("/products?category_id=nope", "/products"),
+        ("/products?status=bogus", "/products"),
+        ("/products?limit=abc", "/products"),
+        ("/products?limit=1000", "/products?limit=350"),
+        ("", "/products"),
+    ],
+)
+def test_product_detail_ignores_invalid_return_to(
+    client: TestClient,
+    fake_uow: FakeUnitOfWork,
+    return_to: str,
+    expected: str,
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+
+    response = client.get(f"/products/{product.id}", params={"return_to": return_to})
+
+    assert response.status_code == 200
+    assert _breadcrumb_href(response.text) == expected
+
+
+def test_bulk_category_preserves_search_and_page_context(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    from bayios.adapters.db.models.products import ProductCategory
+
+    category = ProductCategory(id=uuid.uuid4(), name="Buzdolabı")
+    fake_uow.products.add_category(category)
+    product = next(iter(fake_uow.products.get_all()))
+    product.category_id = category.id
+
+    response = client.post(
+        "/products/bulk-category",
+        data={
+            "product_ids": [str(product.id)],
+            "category_id": str(category.id),
+            "return_to": "/products?q=07325&status=active&limit=50&page=2",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    query = _query_of(response.headers["location"])
+    assert query["msg"] == ["category_assigned"]
+    assert query["count"] == ["1"]
+    assert query["q"] == ["07325"]
+    assert query["status"] == ["active"]
+    assert query["limit"] == ["50"]
+    assert query["page"] == ["2"]
+
+
+def test_bulk_archive_and_delete_preserve_list_context(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+
+    archive = client.post(
+        "/products/bulk-archive",
+        data={
+            "product_ids": [str(product.id)],
+            "action": "archive",
+            "return_to": "/products?status=archived&limit=50",
+        },
+        follow_redirects=False,
+    )
+    assert archive.status_code == 303
+    query = _query_of(archive.headers["location"])
+    assert query["msg"] == ["archived"]
+    assert query["count"] == ["1"]
+    assert query["status"] == ["archived"]
+    assert query["limit"] == ["50"]
+
+    delete = client.post(
+        "/products/bulk-delete",
+        data={
+            "product_ids": [str(product.id)],
+            "confirmed": "yes_delete_permanently",
+            "return_to": "/products?q=07325&limit=50",
+        },
+        follow_redirects=False,
+    )
+    assert delete.status_code == 303
+    query = _query_of(delete.headers["location"])
+    assert query["msg"] == ["deleted"]
+    assert query["q"] == ["07325"]
+    assert query["limit"] == ["50"]
+    assert fake_uow.products.get_by_id(product.id) is None
+
+
+@pytest.mark.parametrize(
+    "return_to",
+    [
+        "https://evil.example/x",
+        "//evil.example/x",
+        "/admin",
+        "/products/abc",
+        "javascript:alert(1)",
+    ],
+)
+def test_bulk_action_ignores_invalid_return_to(
+    client: TestClient, fake_uow: FakeUnitOfWork, return_to: str
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+
+    response = client.post(
+        "/products/bulk-archive",
+        data={
+            "product_ids": [str(product.id)],
+            "action": "archive",
+            "return_to": return_to,
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert unescape(response.headers["location"]) == "/products?msg=archived&count=1"
+
+
+def test_product_edit_and_archive_redirects_keep_return_to(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    expected = "/products?q=07325&limit=50"
+
+    edit = client.post(
+        f"/products/{product.id}/edit",
+        data={"name": product.name, "return_to": expected},
+        follow_redirects=False,
+    )
+    assert edit.status_code == 303
+    query = _query_of(edit.headers["location"])
+    assert query["msg"] == ["product_updated"]
+    assert query["return_to"] == [expected]
+
+    archive = client.post(
+        f"/products/{product.id}/archive",
+        data={"action": "archive", "return_to": expected},
+        follow_redirects=False,
+    )
+    assert archive.status_code == 303
+    query = _query_of(archive.headers["location"])
+    assert query["msg"] == ["archived"]
+    assert query["return_to"] == [expected]
+
+
+def test_product_edit_error_keeps_return_to(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    fake_uow.products.add(
+        Product(
+            id=uuid.uuid4(),
+            name="Başka Ürün",
+            name_normalized="başka ürün",
+            regular_price=Decimal(100),
+            physical_stock=1,
+        )
+    )
+    expected = "/products?q=07325&limit=50"
+
+    response = client.post(
+        f"/products/{product.id}/edit",
+        data={"name": "Başka Ürün", "return_to": expected},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    query = _query_of(response.headers["location"])
+    assert query["msg"][0].startswith("error:")
+    assert query["return_to"] == [expected]
+
+
+def test_single_delete_returns_to_filtered_list(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+
+    response = client.post(
+        f"/products/{product.id}/delete",
+        data={
+            "confirmed": "yes_delete_permanently",
+            "return_to": "/products?q=07325&status=all&limit=50",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    query = _query_of(response.headers["location"])
+    assert query["msg"] == ["deleted"]
+    assert query["count"] == ["1"]
+    assert query["q"] == ["07325"]
+    assert query["status"] == ["all"]
+    assert query["limit"] == ["50"]
+    assert not response.headers["location"].startswith(f"/products/{product.id}")
+
+
+def test_stock_quick_update_returns_to_filtered_list(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+
+    response = client.post(
+        f"/products/{product.id}/stock",
+        data={
+            "physical_stock": "8",
+            "return_to": "/products?q=07325&status=all&limit=50",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    query = _query_of(response.headers["location"])
+    assert query["msg"] == ["stock_updated"]
+    assert query["q"] == ["07325"]
+    assert query["limit"] == ["50"]
+    assert product.physical_stock == 8
 
 def test_bulk_delete_requires_confirmation_route(client: TestClient, fake_uow: FakeUnitOfWork) -> None:
     prod = next(iter(fake_uow.products.get_all()))

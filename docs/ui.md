@@ -294,9 +294,12 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Arama/filtre çubuğu sticky: arama kutusu + Ara, durum filtresi, kategori filtresi, hızlı fiyat/stok filtreleri, sayfa boyutu (25–350) ve Temizle.
 - Sayfa boyutu seçicisi filtre satırının sonunda, görünür “Sayfa boyutu” etiketiyle durur; varsayılan 25, seçenekler 25/50/100/150/200/250/350'dir. Seçim değişince liste 1. sayfaya döner; arama, durum ve kategori korunur. 1000 satır 300 ms arama hedefini aştığı için üst sınır 350'dir; 350 üzeri istekler 350'ye kırpılır. 761–1359 px'te ürün araç çubuğu iki satıra iner: arama üstte, filtreler ve sayfa boyutu altta; tek satır yalnız ≥1360 px'te kullanılır.
 - Arama HTMX ile tabloyu yeniler ve URL'yi korur.
+- HTMX aramasında başlıktaki ürün sayısı ve "Temizle" bağlantısı da güncellenir; toplu işlem çubuğu güncel filtreleri taşır (eski filtreye dönmez).
+- Liste bağlamı (`q`, `status`, `category_id`, `page`, `limit`) ürün detay bağlantılarına `return_to` olarak taşınır. Detaydaki geri bağlantısı, düzenleme, arşiv ve iki onaylı silme ile toplu kategori/arşiv/silme ve hızlı stok dönüşleri aynı filtreli listeye döner. `return_to` yalnız `/products` yolu ve bu beş parametreyle doğrulanır; şema/netloc/fragment, bilinmeyen parametreler ve geçersiz `page`/`limit`/`category_id`/`status` değerleri yok sayılır.
 - Laptop tablosu: seçim, Ürün Adı + ID, Kategori, Normal Fiyat, Oliz, Fiziksel Stok, Son Fiyat Değişimi, İşlem.
 - Telefon kartı: ürün adı + ID; kategori rozeti (etiketsiz, adın altında); normal ve Oliz fiyatı; stok rozeti; stok güncelle + detay. “Son fiyat değişimi” yalnız masaüstünde; mobilde ekstra “Kategori/Fiziksel Stok/İşlem” sütun etiketleri gösterilmez.
 - Arşivdeki ürün soluk + “Arşivde” rozeti.
+- Arama, durum/kategori filtresi veya sayfa boyutu değişince satır seçimi temizlenir; önceki sonuç kümesindeki seçim yeni listeye taşınmaz.
 - Toplu seçim çubuğu yukarıdaki kurallara uyar. Kategori seçimi + "Kategori Ata" aynı grupta; "Arşivle" ve "Arşivden Çıkar" aynı grupta; kalıcı "Sil" ayrı tehlike grubundadır. Mobil ve masaüstünde aynı sıra korunur, büyük ekranda eylemler aşağı kaymaz.
 - Boş sonuç ve arama eşleşmemesi ayrı metinlerle bildirilir.
 

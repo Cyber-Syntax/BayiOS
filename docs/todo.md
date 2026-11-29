@@ -33,6 +33,8 @@
 - [ ] **Tek düzenleme formunda stok hareketi notu alanı yok**; hareket sabit "Manuel stok düzeltmesi" notuyla yazılıyor. Eski stok modalındaki açıklama alanı gerekiyorsa forma opsiyonel "stok notu" alanı eklenmeli (`update_product(stock_note=...)`). (Stok hareket geçmişi/düzeltme işinde.)
 - [ ] **`update_dealer_pricing` application use case'i artık bir route'a bağlı değil** (ayrı "Fiyatları Güncelle" modalı kaldırıldı). JSON API veya bayi fiyatı ekranı gelince ya kullanılmalı ya da kaldırılmalı. (Bayi fiyatı/Ayarlar işinde.)
 - [ ] **Mevcut kırık integration testi:** `tests/integration/test_reservations_postgres.py::test_delete_cascades_items_events_and_reminders` tek başına da düşüyor (silinen `ReservationItem` `session.get` ile identity map'ten dönüyor). Faz 3 doğrulamasında görüldü; rezervasyon silme/dayanıklılık işinde düzeltilmeli.
+- [ ] **Diğer liste ekranlarında (Teklifler, Rezervasyonlar, Kampanyalar, Stok) HTMX aramasında başlık sayısı ve "Temizle" bağlantısı eski kalıyor**; ürünlerdeki `hx-swap-oob` deseni uygulanabilir. (Faz 4 manuel testinde fark edildi.)
+- [ ] **Yeni Ürün oluşturma liste bağlamını kaybediyor:** modal `POST /products` sonrası `/products?msg=product_created` adresine dönüyor, filtreli listeden açıldığında `q/status/category_id/page/limit` kayboluyor. Faz 4'te fark edildi; ürün oluşturma akışına `return_to` eklenmeli.
 
 ## good-to-have
 

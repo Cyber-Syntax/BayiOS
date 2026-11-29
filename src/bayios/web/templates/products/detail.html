@@ -27,7 +27,7 @@
 
 <div class="product-header">
   <div class="product-heading">
-    <a class="breadcrumb" href="/products">{{ icon("arrow-left", "icon icon-sm") }} Ürünler</a>
+    <a class="breadcrumb" href="{{ return_to }}">{{ icon("arrow-left", "icon icon-sm") }} Ürünler</a>
     <h1>{{ product.name }}</h1>
     <div class="product-heading-meta">
       {% if category_name %}<span class="badge badge-info">{{ category_name }}</span>{% endif %}
@@ -52,6 +52,7 @@
       <div class="menu-panel">
         <button type="button" @click="showEditModal = true">{{ icon("edit", "icon icon-sm") }} Düzenle</button>
         <form method="post" action="/products/{{ product.id }}/archive">
+          <input type="hidden" name="return_to" value="{{ return_to }}">
           <input type="hidden" name="action" value="{% if product.is_archived %}unarchive{% else %}archive{% endif %}">
           <button type="submit">{{ icon("archive", "icon icon-sm") }} {% if product.is_archived %}Arşivden Çıkar{% else %}Arşivle{% endif %}</button>
         </form>
@@ -413,6 +414,7 @@
       <button type="button" class="modal-close" @click="showEditModal = false" aria-label="Kapat">{{ icon("close") }}</button>
     </div>
     <form method="post" action="/products/{{ product.id }}/edit">
+      <input type="hidden" name="return_to" value="{{ return_to }}">
       <h3 class="form-section-title">Ürün</h3>
       <div class="form-group">
         <label for="edit-product-name">Ürün Adı *</label>
@@ -516,6 +518,7 @@
         <span><strong>"{{ product.name }}"</strong> veritabanından tamamen silinecek.</span>
       </div>
       <form method="post" action="/products/{{ product.id }}/delete">
+        <input type="hidden" name="return_to" value="{{ return_to }}">
         <input type="hidden" name="confirmed" value="yes_delete_permanently">
         <div class="modal-actions">
           <button type="button" class="btn" @click="showDeleteModal = false">Vazgeç</button>

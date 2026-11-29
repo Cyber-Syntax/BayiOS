@@ -33,7 +33,9 @@
     }
     window.addEventListener('htmx:afterSwap', (e) => {
       if (e.target && e.target.id === 'products-table-container') {
-        this.syncVisibleCheckboxes();
+        // A filter, search or page size change swaps in a new result set; the
+        // previous row selection must not leak into the new one.
+        this.clearSelection();
       }
     });
     this.syncVisibleCheckboxes();
@@ -121,7 +123,7 @@
 <div class="page-header catalog-page-header">
   <div class="page-heading">
     <h1>Ürünler</h1>
-    <p class="page-subtitle">{{ total_count }} ürün</p>
+    <p class="page-subtitle"><span id="products-total-count">{{ total_count }} ürün</span></p>
   </div>
   <div class="page-actions">
     <button type="button" class="btn btn-primary" @click="showNewModal = true">
@@ -199,9 +201,7 @@
                 {% endfor %}
               </select>
             </label>
-            {% if q or status != 'active' or selected_category %}
-            <a href="/products" class="btn search-clear">Temizle</a>
-            {% endif %}
+            <a id="products-clear-filters" href="/products" class="btn search-clear"{% if not has_filters %} hidden{% endif %}>Temizle</a>
           </div>
         </div>
       </form>
@@ -211,63 +211,9 @@
 
 <div id="products-table-container"
      :class="{ 'bulk-space': selectedIds.length > 0, 'bulk-space-open': selectedIds.length > 0 && bulkOpen }">
-  {% include "products/_table.html" %}
+  {% include "products/_results.html" %}
 </div>
 
-<div x-show="selectedIds.length > 0" class="bulk-bar bulk-bar-sticky no-print" x-cloak>
-  <div class="bulk-bar-summary">
-    <span class="bulk-bar-count"><strong x-text="selectedIds.length"></strong> ürün seçildi</span>
-    <button type="button" class="btn btn-sm bulk-bar-toggle" @click="bulkOpen = !bulkOpen" :aria-expanded="bulkOpen ? 'true' : 'false'" aria-controls="bulk-actions-panel">
-      {{ icon("more") }}
-      Toplu işlemler
-    </button>
-  </div>
-  <div id="bulk-actions-panel" class="bulk-bar-actions" x-show="bulkOpen" x-cloak>
-    <div class="bulk-bar-row bulk-bar-row-head">
-      <label class="bulk-select-all">
-        <input type="checkbox" class="product-checkbox-all" title="Sayfadaki tüm ürünleri seç">
-        <span>Tümünü seç</span>
-      </label>
-      <button type="button" class="btn btn-sm btn-ghost bulk-clear" @click="clearSelection()">Seçimi temizle</button>
-    </div>
-
-    <form method="post" action="/products/bulk-category" class="bulk-category-form">
-      <template x-for="id in selectedIds" :key="id">
-        <input type="hidden" name="product_ids" :value="id">
-      </template>
-      <select name="category_id" class="form-control" aria-label="Toplu kategori seçimi">
-        <option value="">Kategorisiz</option>
-        {% for category in categories %}
-        <option value="{{ category.id }}">{{ category.name }}</option>
-        {% endfor %}
-      </select>
-      <button type="submit" class="btn btn-sm">Kategori Ata</button>
-    </form>
-
-    <div class="bulk-secondary-actions">
-      <div class="bulk-archive-group">
-        <form method="post" action="/products/bulk-archive" x-show="selectedHasActive()">
-          <template x-for="id in selectedIds" :key="id">
-            <input type="hidden" name="product_ids" :value="id">
-          </template>
-          <input type="hidden" name="action" value="archive">
-          <button type="submit" class="btn btn-sm">Arşivle</button>
-        </form>
-        <form method="post" action="/products/bulk-archive" x-show="selectedHasArchived()">
-          <template x-for="id in selectedIds" :key="id">
-            <input type="hidden" name="product_ids" :value="id">
-          </template>
-          <input type="hidden" name="action" value="unarchive">
-          <button type="submit" class="btn btn-sm">Arşivden Çıkar</button>
-        </form>
-      </div>
-      <button type="button" class="btn btn-sm btn-danger bulk-delete-action" @click="openDeleteModal()">
-        {{ icon("trash", "icon icon-sm") }}
-        Sil
-      </button>
-    </div>
-  </div>
-</div>
 
 <!-- New Product Modal -->
 <div x-show="showNewModal" class="modal-backdrop" x-cloak @click.self="showNewModal = false">
@@ -353,6 +299,7 @@
         <span><strong><span x-text="selectedIds.length"></span> ürün</strong> veritabanından tamamen silinecek.</span>
       </div>
       <form method="post" action="/products/bulk-delete">
+        <input type="hidden" name="return_to" value="{{ list_url }}">
         <template x-for="id in selectedIds" :key="id">
           <input type="hidden" name="product_ids" :value="id">
         </template>
