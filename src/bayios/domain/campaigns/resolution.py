@@ -254,16 +254,26 @@ def eligible_gift_campaigns(
     *,
     preferences: Mapping[str, str] | None = None,
     payment: PaymentContext | None = None,
+    payable_total: Decimal | None = None,
 ) -> tuple[GiftProduct, ...]:
     """Return gift products earned by eligible campaigns.
 
     Gift-only campaigns are not price discounts; they add a free line. The same
     trigger, payment and per-line preference rules apply as for discounts.
+
+    payable_total is the customer's final payable amount for the selected
+    payment type (company and dealer discounts applied, gift lines excluded).
+    When omitted it falls back to the regular price total for backward
+    compatibility with callers that only need a single-line preview.
     """
     if not lines:
         return ()
     preference_map = dict(preferences or {})
-    basket_total = sum((line.regular_total for line in lines), ZERO)
+    basket_total = (
+        quantize_money(payable_total)
+        if payable_total is not None
+        else sum((line.regular_total for line in lines), ZERO)
+    )
     allowed_by_line: dict[str, frozenset[str]] = {}
     for line in lines:
         preference = (preference_map.get(line.key) or "auto").strip()

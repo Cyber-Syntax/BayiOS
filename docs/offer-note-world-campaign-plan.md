@@ -1,6 +1,6 @@
 # Teklif Sorunları Planı — Not, World Eşiği ve Türkçe Para Girişi
 
-Durum: **Faz 1 uygulandı** (28.11.2026) · Faz 2 plan · **Faz 3 uygulandı** (29.11.2026)
+Durum: **Faz 1 uygulandı** (28.11.2026) · **Faz 2 uygulandı** (29.11.2026) · **Faz 3 uygulandı** (29.11.2026)
 Kapsam: `docs/todo.md` → "teklif sorunları" altındaki üç madde:
 
 1. Teklif notunun detay ekranında görünmemesi (kolay iş; ilk faz).
@@ -169,8 +169,8 @@ Temsili örnekler (eşik 125.000 TL):
 - `payment_conditions` banka listesi kampanya metniyle uyumlu olmalı. Liste Albaraka,
   Anadolubank, Vakıfbank ve Yapı Kredi'yi içeriyordu; metin yalnız Yapı Kredi Bireysel
   Worldcard'ları kapsıyor. **28.11.2026 itibarıyla yalnız Yapı Kredi'ye indirildi**
-  (kullanıcı güncellemesi). Uygulama/smoke öncesi bu liste doğrulanmalı; bu bir veri
-  düzeltmesidir, kod değişikliği değil.
+  (kullanıcı güncellemesi); 29.11.2026 doğrulamasında güncel sürümde tek banka Yapı Kredi.
+  Bu bir veri düzeltmesidir, kod değişikliği değil.
 - Hediye ürün ilişkisi (`gift`) ve `gift_price` boşluğu korunur.
 
 ### 2.4 Testler
@@ -234,6 +234,20 @@ Bunun için domain'in reddedilen kampanyaları raporlaması gerekir; ayrı iş o
   - Detay, A4 ve sepet önizlemesi aynı sonucu verir.
   - 390px mobilde hediye satırı ve kampanya adı taşmaz (`docs/ui.md` §5.4).
 
+### 2.9 Uygulama notu (29 Kasım 2026)
+
+- `eligible_gift_campaigns(..., payable_total=...)` eklendi; verilmezse eski normal
+  toplam davranışı korunur.
+- `_prepare_items`: indirim çözümü → hediye olmadan `_totals(...).selected_total` →
+  `_prepared_gifts(..., payable_total=...)`. Hediye satırları toplama girmeden önce
+  hesaplanır.
+- Eşik kapsayıcı `>=` kalır; tam 125.000,00 TL hediye kazanır.
+- World verisi doğrulandı: güncel sürümde `min_basket_total = 125000.00`, ödeme koşulu
+  yalnız Yapı Kredi.
+- Testler: domain + hediye/application **20 passed** (payable total, Oliz, bayi indirimi,
+  manuel toplam, kapsayıcı eşik, sepet önizlemesi); tam paket **452 passed, 9 skipped**;
+  `ruff check` temiz.
+
 ## 3. Faz 3 — Türkçe para girişi
 
 ### 3.1 Sorun ve kök neden
@@ -241,8 +255,8 @@ Bunun için domain'in reddedilen kampanyaları raporlaması gerekir; ayrı iş o
 - Teklif formunda nakit/kart birim fiyatına veya manuel toplama `4.914,98` yazılınca
   kayıt **"Fiyat değeri geçersiz."** hatası veriyor. Türkçe para biçiminde `.` binlik,
   `,` kuruş ayracıdır.
-- Sunucu: `src/bayios/web/pages/offers.py` → `_decimal_value` yalnız `,` → `.`
-  değiştiriyor; `4.914,98` → `4.914.98` → `InvalidOperation`.
+- Sunucu: `src/bayios/web/pages/offers.py` → eski `_decimal_value` yalnız `,` → `.`
+  değiştiriyordu; `4.914,98` → `4.914.98` → `InvalidOperation`.
 - İstemci: `offers/form.html` → `parseMoney` ve `applyManualTotals` içindeki kopya
   `parse` aynı basit değişimi yapıyor; `Number("4.914.98")` → `NaN`. Satır toplamı,
   sepet toplamı, manuel dağıtım ve POS değeri kayıttan önce bozuluyor.
@@ -287,9 +301,10 @@ Kurallar:
 - Katı biçim: `^(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?$`. Boşluk, `TL/TRY/₺`,
   nokta ondalık ve 2'den fazla ondalık reddedilir; hata `ValueError` (Türkçe mesaj).
 - `format_money_input(value: Decimal | None) -> str`: `4.914,98` (None → `""`).
-- `offers._decimal_value` yerine `_money_value` parse eder; `_render_form` ve
-  `_detail_initial_items` kayıtlı değerleri `format_money_input` ile Türkçe biçimde
-  forma basar. Aksi halde düzenleme `4914.98` gönderip reddedilirdi.
+- `offers` para alanları `_money_value` ile parse edilir; yüzdeler `_percent_value`
+  olarak ayrıldı. `_render_form` ve `_detail_initial_items` kayıtlı değerleri
+  `format_money_input` ile Türkçe biçimde forma basar. Aksi halde düzenleme `4914.98`
+  gönderip reddedilirdi.
 - `application/tabular.parse_decimal` ve `imports._normalize_decimal` **değişmez**;
   dosya içe aktarma `38.099 TL` ve nokta ondalığını kabul etmeye devam eder.
 
@@ -391,9 +406,10 @@ Kurallar:
 ## 4. Uygulama sırası
 
 1. Faz 1: `offers/detail.html` not paneli + CSS + web testi; §1.6 smoke testi — **uygulandı**.
-2. Faz 2 domain: `payable_total` parametresi + domain testleri (eşik kapsayıcı kalır).
-3. Faz 2 application: `_prepare_items` sırası, `_prepared_gifts` + application testleri.
-4. Web/şablon kontrolü: detay, A4, sepet önizlemesi, karşılaştırma; ardından §2.8 smoke testi.
+2. Faz 2 domain: `payable_total` parametresi + domain testleri (eşik kapsayıcı kalır) — **uygulandı**.
+3. Faz 2 application: `_prepare_items` sırası, `_prepared_gifts` + application testleri — **uygulandı**.
+4. Web/şablon kontrolü: detay, A4, sepet önizlemesi, karşılaştırma; §2.8 smoke karşılığı
+   application/preview testleriyle doğrulandı — **uygulandı**.
 5. Faz 3 parser: `application/money_input.py` (katı parse + `format_money_input`),
    `offers.py` `_money_value`/`_percent_value` ayrımı, form değeri formatlama + parser
    testleri — **uygulandı**.
@@ -415,7 +431,8 @@ Kurallar:
   Detayda ayrı bir "İndirim Tabanı" satırı istenirse küçük bir UI işidir; saklanan
   `oliz_total` tarihsel nedenle değiştirilmez.
 - **Banka koşulu verisi:** World metni bazı bankaları hariç tutuyor; liste 28.11.2026'da
-  yalnız Yapı Kredi'ye indirildi. Regresyon olursa kod değil kampanya verisi düzeltilir.
+  yalnız Yapı Kredi'ye indirildi, 29.11.2026'da doğrulandı. Regresyon olursa kod değil
+  kampanya verisi düzeltilir.
 - **Hediye satırı fiyatı:** `gift_price` boşsa normal − Oliz (örnek 800 TL) kuralı
   PRD ile uyumludur; bu plan kapsamında değiştirilmez.
 - **Katı biçim:** Türkçe bağlamda `,` ondalık, `.` binliktir. `4.914,98`, `4.914`,

@@ -15,6 +15,7 @@ from bayios.application.offers import (
     OfferItemInput,
     create_offer,
     get_offer_detail,
+    preview_offer_basket,
 )
 from bayios.domain.campaigns import (
     CampaignType,
@@ -81,20 +82,39 @@ def _gift_campaign(
 
 
 def _offer_input(
-    buyer_id: uuid.UUID, *, gift_present: bool | None = None
+    buyer_id: uuid.UUID,
+    *,
+    gift_present: bool | None = None,
+    dealer_discount_percent: Decimal = Decimal(0),
+    dealer_discount_cash_percent: Decimal | None = None,
+    cash_total_override: Decimal | None = None,
 ) -> OfferInput:
+    cash_discount = (
+        dealer_discount_percent
+        if dealer_discount_cash_percent is None
+        else dealer_discount_cash_percent
+    )
     return OfferInput(
         customer_name="Hediye Testi",
         customer_phone=None,
         payment_type=PaymentType.CASH,
-        dealer_discount_percent=Decimal(0),
-        dealer_discount_cash_percent=Decimal(0),
+        dealer_discount_percent=dealer_discount_percent,
+        dealer_discount_cash_percent=cash_discount,
+        cash_total_override=cash_total_override,
         items=(
             OfferItemInput(
                 buyer_id, 1, auto_campaign=True, gift_present=gift_present
             ),
         ),
     )
+
+
+def _gift_items(detail: object) -> list[object]:
+    return [
+        item
+        for item in detail.items
+        if (item.campaign_snapshot or {}).get("is_gift")
+    ]
 
 
 def test_gift_line_is_added_when_basket_minimum_is_met() -> None:
@@ -151,6 +171,85 @@ def test_gift_is_not_added_below_basket_minimum() -> None:
         not (item.campaign_snapshot or {}).get("is_gift")
         for item in detail.items
     )
+
+
+def test_gift_uses_discounted_payable_total() -> None:
+    uow, buyer_id, gift_id = _uow()
+    _gift_campaign(uow, gift_id, min_total=Decimal("125000.00"))
+    offer_id = create_offer(
+        uow,
+        _offer_input(
+            buyer_id,
+            dealer_discount_percent=Decimal(20),
+        ),
+    )
+    detail = get_offer_detail(uow, offer_id)
+    assert detail is not None
+    assert detail.offer.selected_total == Decimal("120000.00")
+    assert _gift_items(detail) == []
+
+
+def test_gift_uses_oliz_payable_total() -> None:
+    uow, buyer_id, gift_id = _uow()
+    _gift_campaign(uow, gift_id, min_total=Decimal("125000.00"))
+    uow.products.products[buyer_id].website_discounted_price = Decimal(
+        "120000.00"
+    )
+    offer_id = create_offer(uow, _offer_input(buyer_id))
+    detail = get_offer_detail(uow, offer_id)
+    assert detail is not None
+    assert detail.offer.selected_total == Decimal("120000.00")
+    assert _gift_items(detail) == []
+
+
+def test_gift_manual_total_controls_threshold() -> None:
+    uow, buyer_id, gift_id = _uow()
+    _gift_campaign(uow, gift_id, min_total=Decimal("125000.00"))
+
+    low_id = create_offer(
+        uow,
+        _offer_input(
+            buyer_id, cash_total_override=Decimal("124000.00")
+        ),
+    )
+    low = get_offer_detail(uow, low_id)
+    assert low is not None
+    assert low.offer.selected_total == Decimal("124000.00")
+    assert _gift_items(low) == []
+
+    high_id = create_offer(
+        uow,
+        _offer_input(
+            buyer_id, cash_total_override=Decimal("125000.00")
+        ),
+    )
+    high = get_offer_detail(uow, high_id)
+    assert high is not None
+    assert len(_gift_items(high)) == 1
+
+
+def test_gift_preview_uses_discounted_payable_total() -> None:
+    uow, buyer_id, gift_id = _uow()
+    _gift_campaign(uow, gift_id, min_total=Decimal("125000.00"))
+
+    low = preview_offer_basket(
+        uow,
+        _offer_input(buyer_id, dealer_discount_percent=Decimal(20)),
+    )
+    assert all(not line.is_gift for line in low.lines)
+
+    high = preview_offer_basket(uow, _offer_input(buyer_id))
+    assert any(line.is_gift for line in high.lines)
+
+
+def test_gift_threshold_is_inclusive() -> None:
+    uow, buyer_id, gift_id = _uow()
+    _gift_campaign(uow, gift_id, min_total=Decimal("125000.00"))
+    uow.products.products[buyer_id].regular_price = Decimal("125000.00")
+    offer_id = create_offer(uow, _offer_input(buyer_id))
+    detail = get_offer_detail(uow, offer_id)
+    assert detail is not None
+    assert len(_gift_items(detail)) == 1
 
 
 def test_optional_gift_can_be_declined() -> None:

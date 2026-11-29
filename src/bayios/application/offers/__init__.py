@@ -2059,6 +2059,7 @@ def _prepare_items(
                 cost_price=getattr(product, "cost_price", None),
             )
         )
+    payable_total = _totals(prepared, data, Decimal(0)).selected_total
     prepared.extend(
         _prepared_gifts(
             uow,
@@ -2068,6 +2069,7 @@ def _prepare_items(
             preferences,
             payment_context,
             products,
+            payable_total=payable_total,
         )
     )
     return prepared
@@ -2081,12 +2083,15 @@ def _prepared_gifts(
     preferences: dict[str, str],
     payment: PaymentContext,
     products: dict[uuid.UUID, object],
+    *,
+    payable_total: Decimal,
 ) -> list[_PreparedItem]:
     gifts = eligible_gift_campaigns(
         lines,
         campaigns,
         preferences=preferences,
         payment=payment,
+        payable_total=payable_total,
     )
     if not gifts:
         return []

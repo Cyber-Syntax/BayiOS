@@ -16,6 +16,7 @@ from bayios.domain.campaigns import (
 from bayios.domain.campaigns.resolution import (
     BasketCampaign,
     BasketLine,
+    eligible_gift_campaigns,
     resolve_basket,
 )
 
@@ -177,6 +178,45 @@ def test_climate_and_dryer_do_not_add_two_basket_discounts() -> None:
     )
     assert flat_total == Decimal("19200.00")
     assert _total(resolution.lines) == Decimal("27700.00")
+
+
+def _gift_campaign() -> CampaignContract:
+    return CampaignContract(
+        name="World Çay Makinesi",
+        campaign_type=CampaignType.GIFT,
+        starts_at=NOW,
+        ends_at=NOW,
+        discount_type=DiscountType.GIFT,
+        gift_description="Çay makinesi",
+        min_basket_total=Decimal("125000.00"),
+        products=(
+            CampaignProductLink(
+                "gift-1", "Çay Makinesi", ProductRelationType.GIFT
+            ),
+        ),
+    )
+
+
+def test_gift_eligibility_uses_payable_total() -> None:
+    lines = [
+        BasketLine("l1", "p1", None, 1, Decimal("150000.00"), None),
+    ]
+    campaigns = _campaigns(_gift_campaign())
+
+    assert (
+        eligible_gift_campaigns(
+            lines, campaigns, payable_total=Decimal("124999.99")
+        )
+        == ()
+    )
+    gifts = eligible_gift_campaigns(
+        lines, campaigns, payable_total=Decimal("125000.00")
+    )
+    assert [gift.product_id for gift in gifts] == ["gift-1"]
+
+    # Without a payable total the resolver keeps the legacy regular-total
+    # behaviour for single-line previews.
+    assert eligible_gift_campaigns(lines, campaigns)
 
 
 def test_min_basket_total_blocks_and_allows_campaign() -> None:
