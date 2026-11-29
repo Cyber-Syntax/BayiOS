@@ -549,6 +549,8 @@ def delete_commission_rate(
         period = uow.commissions.get_period(period_id)
         if period is None:
             raise NotFoundError("Komisyon dönemi bulunamadı.")
+        if period.status == "archived":
+            raise ValidationError("Arşivlenmiş dönem düzenlenemez.")
         rate = uow.commissions.get_rate(rate_id)
         if rate is None or rate.period_id != period_id:
             raise NotFoundError("Komisyon oranı bulunamadı.")
@@ -586,6 +588,8 @@ def delete_commission_limit(
         period = uow.commissions.get_period(period_id)
         if period is None:
             raise NotFoundError("Komisyon dönemi bulunamadı.")
+        if period.status == "archived":
+            raise ValidationError("Arşivlenmiş dönem düzenlenemez.")
         limit = uow.commissions.get_limit(limit_id)
         if limit is None or limit.period_id != period_id:
             raise NotFoundError("Taksit limiti bulunamadı.")

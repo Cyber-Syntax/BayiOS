@@ -149,15 +149,21 @@
             <td class="rate-tier" data-label="Ödero Bandı">{{ tier_labels.get(rate.amount_tier, rate.amount_tier or '—') }}</td>
             <td class="rate-installment" data-label="Taksit">{{ rate.installment_count }} taksit</td>
             <td class="rate-percent" data-label="Oran">
+              {% if detail.period.status != 'archived' %}
               <form method="post" action="/commissions/{{ detail.period.id }}/rates/{{ rate.id }}/edit" class="rate-inline-form">
                 <input type="text" name="commission_percent" value="{{ rate.commission_percent }}" class="form-control rate-value-input" inputmode="decimal" aria-label="Komisyon oranı">
                 <button type="submit" class="btn btn-sm">Kaydet</button>
               </form>
+              {% else %}
+              <span class="mono">{{ rate.commission_percent | tr_percent }}</span>
+              {% endif %}
             </td>
             <td class="col-actions rate-actions" data-label="İşlem">
+              {% if detail.period.status != 'archived' %}
               <form method="post" action="/commissions/{{ detail.period.id }}/rates/{{ rate.id }}/delete" onsubmit="return confirm('Bu komisyon oranı silinecek. Emin misiniz?');">
                 <button type="submit" class="btn btn-sm btn-danger" title="Sil">{{ icon("trash", "icon icon-sm") }}</button>
               </form>
+              {% endif %}
             </td>
           </tr>
           {% else %}
@@ -205,15 +211,21 @@
               <td class="limit-group" data-label="Ürün Grubu">{{ group_labels.get(limit.product_group, limit.product_group or '—') }}</td>
               <td class="limit-card" data-label="Kart Tipi">{{ card_labels.get(limit.card_type, limit.card_type or '—') }}</td>
               <td class="limit-max" data-label="Max Taksit">
+                {% if detail.period.status != 'archived' %}
                 <form method="post" action="/commissions/{{ detail.period.id }}/limits/{{ limit.id }}/edit" class="limit-inline-form">
                   <input type="number" name="max_installments" value="{{ limit.max_installments }}" min="1" class="form-control limit-value-input" inputmode="numeric" aria-label="Max taksit">
                   <button type="submit" class="btn btn-sm">Kaydet</button>
                 </form>
+                {% else %}
+                <span class="mono">{{ limit.max_installments }}</span>
+                {% endif %}
               </td>
               <td class="col-actions limit-actions" data-label="İşlem">
+                {% if detail.period.status != 'archived' %}
                 <form method="post" action="/commissions/{{ detail.period.id }}/limits/{{ limit.id }}/delete" onsubmit="return confirm('Bu taksit limiti silinecek. Emin misiniz?');">
                   <button type="submit" class="btn btn-sm btn-danger" title="Sil">{{ icon("trash", "icon icon-sm") }}</button>
                 </form>
+                {% endif %}
               </td>
             </tr>
             {% else %}
@@ -255,15 +267,21 @@
               <td class="limit-group" data-label="Ürün Grubu">{{ group_labels.get(limit.product_group, limit.product_group or '—') }}</td>
               <td class="limit-card" data-label="Kart Tipi">{{ card_labels.get(limit.card_type, limit.card_type or '—') }}</td>
               <td class="limit-max" data-label="Max Taksit">
+                {% if detail.period.status != 'archived' %}
                 <form method="post" action="/commissions/{{ detail.period.id }}/limits/{{ limit.id }}/edit" class="limit-inline-form">
                   <input type="number" name="max_installments" value="{{ limit.max_installments }}" min="1" class="form-control limit-value-input" inputmode="numeric" aria-label="Max taksit">
                   <button type="submit" class="btn btn-sm">Kaydet</button>
                 </form>
+                {% else %}
+                <span class="mono">{{ limit.max_installments }}</span>
+                {% endif %}
               </td>
               <td class="col-actions limit-actions" data-label="İşlem">
+                {% if detail.period.status != 'archived' %}
                 <form method="post" action="/commissions/{{ detail.period.id }}/limits/{{ limit.id }}/delete" onsubmit="return confirm('Bu taksit limiti silinecek. Emin misiniz?');">
                   <button type="submit" class="btn btn-sm btn-danger" title="Sil">{{ icon("trash", "icon icon-sm") }}</button>
                 </form>
+                {% endif %}
               </td>
             </tr>
             {% else %}

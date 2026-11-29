@@ -267,3 +267,48 @@ def test_duplicate_commission_rate_shows_validation_error(
     page = client.get(second.headers["location"])
     assert "zaten tanımlı" in page.text
     assert len(fake_uow.commissions.rates[period_id]) == 1
+
+
+def test_archived_period_hides_edit_and_delete_controls(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    created = client.post(
+        "/commissions",
+        data={"year": "2026", "month": "11"},
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    location = created.headers["location"]
+    period_id = next(iter(fake_uow.commissions.periods))
+
+    client.post(
+        f"{location}/rates",
+        data={
+            "channel": "chippin",
+            "product_group": "other",
+            "installment_count": "2",
+            "commission_percent": "4",
+        },
+        follow_redirects=False,
+    )
+    rate = fake_uow.commissions.rates[period_id][0]
+
+    client.post(
+        f"{location}/limits",
+        data={"product_group": "klima", "max_installments": "10"},
+        follow_redirects=False,
+    )
+    limit = fake_uow.commissions.limits[period_id][0]
+
+    fake_uow.commissions.periods[period_id].status = "archived"
+
+    detail = client.get(location)
+    assert detail.status_code == 200
+
+    body = detail.text
+    assert f"/rates/{rate.id}/delete" not in body
+    assert f"/limits/{limit.id}/delete" not in body
+    assert f"/rates/{rate.id}/edit" not in body
+    assert f"/limits/{limit.id}/edit" not in body
+    assert "4,00 %" in body
+    assert ">10</span>" in body
