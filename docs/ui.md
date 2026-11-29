@@ -237,6 +237,16 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 - Sticky eylem çubuğu: odaklı formlarda Vazgeç / Kaydet; alt sekmenin üstünde.
 - Her iki çubuk da yazdırmada gizlenir.
 
+**Uygulama notu — yapışkan toplu işlem çubuğu (29 Kasım 2026)**
+
+Bu ekranda iki hata yapıldı; tekrar etmemek için doğru desen burada sabitlendi:
+
+1. **HTML özniteliği içinde çift tırnak:** Alpine `x-data="..."` çift tırnakla açılırken içindeki `document.querySelector(...)` ifadesinde çift tırnak kullanılması özniteliği erken kapatıyordu. Bu yüzden Alpine başlamıyor, satır boşluğuna tıklayınca seçim çalışmıyordu. Kural: `x-data` içinde iç içe çift tırnak kullanma; seçiciyi tek tırnakla yaz (`tr[data-product-id='${id}']`) veya DOM sorgusunu helper'a taşı. HTML parser + JS syntax regresyon testi korunmalı.
+2. **Sabit çubukta implicit grid kolonu:** `.bulk-bar.bulk-bar-sticky` yalnız `display:grid` idi; implicit kolon `max-content` genişliğine kaçıyor, `.bulk-bar-actions` 1128 px bar içinde ~254 px'e sıkışıyordu. Kategori select'i küçülemediği için “Kategori Ata” alt satıra kayıyor veya taşıyordu. Kural: sabit çubukta `grid-template-columns: minmax(0, 1fr)` açıkça verilir.
+3. **`min-width: auto` ve `overflow-x` ile gizleme:** Flex/grid çocuklarında `min-width:0` yoksa select/buton min-content genişliğinin altına inmez; mobilde `overflow-x:auto` eklemek taşmayı gizlemez, çubuk içinde ikinci bir scrollbar üretir. Kural: her flex/grid çocuğuna `min-width:0`, kategori satırına `display:grid; grid-template-columns: minmax(0, 1fr) auto`, select'e `width:100%; min-width:0; max-width:100%` verilir; mobilde yatay scrollbar kullanılmaz.
+
+Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.documentElement.scrollWidth === window.innerWidth` olmalı; kategori select'i ile “Kategori Ata” aynı satırda, iki eylem butonu kendi hücresini doldurmalı. Bu kontrol UI değişikliğinden sonra tekrarlanır.
+
 ### 5.11 Ürün seçimi
 
 - Bağımsız ürün listesi ekranı yoktur.
@@ -281,12 +291,12 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 
 - Başlık: “Ürünler” ve altında yalnız ürün sayısı; uzun açıklama yok.
 - Eylemler: Yeni Ürün (birincil), İçe Aktar, Dışa Aktar (CSV/Excel).
-- Arama/filtre çubuğu sticky: arama kutusu + Ara, durum filtresi, kategori filtresi, Temizle.
+- Arama/filtre çubuğu sticky: arama kutusu + Ara, durum filtresi, kategori filtresi, hızlı fiyat/stok filtreleri, sayfa boyutu (25–1000) ve Temizle.
 - Arama HTMX ile tabloyu yeniler ve URL'yi korur.
 - Laptop tablosu: seçim, Ürün Adı + ID, Kategori, Normal Fiyat, Oliz, Fiziksel Stok, Son Fiyat Değişimi, İşlem.
 - Telefon kartı: ürün adı + ID; kategori rozeti (etiketsiz, adın altında); normal ve Oliz fiyatı; stok rozeti; stok güncelle + detay. “Son fiyat değişimi” yalnız masaüstünde; mobilde ekstra “Kategori/Fiziksel Stok/İşlem” sütun etiketleri gösterilmez.
 - Arşivdeki ürün soluk + “Arşivde” rozeti.
-- Toplu seçim çubuğu yukarıdaki kurallara uyar.
+- Toplu seçim çubuğu yukarıdaki kurallara uyar. Kategori seçimi + "Kategori Ata" aynı grupta; "Arşivle" ve "Arşivden Çıkar" aynı grupta; kalıcı "Sil" ayrı tehlike grubundadır. Mobil ve masaüstünde aynı sıra korunur, büyük ekranda eylemler aşağı kaymaz.
 - Boş sonuç ve arama eşleşmemesi ayrı metinlerle bildirilir.
 
 ### 6.3 Ürün detayı
@@ -295,7 +305,7 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 - Başlık meta: yalnız güncel scraper ID ikincil metin olarak; kayıt numarası ve kategori grubu burada gösterilmez, “İç Bilgiler” bölümünde yer alır.
 - Fiyat hero'su: **normal fiyat en büyük metin**; Oliz/Web fiyatı ve varsa Oliz indirim tutarı ikincil satırda; nakit/kart taban ayrı kompakt bloklarda; stok ve açık rezervasyon ayrı dikey bilgi listesinde. Aynı veri iki yerde tekrarlanmaz.
 - Oliz indirim tutarı normal fiyattan Oliz fiyatı çıkarılarak gösterilir; Oliz fiyatı yoksa veya fark pozitif değilse satır hiç görünmez. Dar ekranda indirim satırı kendi satırına geçebilir; tutar ve fiyat metni bölünmez.
-- Birincil eylemler: “Teklife Ekle”, “Rezervasyon Aç”. İkincil: Düzenle, Stok Güncelle, Arşivle, Sil (Diğer işlemler altında).
+- Birincil eylemler: “Teklife Ekle”, “Rezervasyon Aç”. İkincil: Düzenle, Arşivle/Arşivden Çıkar, Sil (Diğer işlemler altında). Ayrı “Stok Güncelle” ve “Fiyatları Güncelle” butonları yoktur; stok ve bayi taban fiyatları düzenleme formundadır.
 - Aktif kampanyalar: ad, geçerlilik, durum, indirim/hediye, hediye var/yok bayi senaryosu; mobilde tek sütun. Bölüm başlığından açılıp kapanır; kampanya yoksa kapalı başlar. Bölümde tek “Kampanyalar” bağlantısı bulunur; başlık veya buton tekrar edilmez.
 - “Fiyat ve stok” bölümü varsayılan açık; aktif kampanyalar varsa açık, yoksa kapalı başlar. Tüm detay bölümleri başlıktan açılıp kapanabilir.
 - “Fiyat ve stok” tek dış karttır; içinde ayrı fiyat ve stok kartları yoktur. Aktif kampanyalar açıklama/buton olmadan satır listesidir; kampanya kartları dış kart içinde ayrı kutu değildir.
@@ -305,8 +315,8 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 - İç bilgiler: alış maliyeti, kâr marjı, scraper ID/tür/kaynak/tarih. İlk ekranda görünmez; uzun ID ve bağlantılar taşmaz.
 - **Mobil (<768px):** “Teklife Ekle” ve “Rezervasyon Aç” alt sabit aksiyon alanındadır; diğer eylemler “Diğer işlemler” menüsünde kalır. İçerik için alt boşluk ve safe-area ayrılır.
 - **Masaüstü (≥768px):** mevcut aksiyon düzeni ve iki sütunlu hero korunur.
-- Modallar: düzenleme mobilde tam ekrana yakın; stok/bayi fiyatı alt sayfa. Formlar tek sütun; gövde kayar; alt eylemler yan yana ve görünür kalır. İki aşamalı silme korunur.
-- Ürün düzenleme modalında kategori atama alanı yoktur; kategori yönetimi Ayarlar’dadır.
+- Modallar: düzenleme mobilde tam ekrana yakın; stok ve bayi fiyatı aynı düzenleme formunun bölümleridir. Formlar tek sütun; gövde kayar; alt eylemler yan yana ve görünür kalır. İki aşamalı silme korunur.
+- Ürün düzenleme modalında kategori, nakit/kart taban fiyatı, bayi notu, scraper ID ve fiziksel stok alanları bulunur; kategori ana verisi Ayarlar’dadır.
 - Aktif kampanya satırında “Kampanyayı aç” eylemi indirim/hediye bilgi satırının sağındadır; mobilde “Aç” olarak kısalır.
 - “Fiyat ve stok” ile kampanya satırlarının üst/alt boşlukları aynı ritimdedir; iç içe kart yoktur.
 
@@ -340,7 +350,7 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 
 ### 6.6 Rezervasyonlar
 
-- Liste: müşteri araması, durum filtresi, sayfalama; masaüstü tablo, telefon kart.
+- Liste: müşteri araması, durum filtresi, tarih filtresi (Bugün / son 7 gün / son 30 gün / bu ay / özel aralık), sayfalama; masaüstü tablo, telefon kart.
 - Kart/satır: no, müşteri, tarih, hatırlatma, özet durum, açık/toplam miktar, ürünler.
 - Mobil rezervasyon kartı: 1. satır no + müşteri + durum; 2. satır ürün özeti; 3. satır tarih + hatırlatma + açık/toplam; altta eylem.
 - Yeni: müşteri adı (zorunlu), tarih, not; ardından **“Rezerve Ürünler”** bölümü. Ürün arama bu bölümün içindedir, en fazla 3 sonuç gösterir; sepet/ödeme/indirim alanı yoktur.
@@ -363,7 +373,7 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 ### 6.8 Stok / Sayım
 
 - Üstte açık oturumlar ve sayım geçmişi iki iç sekme; açık oturumlar en üstte. Geçmişte tamamlanan ve iptal edilen oturumlar “Tamamlandı / İptal · Geri Alındı” rozetiyle görünür.
-- Kategori filtresi ve arama otomatik; “Ara” gerekmez.
+- Kategori filtresi ve arama otomatik; “Ara” gerekmez. Fiziksel stok (stokta / stok yok / negatif) ve açık rezervasyon (var / yok) hızlı filtreleri bulunur.
 - Stok özeti: ürün, kategori, fiziksel stok, açık rezervasyon, fark. 0 stok “Stok yok”, negatif stok “Stok düzeltmesi gerekli” olarak gösterilir.
 - Mobil stok kartı: ürün adı + stok rozeti; kategori + açık rezervasyon; altta tek “Detay” eylemi. Etiketler gizlenir.
 - Açık/geçmiş sayım oturumu kartı: no + kategori + durum; başlangıç/kapanma + eylem. Geçmişte başlangıç ve kapatan mobilde gizlenir.

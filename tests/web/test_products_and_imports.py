@@ -103,6 +103,75 @@ def test_get_products_list_shows_at_most_25_per_page(
     assert second_page.text.count('class="product-checkbox"') == 6
 
 
+def test_product_status_filter_is_exclusive(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    active = Product(
+        id=uuid.uuid4(),
+        name="Test Aktif",
+        name_normalized="test aktif",
+        regular_price=Decimal("100.00"),
+        physical_stock=1,
+    )
+    archived = Product(
+        id=uuid.uuid4(),
+        name="Test Arşiv",
+        name_normalized="test arşiv",
+        regular_price=Decimal("200.00"),
+        physical_stock=1,
+        is_archived=True,
+    )
+    fake_uow.products.add(active)
+    fake_uow.products.add(archived)
+
+    active_page = client.get("/products?q=Test")
+    assert active_page.status_code == 200
+    assert "Test Aktif" in active_page.text
+    assert "Test Arşiv" not in active_page.text
+
+    archived_page = client.get("/products?q=Test&status=archived")
+    assert archived_page.status_code == 200
+    assert "Test Arşiv" in archived_page.text
+    assert "Test Aktif" not in archived_page.text
+
+    all_page = client.get("/products?q=Test&status=all")
+    assert all_page.status_code == 200
+    assert "Test Aktif" in all_page.text
+    assert "Test Arşiv" in all_page.text
+
+
+def test_product_bulk_panel_groups_actions(client: TestClient) -> None:
+    response = client.get("/products")
+
+    assert "bulk-category-form" in response.text
+    assert "bulk-archive-group" in response.text
+    assert "selectedHasActive()" in response.text
+    assert "selectedHasArchived()" in response.text
+
+
+def test_product_bulk_alpine_expression_stays_inside_attribute(
+    client: TestClient,
+) -> None:
+    from html.parser import HTMLParser
+
+    class AlpineParser(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__()
+            self.x_data: list[str] = []
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            for name, value in attrs:
+                if name == "x-data" and value:
+                    self.x_data.append(value)
+
+    parser = AlpineParser()
+    parser.feed(client.get("/products").text)
+
+    product_attrs = [value for value in parser.x_data if "selectedHasArchived" in value]
+    assert product_attrs, "ürün listesi x-data ifadesi HTML özniteliğinden taşmamalı"
+    assert "tr[data-product-id='${id}']" in product_attrs[0]
+
+
 def test_get_products_htmx_search_renders_partial_table(client: TestClient) -> None:
     response = client.get("/products?q=07325", headers={"HX-Request": "true"})
     assert response.status_code == 200

@@ -99,7 +99,7 @@ MVP'de kullanıcı girişi, parola, rol ve yetkilendirme sistemi **yoktur**. Uyg
 ### 3.1 MVP kapsamına dahil
 
 1. Ürün kataloğu, ürün arama ve yeni ürün manuel ekleme.
-2. Ürünlerin arşivlenmesi, arşivden çıkarılması ve iki aşamalı doğrulama (çift onay) ile veritabanından kalıcı silinmesi; birden fazla ürün seçilerek toplu arşivleme ve toplu silme.
+2. Ürünlerin arşivlenmesi, ürünler sekmesinden arşivden geri çıkarılması (içe aktarma arşivden çıkarmaz) ve iki aşamalı doğrulama (çift onay) ile veritabanından kalıcı silinmesi; birden fazla ürün seçilerek toplu arşivleme, toplu arşivden çıkarma ve toplu silme.
 3. CSV/Excel ürün içe aktarma ve tüm ürünleri dışa aktarma (sorunlu satırların önizlemede en başta gösterilmesi, "Sorunluları Atla" butonu ve doğru işlem özeti).
 4. Ürün fiyat geçmişi ve CSV aktarım geçmişi.
 5. Fiziksel stok, açık rezervasyon miktarı, stok hareketleri ve ürünler sekmesinden doğrudan stok güncelleme.
@@ -439,20 +439,20 @@ Bu hesap, POS komisyonu kesintisi sonrasında maliyet + seçilen hedef kârı ka
 
 **FR-PROD-19 (P0):** Ürün fiyat ve maliyet değerleri TL para biriminde tutulmalıdır; ileride çoklu para birimi gereksinimi yoktur.
 
-**FR-PROD-20 (P0) — Çoklu ve Tekil Ürün Arşivleme:** Ürünler tek tek veya ürün listesinden checkbox ile birden fazla ürün seçilerek toplu olarak arşivlenebilmeli (`is_archived=True`) ve gerektiğinde arşivden geri çıkarılabilmelidir. Arşivlenen ürünler varsayılan katalog aramasında gizlenir, ancak arama filtresinde "Arşivdekileri Göster" seçeneğiyle listelenebilir. Arşivleme, ürünün stok veya rezervasyon geçmişini silmez.
+**FR-PROD-20 (P0) — Çoklu ve Tekil Ürün Arşivleme:** Ürünler tek tek veya ürün listesinden checkbox ile birden fazla ürün seçilerek toplu olarak arşivlenebilmeli (`is_archived=True`) ve **yalnız ürünler sekmesinden** gerektiğinde arşivden geri çıkarılabilmelidir. Toplu işlemlerde arşivlemenin yanında arşivden çıkarma eylemi de bulunmalıdır; arşivli ürün seçildiğinde veya "Arşivdekiler" görünümünde bu eylem görünür olmalıdır. CSV/Excel/JSON içe aktarma arşivli ürünü otomatik geri çıkarmaz; import fiyat/stok güncellemeye devam eder, arşiv durumu değişmez. Arşivlenen ürünler varsayılan katalog aramasında gizlenir, ancak arama filtresinde "Arşivdekileri Göster" seçeneğiyle listelenebilir. Arşivleme, ürünün stok veya rezervasyon geçmişini silmez.
 
 **FR-PROD-21 (P0) — Çift Onaylı Veritabanından Kalıcı Silme (Hard Delete):** Ürünler tek tek veya birden fazla ürün seçilerek toplu halde veritabanından kalıcı olarak silinebilmelidir. Yanlışlıkla silinmeyi kesin olarak önlemek için silme işlemi İKİ AŞAMALI DOĞRULAMA (çift onay) gerektirir:
 1. Aşama: Kaç adet ürünün silineceğini, işlemin geri alınamaz olduğunu ve ürün geçmişinin kalıcı silineceğini belirten uyarı modalı/diyaloğu açılır.
 2. Aşama: Kullanıcının silme niyetini teyit eden açık ikinci onay butonu veya teyit adımı ile işlem onaylanır.
 Açık rezervasyonda yer alan ürünlerin silinmesi engellenir ve kullanıcıya uyarı verilir; teklif veya tamamlanmış teslimat geçmişinde yer alan ürünlerde snapshot kuralı korunduğu için veri bütünlüğü aksatılmaz.
 
-**FR-PROD-22 (P0) — Ürünler Sekmesinden Doğrudan Stok Güncelleme:** Fiziksel stok miktarı ürünler sekmesinden (ürün detay kartından ve ürün listesindeki hızlı işlem üzerinden) doğrudan güncellenebilmelidir. Fiziksel stok doğrudan satılabilir stok olduğundan ayrı türetilmiş bir değer yoktur. Doğrudan stok değişikliği açıklamasıyla birlikte `stock_movements` tablosuna `manual_adjustment` olarak kaydedilir. (Bu işlev Stok Yönetimi Milestone 3 ekranı açıldıktan sonra tam merkezi stok entegrasyonuyla çalışır).
+**FR-PROD-22 (P0) — Ürünler Sekmesinden Doğrudan Stok Güncelleme:** Fiziksel stok miktarı ürünler sekmesinden (ürün detayındaki tek düzenleme formundan ve ürün listesindeki hızlı işlem üzerinden) güncellenebilmelidir. Ürün detayında ayrı "Stok Güncelle" butonu veya modalı bulunmaz; stok alanı düzenleme formunun parçasıdır. Fiziksel stok doğrudan satılabilir stok olduğundan ayrı türetilmiş bir değer yoktur. Doğrudan stok değişikliği açıklamasıyla birlikte `stock_movements` tablosuna `manual_adjustment` olarak kaydedilir; ürün alanları, bayi fiyatları ve stok tek transaction'da yazılır. (Bu işlev Stok Yönetimi Milestone 3 ekranı açıldıktan sonra tam merkezi stok entegrasyonuyla çalışır).
 
 **FR-PROD-23 (P0) — Ürün Arama Arayüzü Ergonomisi:** Ürün arama alanı ve "Ara" eylemi dikey kırılmadan kullanılabilir olmalıdır. Yerleşim ve responsive davranış [ui.md](./ui.md) içindedir.
 
 **FR-PROD-24 (P0) — Ürünlere Kategori Atama:** Bir ürünün kategorisi ürün detayındaki düzenleme formundan seçilebilmelidir. Ayrıca ürünler sekmesinde checkbox ile birden fazla ürün seçilerek tek işlemde ortak bir kategoriye atanabilmeli veya kategorisi kaldırılabilmelidir. Toplu atama sonunda kaç ürünün güncellendiğini gösteren açık bir başarı bildirimi verilmelidir. Kategori ataması stok, fiyat veya arşiv durumunu değiştirmemelidir.
 
-**FR-PROD-25 (P0) — Sayfalama ve Doğrudan Sayfa Geçişi:** Ürünler sekmesinde sayfalama önceki/sonraki butonlarıyla çalışmalı; kullanıcı ayrıca bir sayfa numarası girerek (örn. son sayfaya gitmek için `5`) doğrudan o sayfaya atlayabilmelidir. Sayfa numarası girişi mevcut arama ve durum filtrelerini korumalıdır. Aynı sayfalama ve doğrudan sayfa geçişi deseni stok sayfası ürün listesinde ve açık sayım oturumu satırlarında da kullanılmalıdır.
+**FR-PROD-25 (P0) — Sayfalama ve Doğrudan Sayfa Geçişi:** Ürünler sekmesinde sayfalama önceki/sonraki butonlarıyla çalışmalı; kullanıcı ayrıca bir sayfa numarası girerek (örn. son sayfaya gitmek için `5`) doğrudan o sayfaya atlayabilmelidir. Sayfa numarası girişi mevcut arama ve durum filtrelerini korumalıdır. Sayfa başına gösterim varsayılan **25** olmalı; üstte `25, 50, 100, 150, 200, 250, 350, 500, 1000` seçenekli bir gösterim kutusu bulunmalıdır. Üst sınır 1000'dir; performans ölçümünde sorun görülürse üst sınır 350'ye düşürülür. Seçim değiştiğinde sayfa 1'e döner, arama/kategori/durum filtreleri korunur. Aynı sayfalama ve doğrudan sayfa geçişi deseni stok sayfası ürün listesinde ve açık sayım oturumu satırlarında da kullanılmalıdır.
 
 **FR-PROD-26 (P0) — Ürünlerde Kategori Filtresi:** Ürünler sekmesinde kategori seçerek o kategorideki tüm ürünler listelenebilmelidir. Kategori filtresi, arama (`q`) ve durum (`status`) filtreleriyle birlikte çalışmalı, sayfalama ve HTMX aramasında korunmalıdır. Kategori seçimi sonuçları otomatik yeniler.
 
@@ -464,7 +464,7 @@ Açık rezervasyonda yer alan ürünlerin silinmesi engellenir ve kullanıcıya 
 
 **FR-PROD-30 (P0) — Harici Ürün ID'si:** Ürünlerde nullable, unique `external_id` alanı bulunmalıdır. Scraper ID'si string olarak saklanmalı, baştaki sıfırlar korunmalı ve boş değer NULL'a çevrilmelidir. İç UUID kimliği değişmez; teklif/rezervasyon FK'ları bozulmaz.
 
-**FR-PROD-31 (P0) — ID Güncelleme ve Alias:** Ürün kataloğu importunda aynı ürün yeni bir ID ile gelirse mevcut ürünün `external_id` değeri doğrudan güncellenmeli, eski ID `product_external_id_history` tablosuna alias olarak yazılmalıdır. Boş ID mevcut değeri korur. Yeni ID başka bir ürüne aitse birleştirme yapılmamalı, çakışma hatası verilmelidir.
+**FR-PROD-31 (P0) — ID Güncelleme ve Alias:** Ürün kataloğu importunda veya ürün düzenleme formunda aynı ürün yeni bir ID ile gelirse mevcut ürünün `external_id` değeri doğrudan güncellenmeli, eski ID `product_external_id_history` tablosuna alias olarak yazılmalıdır. Boş ID mevcut değeri korur; düzenleme formunda boş bırakılan ID temizlenir. Yeni ID başka bir ürüne veya o ürünün alias'ına aitse birleştirme yapılmamalı, çakışma hatası verilmelidir. ID değişimi ürün UUID'sini ve teklif/rezervasyon FK'larını değiştirmez.
 
 **FR-PROD-32 (P0) — JSON Detayları:** `products.details` JSONB alanı `features[]` (title/text/note) ve `specifications[]` (group/name/value) taşımalıdır. `source_url`, `kind` (`product`/`warranty`/`explicit`) ve `scraped_at` saklanmalıdır. Boş JSON hücresi mevcut detayı korur; boş listeler detayı temizler; bozuk JSON satırı ürün alanlarını güncellemeye devam eder, detayı korur ve hata raporlar.
 
@@ -473,6 +473,14 @@ Açık rezervasyonda yer alan ürünlerin silinmesi engellenir ve kullanıcıya 
 **FR-PROD-34 (P0) — Teklif/Rezervasyon/Kampanya Importlarında Ürün ID:** Bu importların ürün satırlarında opsiyonel `Ürün ID` kolonu bulunmalıdır. ID doluysa yalnızca ID (güncel veya alias) ile eşleşmeli; ID bulunamazsa hata verilmeli, ada göre fallback yapılmamalıdır. ID boşsa adla legacy eşleşme yapılmalı; aynı ad birden fazlaysa ID istenmelidir. Dışa aktarılan şablonlar `Ürün ID` kolonunu içermelidir.
 
 **FR-PROD-35 (P0) — Ürün Detayında Scraper Bilgisi:** Ürün detayında güncel ID, tür, kaynak URL, scraper tarihi, öne çıkan özellikler ve teknik özellikler gösterilmelidir. Ürün araması ad veya ID ile çalışmalıdır. Ürün listesinde ID görünmelidir.
+
+**FR-PROD-36 (P0) — Tek Düzenleme Formu:** Ürün adı, normal/Oliz fiyatı, alış maliyeti, kategori, nakit/kart taban fiyatı, bayi fiyatı notu, scraper ID'si ve fiziksel stok aynı düzenleme formundan tek işlemde güncellenebilmelidir. Ürün alanları, bayi fiyatı geçmişi, scraper ID alias'ı ve stok hareketi tek transaction'da yazılır; hata durumunda hiçbiri kalıcı olmaz. Ayrı "Fiyatları Güncelle" ve "Stok Güncelle" butonları/modalı bulunmaz; ürün listesindeki hızlı stok güncelleme korunur.
+
+**FR-PROD-37 (P0) — Arama ve Filtre Bağlamının Korunması:** Ürün listesindeki `q`, `status`, `category_id`, `page` ve `limit`; detay açma, stok/kategori/arşiv/silme işlemleri ve geri dönüşlerde korunmalıdır. Detaydan "Ürünler" bağlantısı aynı filtreli listeye dönmelidir. Toplu kategori ataması sonrası liste aynı aramayı ve aynı ürünleri göstermelidir; böylece çalışan kategori güncellemesini doğrulayabilmelidir.
+
+**FR-PROD-38 (P0) — Ürün Hızlı Filtreleri:** Ürünler listesinde son fiyat değişimine göre (son 7 gün, son 30 gün veya en son değişenler) ve fiziksel stok durumuna göre (stokta, stok yok, negatif) hızlı filtre uygulanabilmelidir. "Son Fiyat Değişimi" sütun başlığı sıralamayı değiştirebilmelidir. Filtreler arama, kategori, durum, sayfalama ve HTMX aramasıyla birlikte korunmalıdır.
+
+**FR-PROD-39 (P0) — Toplu İşlem Çubuğu Düzeni:** Toplu işlemlerde kategori seçimi ve "Kategori Ata" aynı grupta; arşivleme ve arşivden çıkarma aynı grupta; kalıcı silme ayrı tehlike grubunda yer almalıdır. Mobil ve masaüstünde aynı mantıksal sıra korunmalı; büyük ekranda eylemler aşağı kaymamalı, kategori alanı ve butonu yan yana kalmalıdır. Arşivden çıkarma yalnız arşivli seçim veya "Arşivdekiler" görünümünde sunulmalıdır.
 
 **Önerilen örnek CSV şeması ve gerçek bayi formatı (`arcelik-06-09-2026.csv`):**
 
@@ -520,6 +528,8 @@ product_name,category,regular_price,website_discounted_price,quantity
 **FR-PRICE-05 (P0):** Ürün detayında son fiyat güncellemesi ve fiyat geçmişi görüntülenmelidir.
 
 **FR-PRICE-06 (P0):** Bayi minimum satış fiyatı ile komisyon hesabından çıkan fiyat farklı alanlarda gösterilmelidir.
+
+**FR-PRICE-07 (P0) — Fiyat Geçmişi Etiketleri:** Fiyat geçmişindeki fiyat türü ve kaynak değerleri çalışana Türkçe gösterilmelidir: `cost_price` → "Alış Maliyeti"; `csv_import` → "CSV İçe Aktarma"; `scraper_import` → "Scraper İçe Aktarma"; `manual` → "Manuel"; `other` → "Diğer". Veritabanı ve API değerleri İngilizce teknik değer olarak kalır; çeviri yalnız sunum katmanında yapılır.
 
 ### 5.4 Kampanya rehberi
 
@@ -669,6 +679,8 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 
 **FR-OFFER-27 (P0):** Teklif formundaki para alanları (nakit/kart birim fiyatı, manuel nakit/kart toplamı, POS hedef/sabit indirim) `4.914,98`, `4.914` ve `4914,98` biçimlerini kabul etmelidir: binlik `.`, kuruş `,`. `4 914,98`, `4914.98`, `₺`/`TL` sonekli ve 2'den fazla ondalıklı giriş kabul edilmez. Giriş `Decimal`e çevrilmeli, `float` kullanılmamalı ve kuruş hassasiyeti `ROUND_HALF_UP` ile korunmalıdır. Geçersiz giriş alan hatasıyla reddedilir; geçerli giriş kaydedilir ve tüm toplamlar bu değerden hesaplanır.
 
+**FR-OFFER-28 (P0) — Teklif Listesi Tarih Filtresi:** Teklif listesinde teklif oluşturma tarihine göre Bugün, son 7 gün, son 30 gün, bu ay ve özel tarih aralığı filtreleri bulunmalıdır. Seçilen tarih filtresi sayfalama, Excel/JSON dışa aktarma ve A5 çıktısında korunmalıdır.
+
 **FR-RES-28 (P0):** Rezervasyonlar JSON (`schema_version` 1.0) olarak dışa ve içe aktarılabilmelidir. JSON müşteri, tarihler, hatırlatma durumu, not ve ürün satırlarında miktar, teslim/iptal adetleri, durum ve servis bilgisini taşımalıdır. Import mevcut numaraları atlamalı; yeni kayıtları mevcut durumlarıyla stok hareketi oluşturmadan yazmalıdır. CSV/Excel desteği korunmalıdır.
 
 **FR-RES-29 (P0) — Rezervasyon Silme:** Rezervasyon çift onayla kalıcı olarak silinebilmelidir. Satırlar, satır hareketleri ve hatırlatma geçmişi birlikte silinir. Herhangi bir satırında teslim edilmiş miktar bulunan rezervasyon silinemez; kullanıcıya “Teslim edilmiş ürünü olan rezervasyon silinemez. Önce iade alın.” mesajı gösterilir. Boş rezervasyonlar ve yalnızca iptal edilmiş miktarı olan rezervasyonlar silinebilir.
@@ -676,6 +688,8 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 **FR-RES-30 (P0) — Teslim İadesi ve İptal Geri Alma:** Teslim edilmiş miktarın bir kısmı veya tamamı iade alınabilmelidir. İade, fiziksel stoğa `return_in` hareketiyle eklenir, teslim miktarını azaltır ve rezervasyonu yeniden açar; tekrarlanan gönderim ikinci kez stok artırmamalıdır. İptal edilmiş miktarın tamamı stok hareketi olmadan geri alınabilmeli ve ürün yeniden rezerve edilmelidir. Her iki işlem satır hareket geçmişine yazılmalı; hatırlatma tarihi korunmalıdır.
 
 **FR-RES-31 (P0) — Hatırlatma Süresi Ayarı:** Ayarlar ekranında rezervasyon hatırlatma süresi 1–60 ay arasında ayarlanabilmelidir; varsayılan 13 aydır. Ayar yeni rezervasyonlara ve tarih değişikliğiyle yeniden hesaplanan hatırlatmalara uygulanır; mevcut kayıtlar değişmez.
+
+**FR-RES-32 (P0) — Rezervasyon Listesi Tarih Filtresi:** Rezervasyon listesinde rezervasyon tarihine göre Bugün, son 7 gün, son 30 gün, bu ay ve özel tarih aralığı filtreleri bulunmalıdır. Mevcut durum/hatırlatma filtreleri korunmalı; tarih filtresi sayfalama, Excel/JSON dışa aktarma ve A5 liste çıktısında uygulanmalıdır.
 
 ### 5.7 Rezervasyonlar
 
@@ -782,6 +796,10 @@ Teslim anında fiziksel stok yetersizse sistem uyarı göstermeli ancak onayla d
 **FR-STOCK-22 (P0) — 0 = Stok Yok:** Fiziksel stok 0 ise "Stok yok" gösterilmelidir. Negatif stok desteklenmeye devam eder ve "Stok düzeltmesi gerekli" olarak gösterilir. Sayımda 0 veya boş bırakılan satır stok değiştirmez.
 
 **FR-STOCK-23 (P0) — Sadece Stokta Olanları Dışa Aktarma/Yazdırma:** Excel dışa aktarımında ve A5 sayım listesinde yalnızca fiziksel stoğu 0'dan büyük ürünleri içeren ayrı bir seçenek bulunmalıdır.
+
+**FR-STOCK-24 (P0) — Stok Sayfası Hızlı Filtreleri:** Stok sayfasında fiziksel stok durumuna göre (stokta, stok yok, negatif) ve açık rezervasyona göre (rezervasyonu olanlar, rezervasyonu olmayanlar) hızlı filtre uygulanabilmelidir. Filtreler arama ve kategoriyle birlikte çalışmalı; sayfalama, toplam sayı ve Excel/A5 çıktıları aynı filtreyi kullanmalıdır.
+
+**FR-STOCK-25 (P0) — Arşivli Ürünler Stok Çıktısında Görünmez:** Arşivli ürünler stok özeti, sayım oturumu ve A5/Excel stok çıktılarında varsayılan olarak yer almamalıdır.
 
 ### 5.9 V2 adayı — Hızlı teslim ve Code 128 (v1 dışı)
 

@@ -74,6 +74,18 @@
     }
     this.syncSelectAllState();
   },
+  selectedHasArchived() {
+    return this.selectedIds.some(id => {
+      const row = document.querySelector(`tr[data-product-id='${id}']`);
+      return row && row.dataset.archived === 'true';
+    });
+  },
+  selectedHasActive() {
+    return this.selectedIds.some(id => {
+      const row = document.querySelector(`tr[data-product-id='${id}']`);
+      return row && row.dataset.archived !== 'true';
+    });
+  },
   clearSelection() {
     this.selectedIds = [];
     this.bulkOpen = false;
@@ -203,7 +215,7 @@
     </button>
   </div>
   <div id="bulk-actions-panel" class="bulk-bar-actions" x-show="bulkOpen" x-cloak>
-    <div class="bulk-bar-row">
+    <div class="bulk-bar-row bulk-bar-row-head">
       <label class="bulk-select-all">
         <input type="checkbox" class="product-checkbox-all" title="Sayfadaki tüm ürünleri seç">
         <span>Tümünü seç</span>
@@ -211,7 +223,7 @@
       <button type="button" class="btn btn-sm btn-ghost bulk-clear" @click="clearSelection()">Seçimi temizle</button>
     </div>
 
-    <form method="post" action="/products/bulk-category">
+    <form method="post" action="/products/bulk-category" class="bulk-category-form">
       <template x-for="id in selectedIds" :key="id">
         <input type="hidden" name="product_ids" :value="id">
       </template>
@@ -224,25 +236,24 @@
       <button type="submit" class="btn btn-sm">Kategori Ata</button>
     </form>
 
-    <div class="bulk-bar-row">
-      {% if status == 'archived' %}
-      <form method="post" action="/products/bulk-archive">
-        <template x-for="id in selectedIds" :key="id">
-          <input type="hidden" name="product_ids" :value="id">
-        </template>
-        <input type="hidden" name="action" value="unarchive">
-        <button type="submit" class="btn btn-sm">Arşivden Çıkar</button>
-      </form>
-      {% else %}
-      <form method="post" action="/products/bulk-archive">
-        <template x-for="id in selectedIds" :key="id">
-          <input type="hidden" name="product_ids" :value="id">
-        </template>
-        <input type="hidden" name="action" value="archive">
-        <button type="submit" class="btn btn-sm">Arşivle</button>
-      </form>
-      {% endif %}
-      <button type="button" class="btn btn-sm btn-danger" @click="openDeleteModal()">
+    <div class="bulk-secondary-actions">
+      <div class="bulk-archive-group">
+        <form method="post" action="/products/bulk-archive" x-show="selectedHasActive()">
+          <template x-for="id in selectedIds" :key="id">
+            <input type="hidden" name="product_ids" :value="id">
+          </template>
+          <input type="hidden" name="action" value="archive">
+          <button type="submit" class="btn btn-sm">Arşivle</button>
+        </form>
+        <form method="post" action="/products/bulk-archive" x-show="selectedHasArchived()">
+          <template x-for="id in selectedIds" :key="id">
+            <input type="hidden" name="product_ids" :value="id">
+          </template>
+          <input type="hidden" name="action" value="unarchive">
+          <button type="submit" class="btn btn-sm">Arşivden Çıkar</button>
+        </form>
+      </div>
+      <button type="button" class="btn btn-sm btn-danger bulk-delete-action" @click="openDeleteModal()">
         {{ icon("trash", "icon icon-sm") }}
         Sil
       </button>

@@ -213,7 +213,7 @@ def test_commit_real_arcelik_csv_snippet() -> None:
     assert p_07325.website_discounted_price == Decimal(34099)
 
 
-def test_commit_unarchives_products_present_in_catalog_file() -> None:
+def test_commit_keeps_archived_products_archived() -> None:
     from bayios.application.products import archive_products
 
     uow = FakeUnitOfWork()
@@ -225,16 +225,17 @@ def test_commit_unarchives_products_present_in_catalog_file() -> None:
     archive_products(uow, [product.id], archive=True)
     assert product.is_archived is True
 
-    # A catalog file that still contains the product means it is active again.
+    # A catalog file updates data but must not undo a manual archive decision.
     commit_product_import(
         uow=uow,
         file_name="test2.csv",
         file_type="csv",
-        source=b"product_name,regular_price,quantity\n07325 A,38099,5\n",
+        source=b"product_name,regular_price,quantity\n07325 A,39099,5\n",
         commit_token="second-import",
     )
 
-    assert product.is_archived is False
+    assert product.is_archived is True
+    assert product.regular_price == Decimal(39099)
 
 
 def test_commit_duplicate_checksum_is_idempotent() -> None:

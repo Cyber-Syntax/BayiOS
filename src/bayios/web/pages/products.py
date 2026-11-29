@@ -102,8 +102,12 @@ def list_products(
     page = max(1, page)
     limit = max(1, limit)
     offset = (page - 1) * limit
+    if status not in {"active", "archived", "all"}:
+        status = "active"
+    # The status filter is exclusive: active hides archived, archived shows only
+    # archived, and "all" is the only view that mixes both.
     only_archived = status == "archived"
-    include_archived = status == "all" or status == "archived"
+    include_archived = status == "all"
     selected_category = _parse_uuid_query(category_id)
 
     products, total_count = search_products(
@@ -194,8 +198,10 @@ def bulk_archive_route(
     product_ids: Annotated[list[str], Form()],
     action: Annotated[str, Form()] = "archive",
 ) -> Response:
+    if action not in {"archive", "unarchive"}:
+        raise HTTPException(status_code=400, detail="Geçersiz arşiv işlemi.")
     uuids = [uuid.UUID(pid) for pid in product_ids if pid]
-    should_archive = action != "unarchive"
+    should_archive = action == "archive"
     archive_products(uow, uuids, archive=should_archive)
     msg = "archived" if should_archive else "unarchived"
     return RedirectResponse(url=f"/products?msg={msg}&count={len(uuids)}", status_code=303)
@@ -308,7 +314,9 @@ def archive_single_product_route(
     uow: UnitOfWorkDep,
     action: Annotated[str, Form()] = "archive",
 ) -> Response:
-    should_archive = action != "unarchive"
+    if action not in {"archive", "unarchive"}:
+        raise HTTPException(status_code=400, detail="Geçersiz arşiv işlemi.")
+    should_archive = action == "archive"
     archive_products(uow, [product_id], archive=should_archive)
     msg = "archived" if should_archive else "unarchived"
     return RedirectResponse(url=f"/products/{product_id}?msg={msg}", status_code=303)

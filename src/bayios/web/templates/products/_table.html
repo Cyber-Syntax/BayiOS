@@ -18,7 +18,7 @@
     </thead>
     <tbody>
       {% for product in products %}
-      <tr data-product-id="{{ product.id }}"{% if product.is_archived %} class="row-archived"{% endif %}>
+      <tr data-product-id="{{ product.id }}" data-archived="{{ 'true' if product.is_archived else 'false' }}"{% if product.is_archived %} class="row-archived"{% endif %}>
         <td class="col-select">
           <input type="checkbox" class="product-checkbox" value="{{ product.id }}" aria-label="{{ product.name }} ürününü seç">
         </td>

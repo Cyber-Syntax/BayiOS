@@ -556,8 +556,6 @@ def _product_changes(
         changes.append("Ürün türü")
     if row.source_url and product.source_url != row.source_url:
         changes.append("Kaynak URL")
-    if product.is_archived:
-        changes.append("Arşivden çıkar")
     return tuple(dict.fromkeys(changes))
 
 
@@ -927,7 +925,8 @@ def commit_product_import(
                 continue
 
             # Existing product: update fields; ID is the primary key.
-            product.is_archived = False
+            # Archiving is a manual decision from the products tab; imports must
+            # never silently unarchive a product (FR-PROD-20).
             if row.category_name:
                 category = resolve_category(row.category_name)
                 product.category_id = category.id if category else None

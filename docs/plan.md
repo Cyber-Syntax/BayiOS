@@ -222,7 +222,7 @@ Gerçek bayi dosyasının incelenmesi sonucunda saptanan biçim özellikleri ve 
    - UI'da "Yeni Ürün Ekle" modalı ve HTMX formu.
 5. **Ürün arşivleme ve çift onaylı silme (`ArchiveProducts`, `DeleteProducts`):**
    - Çoklu seçim desteği: Tabloda satır bazında checkbox'lar ve "Tümünü Seç" kutusu.
-   - `ArchiveProducts` ve `UnarchiveProducts`: Tekil veya çoklu ürünleri `is_archived=True/False` yapar. Arşivdekiler filtre ile görüntülenir.
+   - `ArchiveProducts` ve `UnarchiveProducts`: Tekil veya çoklu ürünleri `is_archived=True/False` yapar. Arşivdekiler filtre ile görüntülenir. Arşivden çıkarma yalnız ürünler sekmesinden elle yapılır; CSV/Excel/JSON importu arşivli ürünü otomatik geri çıkarmaz, fiyat/stok güncellemeye devam eder.
    - `DeleteProducts` (Veritabanından Kalıcı Silme): Tekil veya çoklu silme.
    - **İki aşamalı doğrulama (Çift Onay):** Yanlışlıkla silinmeyi önlemek için arayüzde 1. aşama uyarı modalı (silinecek ürün sayısı ve risk bilgisi), ardından 2. aşama açık teyit adımı işletilir.
    - Açık rezervasyonu olan ürünlerin silinmesi domain kuralı ile engellenir (`ProductHasOpenReservationsError`).
@@ -742,6 +742,45 @@ Scraper Excel/CSV ve catalog.json aynı ürün modeline düşer; yeni ID eski ü
 - CSV/Excel ana sayfalarına son sütun olarak **Ürünler** eklenir; bu sütun export-only'dir, import'ta okunmaz/opsiyoneldir. Ürün satırları ayrı satır sayfalarından gelir.
 - Rezervasyon JSON import'u mevcut durumu (teslim/iptal adetleri, satır durumu) stok hareketi oluşturmadan aktarır; teklif JSON import'u durum geçmişini transition kurallarıyla korur.
 - Testler: manuel toplam create/update/compare/kâr, JSON round-trip, export `Ürünler` sütunu, form/sticky/details markup, liste sütunları.
+
+### Milestone 8 — Katalog ve liste kullanılabilirliği
+
+**Durum (29 Kasım 2026):** 1. dilim — arşiv davranışı, toplu işlem çubuğu yerleşimi ve Alpine ürün seçimi düzeltmesi — uygulandı ve test edildi. 2–6. dilimler planlandı.
+
+**Amaç**
+
+Ürün listesini hızlı arşivleme, tek formdan düzenleme, bağlam koruma ve hızlı filtrelerle günlük kullanımda hızlandırmak; çalışana gösterilen fiyat geçmişi etiketlerini Türkçeleştirmek. Backend/DB değerleri ve teknik enum'lar İngilizce kalır.
+
+**Vertical slice sırası**
+
+1. **Arşiv — uygulandı**: Ürünler sekmesinden tekil/toplu arşivden çıkarma geri gelir; toplu işlem çubuğunda "Arşivle" ve "Arşivden Çıkar" aynı grupta, "Sil" ayrı tehlike grubunda yer alır. CSV/Excel/JSON importundan `product.is_archived = False` ve önizlemedeki "Arşivden çıkar" değişikliği kaldırılır; import fiyat/stok güncellemeye devam eder. Toplu işlem çubuğu mobil ve masaüstünde aynı mantıksal sırayı korur; kategori seçimi + "Kategori Ata" yan yana kalır, eylemler aşağı kaymaz.
+2. **Sayfa boyutu**: Varsayılan 25; üstte 25/50/100/150/200/250/350/500/1000 seçicisi. Seçim değişince sayfa 1'e döner, `q/status/category_id` korunur. 1000 satır için sorgu + render ölçülür; hedef aşılırsa üst sınır 350'ye çekilir.
+3. **Tek düzenleme**: Ürün adı, normal/Oliz fiyatı, alış maliyeti, kategori, nakit/kart taban fiyatı, bayi notu, scraper ID'si ve fiziksel stok aynı modalda. Ürün alanları, `apply_dealer_pricing_values`, scraper ID alias'ı ve `manual_adjustment` stok hareketi tek UoW/transaction içinde yazılır. Ayrı "Fiyatları Güncelle" ve "Stok Güncelle" butonları/modalı kaldırılır; listedeki hızlı stok girişi kalır.
+4. **Bağlam koruma**: `q/status/category_id/page/limit` ürün detayına `return_to` olarak taşınır; breadcrumb, düzenleme, stok, arşiv, silme ve toplu kategori/arşiv/silme dönüşleri aynı URL'ye döner. `return_to` yalnız `/products` ve izinli parametrelerle doğrulanır.
+5. **Hızlı filtreler**: Ürünlerde son fiyat değişimi (7/30 gün, en son değişenler) ve stok durumu (stokta/stok yok/negatif); stok sayfasında fiziksel stok ve açık rezervasyon (var/yok); tekliflerde `created_at`, rezervasyonlarda `reservation_date` için Bugün/7 gün/30 gün/Bu ay/özel aralık. Tüm filtreler SQL'de uygulanır; toplam sayı, sayfalama, export ve A5 aynı filtreyi kullanır.
+6. **Türkçe etiketler**: Fiyat geçmişinde `cost_price` → "Alış Maliyeti", `csv_import` → "CSV İçe Aktarma", `scraper_import` → "Scraper İçe Aktarma", `manual` → "Manuel", `other` → "Diğer". Çeviri `web/templating.py` sunum filtresinde; DB/API değerleri değişmez.
+
+**Davranış testleri**
+
+- [x] Arşivli ürün import sonrası arşivli kalır; ürünler sekmesinden tekil/toplu arşivden çıkarılabilir; toplu çubukta iki eylem birlikte görünür.
+- [ ] 25 varsayılan; 1000'e kadar limit kabul edilir; geçersiz/üst sınır değerleri güvenli kırpılır; arama ve sayfalama limiti korur.
+- [ ] Tek formda ürün + bayi fiyatı + scraper ID + stok birlikte kaydedilir; herhangi bir hata tümünü geri alır; stok değişmezse hareket yazılmaz.
+- [ ] Toplu kategori sonrası arama kutusu ve aynı ürünler korunur; detay breadcrumb'ı filtreli listeye döner; geçersiz `return_to` yok sayılır.
+- [ ] Ürün/stok/teklif/rezervasyon filtreleri toplam sayı ve sayfalamayla tutarlıdır; tarih sınırları Europe/Istanbul'a göre hesaplanır.
+- [ ] Fiyat geçmişinde `cost_price` ve kaynak değerleri Türkçe görünür; DB'de İngilizce kalır.
+
+**Uygulanan dilim notları (29 Kasım 2026)**
+
+- `application/imports`: arşivli ürün import ile geri çıkarılmıyor; fiyat/stok güncellemesi devam ediyor.
+- `web/pages/products`: `active` / `archived` / `all` durum filtresi birbirini dışlıyor; geçersiz arşiv `action` değeri 400 dönüyor.
+- `templates/products/list.html`: tekil/toplu arşivden çıkarma; `Arşivle` + `Arşivden Çıkar` aynı grupta, `Sil` ayrı grupta.
+- `static/css/app.css`: bulk bar açık grid kolonu, kategori satırı `minmax(0, 1fr) auto`, mobil ikincil eylemler 2 sütun; yatay taşma yok.
+- Alpine `x-data` içindeki seçici tırnak hatası düzeltildi; HTML parser + JS syntax regresyon testi eklendi.
+- Doğrulama: `uv run pytest -q` → 498 passed, 11 skipped; `ruff check` temiz.
+
+**Çıkış kriteri**
+
+Arşiv yönetimi ürünler sekmesinden tam çalışır, import arşivi bozmaz; 25–1000 arası sayfa boyutu performansla doğrulanır; tek düzenleme formu tüm alanları atomik günceller; arama/filtre bağlamı korunur; hızlı filtreler dört listede çalışır; fiyat geçmişi etiketleri Türkçedir.
 
 ### Cross-milestone — Ayarlar (banka, kategori ve rezervasyon ayarları)
 
