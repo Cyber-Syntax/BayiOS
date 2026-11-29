@@ -2272,9 +2272,9 @@ def _company_from_benefit(
         campaign = campaign_by_id.get(str(campaign_id)) if campaign_id else None
         if campaign is None:
             return regular_candidate(getattr(product, "regular_price", None))
-        price = getattr(benefit, "final_price", None) or getattr(
-            benefit, "base_price", None
-        )
+        final_price = getattr(benefit, "final_price", None)
+        base_price = getattr(benefit, "base_price", None)
+        price = final_price if final_price is not None else base_price
         if price is None:
             return regular_candidate(getattr(product, "regular_price", None))
         return CompanyPriceCandidate(
@@ -2297,9 +2297,9 @@ def _company_from_benefit(
             snapshot=_snapshot_for_benefit(campaign, benefit, item),
         )
     if source == "oliz":
-        price = getattr(benefit, "final_price", None) or getattr(
-            benefit, "base_price", None
-        )
+        final_price = getattr(benefit, "final_price", None)
+        base_price = getattr(benefit, "base_price", None)
+        price = final_price if final_price is not None else base_price
         if price is None:
             return regular_candidate(getattr(product, "regular_price", None))
         return CompanyPriceCandidate(
@@ -2492,14 +2492,20 @@ def _line_preview_from_benefit(
 ) -> LineCampaignPreview:
     campaign_id = getattr(benefit, "campaign_id", None)
     campaign = campaign_by_id.get(str(campaign_id)) if campaign_id else None
+    final_price = getattr(benefit, "final_price", None)
+    base_price = getattr(benefit, "base_price", None)
+    if final_price is not None:
+        price = final_price
+    elif base_price is not None:
+        price = base_price
+    else:
+        price = Decimal(0)
     return LineCampaignPreview(
         key=key,
         source=getattr(benefit, "source", "none"),
         campaign_id=campaign_id,
         campaign_name=getattr(benefit, "campaign_name", None),
-        price=getattr(benefit, "final_price", None)
-        or getattr(benefit, "base_price", None)
-        or Decimal(0),
+        price=price,
         discount_amount=getattr(benefit, "unit_discount", Decimal(0)),
         share_amount=getattr(benefit, "unit_share", Decimal(0)),
         discount_type=getattr(benefit, "discount_type", None),

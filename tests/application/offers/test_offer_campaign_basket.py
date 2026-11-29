@@ -228,3 +228,54 @@ def test_saved_offer_keeps_basket_snapshot() -> None:
     assert items["12142 A"].campaign_discount_amount == Decimal("10200.03")
     assert items["802 KMX"].campaign_discount_amount == Decimal("7649.97")
     assert items["383510 EI"].campaign_name_snapshot == "Düğün"
+
+
+def test_zero_special_price_saves_zero_not_base_price() -> None:
+    uow = FakeUnitOfWork()
+    category = ProductCategory(
+        id=uuid.uuid4(),
+        name="Buzdolabı",
+        name_normalized="buzdolabi",
+        commission_group="other",
+    )
+    uow.products.add_category(category)
+    product = Product(
+        id=uuid.uuid4(),
+        name="SIFIR TEST",
+        name_normalized="sifir test",
+        regular_price=Decimal("1000.00"),
+        physical_stock=1,
+        category_id=category.id,
+    )
+    uow.products.add(product)
+    create_campaign(
+        uow,
+        CampaignInput(
+            name="Sıfır Özel Fiyat",
+            campaign_type=CampaignType.PRODUCT_DISCOUNT,
+            starts_at=NOW - timedelta(days=1),
+            ends_at=NOW + timedelta(days=30),
+            base_price_type=BasePriceType.REGULAR,
+            discount_type=DiscountType.SPECIAL_PRICE,
+            discount_value=Decimal(0),
+            products=(
+                CampaignProductInput(product.id, ProductRelationType.RELATED),
+            ),
+        ),
+    )
+    with uow:
+        prepared = _prepare_items(
+            uow,
+            OfferInput(
+                customer_name="Test",
+                customer_phone=None,
+                payment_type=PaymentType.CASH,
+                dealer_discount_percent=Decimal(0),
+                items=(OfferItemInput(product.id, 1, auto_campaign=True),),
+            ),
+        )
+    item = prepared[0]
+    assert item.company is not None
+    assert item.company.source.value == "campaign"
+    assert item.company.price == Decimal("0.00")
+    assert item.company.discount_amount == Decimal("1000.00")
