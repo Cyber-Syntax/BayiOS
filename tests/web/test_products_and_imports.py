@@ -766,6 +766,55 @@ def test_post_imports_preview_and_commit(client: TestClient, fake_uow: FakeUnitO
     assert imported.physical_stock == 3
 
 
+def test_commit_rejects_when_product_changed_after_preview(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = Product(
+        id=uuid.uuid4(),
+        name="STALE TEST",
+        name_normalized="stale test",
+        regular_price=Decimal("1000.00"),
+        physical_stock=5,
+        updated_at=datetime(2026, 11, 1, tzinfo=UTC),
+    )
+    fake_uow.products.add(product)
+
+    csv_content = (
+        b"product_name,regular_price,quantity\n"
+        b"STALE TEST,2000.00,8\n"
+    )
+    preview_res = client.post(
+        "/imports/products/preview",
+        files={"file": ("test.csv", csv_content, "text/csv")},
+    )
+    assert preview_res.status_code == 200
+    match = re.search(r'name="import_token" value="([0-9a-f]+)"', preview_res.text)
+    assert match is not None
+    import_token = match.group(1)
+
+    # Simulate a concurrent edit after the operator approved the preview.
+    product.updated_at = datetime(2026, 11, 2, tzinfo=UTC)
+    product.physical_stock = 99
+
+    source_b64 = base64.b64encode(csv_content).decode("ascii")
+    commit_res = client.post(
+        "/imports/products/commit",
+        data={
+            "file_name": "test.csv",
+            "file_type": "csv",
+            "source_b64": source_b64,
+            "decisions_json": '{"2": "update"}',
+            "import_token": import_token,
+        },
+    )
+    assert commit_res.status_code == 200
+    assert "önizlemeden sonra değişti" in commit_res.text
+
+    # The uploaded values must NOT have overwritten the edited product.
+    assert product.regular_price == Decimal("1000.00")
+    assert product.physical_stock == 99
+
+
 def test_preview_real_arcelik_csv_page(client: TestClient) -> None:
     from pathlib import Path
 

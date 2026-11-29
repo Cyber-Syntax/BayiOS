@@ -3,11 +3,13 @@ from __future__ import annotations
 import base64
 import json
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from bayios.adapters.db.models.products import ProductImportBatch
 from bayios.application.errors import ImportFormatError
 from bayios.application.imports import (
     ProductIndex,
@@ -103,6 +105,26 @@ async def preview_import(
     }
 
     import_token = uuid.uuid4().hex
+
+    # Persist a snapshot of the products the preview matched so the commit can
+    # reject the import if any of them changed after the operator approved it.
+    with uow:
+        uow.products.create_import_batch(
+            ProductImportBatch(
+                file_name=file_name,
+                file_type=preview.source_type,
+                source_checksum=import_token,
+                status="previewed",
+                row_count=len(preview.rows),
+                preview_snapshot={
+                    str(product_id): product.updated_at.isoformat()
+                    for product_id, product in index.by_id.items()
+                    if product.updated_at is not None
+                },
+                started_at=datetime.now(UTC),
+            )
+        )
+        uow.commit()
 
     return templates.TemplateResponse(
         request,

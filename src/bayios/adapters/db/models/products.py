@@ -136,6 +136,9 @@ class ProductImportBatch(Base):
     updated_count: Mapped[int] = mapped_column(sa.Integer, server_default=sa.text("0"))
     error_count: Mapped[int] = mapped_column(sa.Integer, server_default=sa.text("0"))
     summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # product_id -> updated_at.isoformat() captured at preview time; used to
+    # reject a commit when a product changed after the operator approved it.
+    preview_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     started_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
     )

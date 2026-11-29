@@ -611,6 +611,10 @@ def commit_product_import(
     now = datetime.now(UTC)
 
     with uow:
+        # Load the preview snapshot captured at preview time (keyed by the
+        # import token) so we can reject a commit whose products changed since
+        # the operator approved the preview.
+        preview_snapshot: dict[str, object] | None = None
         # Check duplicate commit by token or batch idempotency when decisions not provided
         if commit_token or decisions is None:
             check_key = commit_token or source_checksum
@@ -627,6 +631,12 @@ def commit_product_import(
                     error_count=existing_batch.error_count,
                     total_count=existing_batch.row_count,
                 )
+            if (
+                commit_token
+                and existing_batch is not None
+                and existing_batch.status == "previewed"
+            ):
+                preview_snapshot = existing_batch.preview_snapshot or None
 
         all_products = list(uow.products.get_all())
         product_by_id = {product.id: product for product in all_products}
@@ -924,6 +934,19 @@ def commit_product_import(
             if chosen_decision == "skip":
                 skipped_count += 1
                 continue
+
+            if preview_snapshot is not None:
+                expected = preview_snapshot.get(str(product.id))
+                current_signal = (
+                    product.updated_at.isoformat()
+                    if product.updated_at is not None
+                    else None
+                )
+                if expected is not None and current_signal != expected:
+                    raise ImportFormatError(
+                        "Ürünler önizlemeden sonra değişti; "
+                        "lütfen önizlemeyi yenileyin."
+                    )
 
             # Existing product: update fields; ID is the primary key.
             # Archiving is a manual decision from the products tab; imports must
