@@ -1,3 +1,5 @@
+> Uygulama planı: [backup-tab-json-export-plan.md](./backup-tab-json-export-plan.md) — Ayarlar > Yedekleme sekmesi, JSON/Excel paketleri ve 10.000 satır sınırının kaldırılması.
+
 ### B. Mantıksal veri dışa/içe aktarma (JSON/Excel)
 
 - Ürünler, kampanyalar, teklifler, rezervasyonlar gibi tablo/tablo grupları.
