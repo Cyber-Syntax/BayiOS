@@ -48,6 +48,7 @@ def test_commit_creates_new_products_and_history_and_movements() -> None:
     assert movements[0].quantity_delta == 5
     assert movements[0].quantity_before == 0
     assert movements[0].quantity_after == 5
+    assert movements[0].note == "İlk içe aktarma: test.csv"
 
 
 def test_commit_assigns_and_auto_creates_category() -> None:
@@ -116,6 +117,7 @@ def test_commit_updates_existing_product_price_and_stock() -> None:
     assert movements[-1].quantity_delta == 3
     assert movements[-1].quantity_before == 5
     assert movements[-1].quantity_after == 8
+    assert movements[-1].note == "Stok güncellemesi: test2.csv"
 
 
 def test_commit_blank_quantity_leaves_stock_unchanged() -> None:

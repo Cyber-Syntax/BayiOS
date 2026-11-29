@@ -65,6 +65,93 @@ def client(fake_uow: FakeUnitOfWork) -> TestClient:
     return TestClient(app)
 
 
+
+
+def test_legacy_stock_movement_note_is_shown_in_turkish(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    from datetime import UTC, datetime
+
+    from bayios.adapters.db.models.inventory import StockMovement
+
+    product = next(iter(fake_uow.products.get_all()))
+    note = "Stock update from bayios-urunler-20-11-2026-17-54.xlsx"
+    fake_uow.products.add_stock_movement(
+        StockMovement(
+            id=uuid.uuid4(),
+            product_id=product.id,
+            movement_type="csv_update",
+            quantity_delta=1,
+            quantity_before=0,
+            quantity_after=1,
+            note=note,
+            created_at=datetime.now(UTC),
+            created_by_name="Sistem",
+        )
+    )
+
+    page = client.get(f"/products/{product.id}")
+
+    assert page.status_code == 200
+    assert (
+        "Stok güncellemesi: bayios-urunler-20-11-2026-17-54.xlsx" in page.text
+    )
+    assert "Stock update from" not in page.text
+    # Append-only kayıt değişmez; çeviri yalnız sunumda.
+    assert fake_uow.products.get_stock_movements(product.id)[0].note == note
+
+def test_price_history_shows_turkish_field_and_source_labels(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    from datetime import UTC, datetime
+
+    from bayios.adapters.db.models.products import ProductPriceHistory
+
+    product = next(iter(fake_uow.products.get_all()))
+    now = datetime.now(UTC)
+    for field_name, source in (
+        ("cost_price", "manual"),
+        ("regular_price", "csv_import"),
+        ("website_discounted_price", "scraper_import"),
+    ):
+        fake_uow.products.add_price_history(
+            ProductPriceHistory(
+                id=uuid.uuid4(),
+                product_id=product.id,
+                field_name=field_name,
+                old_value=Decimal(100),
+                new_value=Decimal(200),
+                source=source,
+                changed_at=now,
+                changed_by_name="Test",
+            )
+        )
+
+    page = client.get(f"/products/{product.id}")
+
+    assert page.status_code == 200
+    assert "Alış Maliyeti" in page.text
+    assert ">CSV İçe Aktarma<" in page.text
+    assert ">Scraper İçe Aktarma<" in page.text
+    assert ">Manuel<" in page.text
+    # Alan adı yalnız form input adında (name="cost_price") geçebilir; fiyat
+    # geçmişi hücresinde ham değer görünmemeli.
+    assert ">cost_price<" not in page.text
+    assert ">csv_import<" not in page.text
+    assert ">manual<" not in page.text
+
+    history = fake_uow.products.get_price_history(product.id)
+    assert {row.field_name for row in history} == {
+        "cost_price",
+        "regular_price",
+        "website_discounted_price",
+    }
+    assert {row.source for row in history} == {
+        "manual",
+        "csv_import",
+        "scraper_import",
+    }
+
 def test_get_products_list_renders_html(client: TestClient) -> None:
     response = client.get("/products")
     assert response.status_code == 200

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from functools import lru_cache
@@ -105,6 +106,53 @@ def tr_percent(value: Decimal | float | None) -> str:
     return f"{Decimal(value):.2f}".replace(".", ",") + " %"
 
 
+PRICE_FIELD_LABELS = {
+    "regular_price": "Normal Fiyat",
+    "website_discounted_price": "Oliz / İndirimli Fiyat",
+    "cost_price": "Alış Maliyeti",
+}
+
+PRICE_SOURCE_LABELS = {
+    "manual": "Manuel",
+    "csv_import": "CSV İçe Aktarma",
+    "scraper_import": "Scraper İçe Aktarma",
+    "other": "Diğer",
+}
+
+
+def tr_price_field(value: str | None) -> str:
+    """Turkish label for a price-history field; unknown values pass through."""
+    if value is None:
+        return ""
+    return PRICE_FIELD_LABELS.get(value, value)
+
+
+def tr_price_source(value: str | None) -> str:
+    """Turkish label for a price-history source; unknown values pass through."""
+    if value is None:
+        return ""
+    return PRICE_SOURCE_LABELS.get(value, value)
+
+
+# Legacy stock movement notes were written in English. They stay untouched in
+# the append-only table and are translated only for display.
+_LEGACY_MOVEMENT_NOTES = (
+    (re.compile(r"^Stock update from (.+)$"), "Stok güncellemesi: {0}"),
+    (re.compile(r"^Initial import from (.+)$"), "İlk içe aktarma: {0}"),
+)
+
+
+def tr_movement_note(value: str | None) -> str:
+    """Turkish display for a stock movement note; other notes pass through."""
+    if not value:
+        return ""
+    for pattern, template in _LEGACY_MOVEMENT_NOTES:
+        match = pattern.match(value)
+        if match is not None:
+            return template.format(match.group(1).strip())
+    return value
+
+
 @lru_cache(maxsize=4)
 def _static_digest(signature: tuple[tuple[str, int, int], ...]) -> str:
     digest = hashlib.sha256()
@@ -129,5 +177,8 @@ templates.env.filters.update(
     iso_date=iso_date,
     tr_money=tr_money,
     tr_percent=tr_percent,
+    tr_price_field=tr_price_field,
+    tr_price_source=tr_price_source,
+    tr_movement_note=tr_movement_note,
 )
 templates.env.globals.update(nav_items=NAV_ITEMS)

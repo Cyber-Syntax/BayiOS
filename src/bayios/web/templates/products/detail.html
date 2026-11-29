@@ -302,10 +302,10 @@
             {% for h in price_history %}
             <tr>
               <td data-label="Tarih">{{ h.changed_at | tr_datetime if h.changed_at else '—' }}</td>
-              <td data-label="Fiyat Türü">{% if h.field_name == 'regular_price' %}Normal Fiyat{% elif h.field_name == 'website_discounted_price' %}Oliz / İndirimli Fiyat{% else %}{{ h.field_name }}{% endif %}</td>
+              <td data-label="Fiyat Türü">{{ h.field_name | tr_price_field }}</td>
               <td class="mono" data-label="Eski Değer">{{ h.old_value | tr_money if h.old_value is not none else '—' }}{% if h.old_value is not none %} TL{% endif %}</td>
               <td class="mono" data-label="Yeni Değer"><strong>{{ h.new_value | tr_money if h.new_value is not none else '—' }}{% if h.new_value is not none %} TL{% endif %}</strong></td>
-              <td data-label="Kaynak"><span class="badge badge-neutral">{{ h.source }}</span></td>
+              <td data-label="Kaynak"><span class="badge badge-neutral">{{ h.source | tr_price_source }}</span></td>
               <td data-label="İşlemi Yapan">{{ h.changed_by_name or '—' }}</td>
             </tr>
             {% else %}
@@ -347,7 +347,7 @@
                 {% else %}0{% endif %}
               </td>
               <td class="mono" data-label="Yeni"><strong>{{ m.quantity_after }}</strong></td>
-              <td data-label="Not">{{ m.note or '—' }}</td>
+              <td data-label="Not">{{ m.note | tr_movement_note or '—' }}</td>
               <td data-label="İşlemi Yapan">{{ m.created_by_name or '—' }}</td>
             </tr>
             {% else %}
