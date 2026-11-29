@@ -25,6 +25,7 @@ from bayios.application.reservations import STATUS_LABELS
 from bayios.domain.naming import normalize_name
 from bayios.domain.products import ActorContext
 from bayios.domain.reservations import (
+    REMINDER_MONTHS,
     ReminderStatus,
     ReservationStatus,
     initial_reminder_due,
@@ -218,6 +219,10 @@ def _parse_json(uow: UnitOfWork, source: bytes) -> list[_ReservationJson]:
         row.reservation_number for row in existing_rows
     }
     lookup = ProductLookup.load(uow)
+    setting = uow.reservations.get_setting()
+    reminder_months = (
+        setting.reminder_months if setting is not None else REMINDER_MONTHS
+    )
     seen_numbers: set[int] = set()
     parsed: list[_ReservationJson] = []
     for offset, raw in enumerate(raw_reservations, start=2):
@@ -233,6 +238,7 @@ def _parse_json(uow: UnitOfWork, source: bytes) -> list[_ReservationJson]:
                 lookup=lookup,
                 existing_numbers=existing_numbers,
                 seen_numbers=seen_numbers,
+                reminder_months=reminder_months,
             )
         )
     return parsed
@@ -245,6 +251,7 @@ def _parse_one(
     lookup: ProductLookup,
     existing_numbers: set[int],
     seen_numbers: set[int],
+    reminder_months: int,
 ) -> _ReservationJson:
     errors: list[str] = []
     warnings: list[str] = []
@@ -267,7 +274,7 @@ def _parse_one(
         reservation_date = datetime.now(UTC)
     reminder_due_at = _datetime(raw.get("reminder_due_at"), warnings, "Hatırlatma tarihi")
     if reminder_due_at is None:
-        reminder_due_at = initial_reminder_due(reservation_date)
+        reminder_due_at = initial_reminder_due(reservation_date, reminder_months)
     reminder_status = _text(raw.get("reminder_status")) or ReminderStatus.PENDING.value
     if reminder_status not in {item.value for item in ReminderStatus}:
         warnings.append(f"Hatırlatma durumu geçersiz; pending kullanılacak: {reminder_status}")

@@ -1,11 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Teklif #{{ detail.offer.offer_number }} · A4{% endblock %}
+{% block title %}Teklif #{{ detail.offer.offer_number }} · A5{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="/static/css/print-a5.css?v={{ asset_version }}" media="print">
+{% endblock %}
 {% block content %}
 {% set offer = detail.offer %}
 <div class="actions-bar no-print">
   <div>
     <a href="/offers/{{ offer.id }}" class="muted" style="text-decoration: none;">&larr; Teklif</a>
-    <h1 style="margin-top: .25rem;">Müşteri Teklifi</h1>
+    <h1 style="margin-top: .25rem;">Müşteri Teklifi (A5)</h1>
+    <p class="muted small" style="margin: .25rem 0 0;">Yazdırma penceresinde “Üstbilgi ve altbilgi” seçeneğini kapatın; aksi halde tarayıcı adres ve tarih basar.</p>
   </div>
   <div class="actions-group"><button type="button" class="btn btn-primary" onclick="window.print()">Yazdır</button></div>
 </div>

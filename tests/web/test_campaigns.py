@@ -481,9 +481,12 @@ def test_campaign_print_pages_render(
     detail = client.get(f"{location}/print")
 
     assert listing.status_code == 200
+    assert "A5 Kampanya Listesi" in listing.text
+    assert "print-a5.css" in listing.text
     assert "BayiOS Kampanya Rehberi" in listing.text
     assert detail.status_code == 200
-    assert "A4 Kampanya Rehberi" in detail.text
+    assert "A5 Kampanya Rehberi" in detail.text
+    assert "print-a5.css" in detail.text
     assert "23.399,10 TL" in detail.text
 
 

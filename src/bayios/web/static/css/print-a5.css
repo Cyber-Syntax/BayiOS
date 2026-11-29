@@ -1,48 +1,94 @@
-@page { size: A5 portrait; margin: 6mm 6mm; }
+@page { size: A5 portrait; margin: 6mm; }
 
+/* Shared compact A5 print surface: reservations, offers, campaigns and stock count. */
 html, body {
   background: #fff;
   color: #000;
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 7pt;
-  line-height: 1.15;
+  line-height: 1.18;
 }
 .shell, .content { padding: 0; max-width: none; }
-.a5-sheet {
+a { color: #000; text-decoration: none; }
+h1 { font-size: 12pt; margin: 0 0 2mm; }
+h2 { font-size: 10pt; margin: 0 0 1.6mm; }
+h3 { font-size: 8.4pt; margin: 0 0 1.2mm; }
+
+/* No screen cards, shadows or fills in print. */
+.card, .panel, .print-copy {
   border: 0;
   box-shadow: none;
   padding: 0;
   background: #fff;
 }
-.print-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 4mm;
-  margin-bottom: 2mm;
+.print-copy { margin-bottom: 3mm; }
+.print-copy:last-child { margin-bottom: 0; }
+.print-copy small, .print-copy .muted, .muted { color: #000; }
+
+/* One page per copy; no trailing blank page. */
+.print-page-break {
+  break-after: page;
+  page-break-after: always;
 }
-.print-header h1 { font-size: 11pt; margin: 0; }
-.print-header p { font-size: 7pt; margin: 0.6mm 0 0; }
-.print-meta { text-align: right; font-size: 6.4pt; line-height: 1.35; }
+.print-page-break:last-child {
+  break-after: auto;
+  page-break-after: auto;
+}
+
+/* Compact tables shared by every A5 output. */
+table,
+table.data-table,
 .a5-table {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
 }
+table.data-table,
+.a5-table {
+  min-width: 0 !important;
+  font-size: 6.5pt;
+}
+table.data-table th,
+table.data-table td,
 .a5-table th,
 .a5-table td {
   border: 0;
   border-bottom: 0.2pt solid #000;
-  padding: 0.55mm 1mm;
+  padding: 0.65mm 1mm;
   text-align: left;
   vertical-align: top;
+  line-height: 1.18;
 }
+table.data-table th,
 .a5-table th {
-  border-bottom: 0.4pt solid #000;
-  font-size: 6pt;
-  text-transform: uppercase;
+  background: #e5e7eb;
+  color: #000;
+  font-size: 5.8pt;
+  font-weight: 700;
   letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: normal;
+  border-bottom: 0.4pt solid #000;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
-.a5-table td { font-size: 6.8pt; }
+table.data-table td,
+.a5-table td { font-size: 6.5pt; }
+table.data-table thead,
+.a5-table thead { display: table-header-group; }
+table.data-table tr,
+.a5-table tr { break-inside: avoid; page-break-inside: avoid; }
+table.data-table small,
+.a5-table small { font-size: 5.6pt; }
+table.data-table th.col-actions,
+table.data-table td.col-actions {
+  position: static;
+  box-shadow: none;
+  background: #e5e7eb;
+}
+table.data-table td.col-actions { display: none; }
+table.data-table tbody tr:hover td { background: transparent; }
+
+.a5-table { table-layout: fixed; }
 .a5-table .col-no { width: 6mm; text-align: right; }
 .a5-table .col-qty { width: 13mm; text-align: right; }
 .a5-table .col-counted { width: 17mm; }
@@ -56,11 +102,50 @@ html, body {
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
-.a5-table thead { display: table-header-group; }
-.a5-table tr { break-inside: avoid; page-break-inside: avoid; }
-.a5-table .category-row { break-after: avoid; page-break-after: avoid; }
+
+/* Reservation list: 8 columns must fit on one A5 width. */
+.a5-list-table { table-layout: fixed; }
+.a5-list-table th:nth-child(1) { width: 5mm; text-align: right; }
+.a5-list-table th:nth-child(2) { width: 12mm; }
+.a5-list-table th:nth-child(3) { width: 21mm; }
+.a5-list-table th:nth-child(4) { width: 35mm; }
+.a5-list-table th:nth-child(5) { width: 15mm; }
+.a5-list-table th:nth-child(6) { width: 15mm; }
+.a5-list-table th:nth-child(7) { width: 13mm; }
+.a5-list-table th:nth-child(8) { width: 13mm; text-align: right; }
+.a5-list-table td { overflow-wrap: break-word; }
+.a5-list-table td:nth-child(1),
+.a5-list-table td:nth-child(8) { text-align: right; }
+
+/* Print header used by stock and reservation outputs. */
+.print-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  margin-bottom: 2mm;
+}
+.print-header h1 { font-size: 11pt; margin: 0; }
+.print-header p { font-size: 7pt; margin: 0.6mm 0 0; }
+.print-meta { text-align: right; font-size: 6.4pt; line-height: 1.35; }
+
+.badge {
+  border: 1px solid #000 !important;
+  background: #fff !important;
+  color: #000 !important;
+  padding: 0 1.2mm;
+  font-size: 5.8pt;
+}
+.mono, .tabular { font-family: "JetBrains Mono", ui-monospace, monospace; }
+
 .print-note {
   margin: 1.8mm 0 0;
   font-size: 6pt;
   color: #000;
 }
+
+/* On-screen-only controls are never printed. */
+.no-print,
+.flatpickr-calendar,
+.flatpickr-tr-actions,
+.menu,
+.mobile-note-only { display: none !important; }

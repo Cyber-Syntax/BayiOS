@@ -276,7 +276,7 @@ en güvenilir yoldur.
 
 ### 5. Şemayı ileri yönlü migrate et
 
-Bu sürümde Alembic head **0020**'dir. `0016` sıfır Oliz fiyatlarını normalize eder, `0017` teklif fiyat motoru v2'yi, `0018` scraper ürün detaylarını, `0019` kampanya scraper metadata'sını, `0020` teklif manuel toplamlarını ekler. Migration'lar additive'dir; mevcut ürün, kampanya, teklif ve rezervasyon verileri silinmez.
+Bu sürümde Alembic head **0026**'dır. `0016` sıfır Oliz fiyatlarını normalize eder, `0017` teklif fiyat motoru v2'yi, `0018` scraper ürün detaylarını, `0019` kampanya scraper metadata'sını, `0020` teklif manuel toplamlarını, `0021`–`0025` kampanya/komisyon/sayım iyileştirmelerini, `0026` rezervasyon hatırlatma ayarını ekler. Migration'lar additive'dir; mevcut ürün, kampanya, teklif ve rezervasyon verileri silinmez.
 
 ```powershell
 podman-compose run --rm app alembic upgrade head
@@ -288,7 +288,7 @@ Migration'ın gerçekten uygulandığını kontrol et:
 podman-compose run --rm app alembic current
 ```
 
-Beklenen çıktı: `0020 (head)`
+Beklenen çıktı: `0026 (head)`
 
 ### 6. Uygulamayı yeni image ile yeniden başlat
 
@@ -313,7 +313,7 @@ curl.exe http://localhost:8000/health
 ```
 
 Beklenen: `status=ok`, `database=ok`, `migrations.status=ok` ve current
-migration `0020`. Migration `0020` görünmüyorsa 5. adımı tekrar çalıştır.
+migration `0026`. Migration `0026` görünmüyorsa 5. adımı tekrar çalıştır.
 
 Yeni tablonun varlığını doğrula:
 
@@ -345,7 +345,7 @@ podman-compose build app
 podman-compose up -d --force-recreate app
 ```
 
-- `0016`–`0020` additive migration'lardır; eski kod bu şemayla çalışmaya devam eder, migration'ı geri almak genelde gerekmez.
+- `0016`–`0026` additive migration'lardır; eski kod bu şemayla çalışmaya devam eder, migration'ı geri almak genelde gerekmez.
 - Migration başarısız olduysa canlı DB üzerine doğrudan restore yapma. Önce [Restore tatbikatı](#6-restore-tatbikatı) bölümündeki scratch DB prosedürünü uygula, doğrula, sonra gerekirse kontrollü restore kararı ver.
 - `podman-compose down -v` kullanma; PostgreSQL volume'u silinir.
 

@@ -93,7 +93,7 @@ def test_create_reservation_from_ui_redirects_to_detail(
     assert "Rezerveli" in page.text
     assert "Kapıda teslim" in page.text
     assert "Teslim Et" in page.text
-    assert "A4 (Depo + Bayi)" in page.text
+    assert "A5 (Depo + Bayi)" in page.text
     assert _product(fake_uow).physical_stock == 5
 
 
@@ -320,6 +320,183 @@ def test_snooze_shows_history_and_new_label(
     assert "Hatırlatma ertelendi" in detail.text
     assert "Ertelendi" in detail.text
     assert "Müşteri arandı" in detail.text
+
+
+def test_delete_reservation_from_ui_removes_it(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    location = _create_via_ui(client, fake_uow, quantity=2)
+    reservation_id = location.rsplit("/", 1)[-1]
+
+    response = client.post(
+        f"/reservations/{reservation_id}/delete",
+        data={"confirm": "1"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/reservations?msg=deleted"
+    assert client.get(f"/reservations/{reservation_id}").status_code == 404
+    assert fake_uow.reservations.reservations == {}
+
+    page = client.get("/reservations?msg=deleted")
+    assert page.status_code == 200
+    assert "Rezervasyon silindi." in page.text
+
+
+def test_delete_without_confirm_is_rejected(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    location = _create_via_ui(client, fake_uow, quantity=1)
+    reservation_id = location.rsplit("/", 1)[-1]
+
+    response = client.post(
+        f"/reservations/{reservation_id}/delete",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert "error%3A" in response.headers["location"]
+    assert reservation_id in {
+        str(reservation.id)
+        for reservation in fake_uow.reservations.reservations.values()
+    }
+
+
+def test_delete_blocked_for_delivered_reservation_shows_message(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    location = _create_via_ui(client, fake_uow, quantity=2)
+    reservation_id = location.rsplit("/", 1)[-1]
+    item_id = _item_id(fake_uow)
+    client.post(
+        f"/reservations/{reservation_id}/items/{item_id}/deliver",
+        data={"quantity": "1", "idempotency_key": "delete-block-1"},
+        follow_redirects=False,
+    )
+
+    response = client.post(
+        f"/reservations/{reservation_id}/delete",
+        data={"confirm": "1"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert "error%3A" in response.headers["location"]
+    page = client.get(response.headers["location"])
+    assert "Teslim edilmiş ürünü olan rezervasyon silinemez" in page.text
+    assert "Rezervasyonu Sil" not in page.text
+
+
+def test_return_delivered_item_through_ui_restores_stock(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    location = _create_via_ui(client, fake_uow, quantity=3)
+    reservation_id = location.rsplit("/", 1)[-1]
+    item_id = _item_id(fake_uow)
+    client.post(
+        f"/reservations/{reservation_id}/items/{item_id}/deliver",
+        data={"quantity": "2", "idempotency_key": "ui-return-delivery"},
+        follow_redirects=False,
+    )
+
+    detail = client.get(f"/reservations/{reservation_id}")
+    assert "İade Al / Geri Aç" in detail.text
+
+    response = client.post(
+        f"/reservations/{reservation_id}/return",
+        data={
+            "item_id": str(item_id),
+            f"quantity_{item_id}": "1",
+            "idempotency_key": "ui-return-1",
+            "note": "Müşteri iade etti",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert "msg=returned" in response.headers["location"]
+    page = client.get(response.headers["location"])
+    assert page.status_code == 200
+    assert "İade alındı; fiziksel stok güncellendi" in page.text
+    assert _product(fake_uow).physical_stock == 4
+    assert [movement.movement_type for movement in fake_uow.products.stock_movements] == [
+        "delivery_out",
+        "return_in",
+    ]
+
+
+def test_return_retry_from_ui_does_not_add_stock_twice(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    location = _create_via_ui(client, fake_uow, quantity=2)
+    reservation_id = location.rsplit("/", 1)[-1]
+    item_id = _item_id(fake_uow)
+    client.post(
+        f"/reservations/{reservation_id}/items/{item_id}/deliver",
+        data={"quantity": "2", "idempotency_key": "ui-return-retry-delivery"},
+        follow_redirects=False,
+    )
+    payload = {
+        "item_id": str(item_id),
+        f"quantity_{item_id}": "1",
+        "idempotency_key": "ui-return-retry",
+    }
+
+    for _ in range(2):
+        client.post(
+            f"/reservations/{reservation_id}/return",
+            data=payload,
+            follow_redirects=False,
+        )
+
+    assert _product(fake_uow).physical_stock == 4
+    assert len(fake_uow.products.stock_movements) == 2
+
+
+def test_cancelled_item_can_be_restored_through_ui(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    location = _create_via_ui(client, fake_uow, quantity=2)
+    reservation_id = location.rsplit("/", 1)[-1]
+    item_id = _item_id(fake_uow)
+    client.post(
+        f"/reservations/{reservation_id}/items/{item_id}/cancel",
+        data={"quantity": "2", "note": "Müşteri vazgeçti"},
+        follow_redirects=False,
+    )
+    detail = client.get(f"/reservations/{reservation_id}")
+    assert "İptali Geri Al" in detail.text
+
+    response = client.post(
+        f"/reservations/{reservation_id}/items/{item_id}/restore",
+        data={"note": "Müşteri tekrar istedi"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert "msg=cancelled_restored" in response.headers["location"]
+    page = client.get(response.headers["location"])
+    assert page.status_code == 200
+    assert "İptal geri alındı; ürün yeniden rezerve edildi." in page.text
+    assert _product(fake_uow).physical_stock == 5
+    assert fake_uow.products.stock_movements == []
+
+
+def test_print_list_is_a5_and_includes_products(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    _create_via_ui(client, fake_uow, quantity=2)
+
+    response = client.get("/reservations/print?status=open")
+
+    assert response.status_code == 200
+    assert "A5 Rezervasyon Listesi" in response.text
+    assert "print-a5.css" in response.text
+    assert "<th>Ürünler</th>" in response.text
+    assert "07325 A" in response.text
+    assert "A4 Rezervasyon Listesi" not in response.text
+    assert "Üstbilgi ve altbilgi" in response.text
 
 
 def test_print_both_copies_and_single_copy(

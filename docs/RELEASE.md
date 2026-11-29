@@ -2,7 +2,7 @@
 
 Bu belge, MVP'nin üretim Windows 11 makinesine kurulması, gerçek veriyle go-live, çalışanlarla pilot ve pilot sonrası değerlendirme adımlarını sıralar. Operasyonel komutlar için [OPERATIONS.md](./OPERATIONS.md)'ye, iş kuralları için [PRD](./prd.md)'ye bakın.
 
-Kapsam: Milestone 0–5 (katalog+import, rezervasyon+A4, sayım, kampanya, teklif+komisyon) ve v1 stabilizasyonu. **Hızlı Teslim / Code 128 v1 kapsamı dışıdır**; v2 adayıdır ve navigasyonda yer almaz. Auth yok → kesinlikle LAN-only.
+Kapsam: Milestone 0–5 (katalog+import, rezervasyon+A5, sayım, kampanya, teklif+komisyon) ve v1 stabilizasyonu. **Hızlı Teslim / Code 128 v1 kapsamı dışıdır**; v2 adayıdır ve navigasyonda yer almaz. Auth yok → kesinlikle LAN-only.
 
 ---
 
@@ -10,7 +10,7 @@ Kapsam: Milestone 0–5 (katalog+import, rezervasyon+A4, sayım, kampanya, tekli
 
 - [x] Tam test suite (215 test) gerçek PostgreSQL'de yeşil.
 - [x] Gerçek `arcelik-06-09-2026.csv` import → 1669 ürün + 26 çift isimli satır doğru güncellendi.
-- [x] Uçtan uca smoke (arama→import→rezervasyon→teslim(idempotent)→teklif→A4→kampanya→komisyon) geçti.
+- [x] Uçtan uca smoke (arama→import→rezervasyon→teslim(idempotent)→teklif→A5→kampanya→komisyon) geçti.
 - [x] Restore tatbikatı (pg_dump -Fc → scratch DB → sayım eşleşmesi) geçti.
 - [x] CDN/internet bağımlılığı yok; vendor asset hash'leri doğrulandı.
 
@@ -47,7 +47,7 @@ Kapsam: Milestone 0–5 (katalog+import, rezervasyon+A4, sayım, kampanya, tekli
    - Ürünlerde bayi nakit/kart taban fiyatları ve maliyetler gerekliyse gir.
 9. **LAN smoke (gerçek cihaz):**
    - Desktop + mobil tarayıcıdan LAN IP'si ile eriş; `/health` ve temel write/read (ürün arama, bir rezervasyon, bir teklif) doğrula.
-   - A4 çıktıların yazıcıdan okunabilir olduğunu doğrula.
+   - A5 çıktıların yazıcıdan okunabilir olduğunu doğrula.
 
 ## C. Pilot (~1 hafta)
 

@@ -82,6 +82,7 @@ OFFER_HEADERS = {
     "quantity": ("Adet", "Miktar", "quantity"),
     "campaign": ("Kampanya", "campaign", "campaign_name"),
     "gift_present": ("Hediye Durumu", "gift_present"),
+    "is_gift": ("Hediye Ürün", "Hediye Urun", "is_gift"),
     "unit_price_cash": ("Nakit Birim Fiyat", "unit_price_cash"),
     "unit_price_card": ("Kart Birim Fiyat", "unit_price_card"),
     "products": ("Ürünler", "products"),
@@ -303,6 +304,7 @@ def _parse_offers(
             "quantity": row_value(raw, offer_layout, "quantity"),
             "campaign": row_value(raw, offer_layout, "campaign"),
             "gift_present": row_value(raw, offer_layout, "gift_present"),
+            "is_gift": row_value(raw, offer_layout, "is_gift"),
             "unit_price_cash": row_value(raw, offer_layout, "unit_price_cash"),
             "unit_price_card": row_value(raw, offer_layout, "unit_price_card"),
         }
@@ -530,7 +532,7 @@ def _parse_offers(
                         )
                     else:
                         campaign_id = matches[0].id
-                if parse_bool(item["is_gift"], "Hediye ürün"):
+                if parse_bool(item.get("is_gift"), "Hediye ürün"):
                     continue
                 gift_present = None
                 try:

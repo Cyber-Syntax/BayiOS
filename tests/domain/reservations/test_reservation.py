@@ -17,6 +17,7 @@ from bayios.domain.reservations import (
     remove_reservation_line,
     summarize_reservation,
     transition_item,
+    validate_reminder_months,
 )
 
 
@@ -63,6 +64,80 @@ def test_full_cancellation_marks_line_cancelled() -> None:
 
     assert cancelled.status is ReservationStatus.CANCELLED
     assert cancelled.open_quantity == 0
+
+
+def test_returning_delivered_quantity_reopens_the_line() -> None:
+    item = ReservationItem(
+        product_id="product-1",
+        quantity=2,
+        delivered_quantity=2,
+        status=ReservationStatus.DELIVERED,
+    )
+
+    partial = item.return_delivered(1)
+    assert partial.delivered_quantity == 1
+    assert partial.open_quantity == 1
+    assert partial.status is ReservationStatus.RESERVED
+
+    full = item.return_delivered(2)
+    assert full.delivered_quantity == 0
+    assert full.open_quantity == 2
+    assert full.status is ReservationStatus.RESERVED
+
+
+def test_returning_delivered_quantity_validates_quantity() -> None:
+    item = ReservationItem(
+        product_id="product-1",
+        quantity=2,
+        delivered_quantity=1,
+        status=ReservationStatus.DELIVERED,
+    )
+
+    with pytest.raises(ValueError, match="sıfırdan büyük"):
+        item.return_delivered(0)
+    with pytest.raises(ValueError, match="aşamaz"):
+        item.return_delivered(2)
+    with pytest.raises(ValueError, match="aşamaz"):
+        ReservationItem(product_id="product-1", quantity=1).return_delivered(1)
+
+
+def test_restoring_cancelled_quantity_reserves_the_line_again() -> None:
+    item = ReservationItem(
+        product_id="product-1",
+        quantity=3,
+        cancelled_quantity=3,
+        status=ReservationStatus.CANCELLED,
+    )
+
+    restored = item.restore_cancelled()
+
+    assert restored.cancelled_quantity == 0
+    assert restored.open_quantity == 3
+    assert restored.status is ReservationStatus.RESERVED
+
+
+def test_restoring_cancelled_quantity_keeps_delivered_quantity() -> None:
+    item = ReservationItem(
+        product_id="product-1",
+        quantity=3,
+        delivered_quantity=1,
+        cancelled_quantity=2,
+        status=ReservationStatus.CANCELLED,
+    )
+
+    restored = item.restore_cancelled()
+
+    assert restored.delivered_quantity == 1
+    assert restored.cancelled_quantity == 0
+    assert restored.open_quantity == 2
+    assert restored.status is ReservationStatus.RESERVED
+
+
+def test_restoring_cancelled_quantity_requires_cancelled_quantity() -> None:
+    item = ReservationItem(product_id="product-1", quantity=2)
+
+    with pytest.raises(ValueError, match="iptal miktarı yok"):
+        item.restore_cancelled()
 
 
 def test_cancellation_cannot_exceed_open_quantity() -> None:
@@ -265,6 +340,32 @@ def test_default_due_dates_are_thirteen_months_and_one_month() -> None:
     assert default_snooze_due(reservation_date) == datetime(
         2026, 12, 10, 9, 0, tzinfo=UTC
     )
+
+
+def test_reminder_due_accepts_configured_months() -> None:
+    reservation_date = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
+
+    assert initial_reminder_due(reservation_date, 1) == datetime(
+        2026, 12, 10, 9, 0, tzinfo=UTC
+    )
+    assert initial_reminder_due(reservation_date, 12) == datetime(
+        2027, 11, 10, 9, 0, tzinfo=UTC
+    )
+    assert initial_reminder_due(reservation_date, 36) == datetime(
+        2029, 11, 10, 9, 0, tzinfo=UTC
+    )
+
+
+@pytest.mark.parametrize("months", [0, 61, -1])
+def test_reminder_months_outside_range_are_rejected(months: int) -> None:
+    with pytest.raises(ValueError, match="1 ile 60"):
+        validate_reminder_months(months)
+
+
+def test_reminder_months_inside_range_are_accepted() -> None:
+    assert validate_reminder_months(1) == 1
+    assert validate_reminder_months(13) == 13
+    assert validate_reminder_months(60) == 60
 
 
 def test_reminder_status_resolves_when_all_lines_are_closed() -> None:

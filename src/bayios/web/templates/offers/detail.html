@@ -34,7 +34,7 @@
   </div>
   <div class="page-actions">
     {% if offer.status == 'draft' %}<a class="btn" href="/offers/{{ offer.id }}/edit">{{ icon("edit") }} Düzenle</a>{% endif %}
-    <a class="btn" href="/offers/{{ offer.id }}/print">{{ icon("print") }} A4</a>
+    <a class="btn" href="/offers/{{ offer.id }}/print">{{ icon("print") }} A5</a>
     {% if offer.status == 'draft' %}
     <form method="post" action="/offers/{{ offer.id }}/status"><input type="hidden" name="target_status" value="presented"><button class="btn btn-primary" type="submit">Sunuldu</button></form>
     {% elif offer.status == 'presented' %}

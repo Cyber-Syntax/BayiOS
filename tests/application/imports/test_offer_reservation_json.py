@@ -21,7 +21,11 @@ from bayios.application.offers import (
     set_offer_status,
 )
 from bayios.application.offers.json_io import export_offers_json
-from bayios.application.reservations import NewReservationItem, create_reservation
+from bayios.application.reservations import (
+    NewReservationItem,
+    create_reservation,
+    update_reservation_settings,
+)
 from bayios.application.reservations.json_io import export_reservations_json
 from bayios.domain.offers import OfferStatus, PaymentType
 from tests.fakes import FakeUnitOfWork
@@ -196,6 +200,46 @@ def test_reservation_json_export_and_import_round_trip() -> None:
     assert len(imported_items) == 1
     assert imported_items[0].delivered_quantity == 1
     assert imported_items[0].status == "delivery_requested"
+
+
+def test_reservation_json_missing_reminder_uses_configured_months() -> None:
+    uow, _product = _product_uow()
+    update_reservation_settings(uow, 6)
+    source = json.dumps(
+        {
+            "schema_version": "1.0",
+            "reservations": [
+                {
+                    "reservation_number": 50,
+                    "customer_name": "JSON Müşteri",
+                    "reservation_date": "2026-11-10T09:00:00+00:00",
+                    "items": [
+                        {
+                            "product_id": "9000",
+                            "product_name": "Buzdolabı",
+                            "quantity": 1,
+                        }
+                    ],
+                }
+            ],
+        }
+    ).encode()
+
+    result = commit_reservation_json(
+        uow,
+        file_name="rezervasyonlar.json",
+        file_type="json",
+        source=source,
+        decisions={},
+    )
+
+    assert result.created_count == 1
+    imported = next(
+        reservation
+        for reservation in uow.reservations.reservations.values()
+        if reservation.customer_name == "JSON Müşteri"
+    )
+    assert imported.reminder_due_at == datetime(2027, 5, 10, 9, 0, tzinfo=UTC)
 
 
 def test_offer_json_import_rejects_unknown_product() -> None:

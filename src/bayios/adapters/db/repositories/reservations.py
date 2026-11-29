@@ -14,6 +14,7 @@ from bayios.adapters.db.models.reservations import (
     ReservationItem,
     ReservationItemEvent,
     ReservationReminder,
+    ReservationSetting,
 )
 
 _OPEN_LINE = (
@@ -83,6 +84,10 @@ class SqlAlchemyReservationRepository:
 
     def delete_item(self, item: ReservationItem) -> None:
         self._session.delete(item)
+        self._session.flush()
+
+    def delete(self, reservation: Reservation) -> None:
+        self._session.delete(reservation)
         self._session.flush()
 
     def list(
@@ -218,3 +223,21 @@ class SqlAlchemyReservationRepository:
                 StockMovement.idempotency_key == idempotency_key
             )
         )
+
+    def get_setting(self) -> ReservationSetting | None:
+        return self._session.scalar(
+            sa.select(ReservationSetting)
+            .where(ReservationSetting.setting_key == "default")
+            .limit(1)
+        )
+
+    def get_setting_for_update(self) -> ReservationSetting | None:
+        return self._session.scalar(
+            sa.select(ReservationSetting)
+            .where(ReservationSetting.setting_key == "default")
+            .with_for_update()
+        )
+
+    def add_setting(self, setting: ReservationSetting) -> None:
+        self._session.add(setting)
+        self._session.flush()

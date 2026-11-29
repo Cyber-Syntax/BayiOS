@@ -15,7 +15,7 @@
 
 BayiOS, bir beyaz eşya/elektronik bayiinin günlük satış, ürün, kampanya, bayi fiyatı, stok, rezervasyon, teklif ve mağazadan doğrudan teslim operasyonlarını tek bir yerel ağ uygulamasında birleştiren, mobil öncelikli bir iç operasyon sistemidir.
 
-Uygulamanın temel amacı çalışanların bilgiyi WhatsApp fotoğrafları, dağınık Excel dosyaları, el yazısı teklifler ve ayrı not tabloları arasında aramak zorunda kalmasını azaltmaktır. Çalışan ürünün güncel normal ve şirket indirimli fiyatını, kampanya koşullarını, bayi tarafından belirlenen satış fiyatı sınırlarını ve kart komisyonu referanslarını tek ekranda görebilmelidir. Teklif ve rezervasyon kayıtları kaybolmamalı; depo ve satış çalışanları gerektiğinde A4 çıktı kullanabilmelidir.
+Uygulamanın temel amacı çalışanların bilgiyi WhatsApp fotoğrafları, dağınık Excel dosyaları, el yazısı teklifler ve ayrı not tabloları arasında aramak zorunda kalmasını azaltmaktır. Çalışan ürünün güncel normal ve şirket indirimli fiyatını, kampanya koşullarını, bayi tarafından belirlenen satış fiyatı sınırlarını ve kart komisyonu referanslarını tek ekranda görebilmelidir. Teklif ve rezervasyon kayıtları kaybolmamalı; depo ve satış çalışanları gerektiğinde A5 çıktı kullanabilmelidir.
 
 BayiOS bir ERP/WMS/POS ikamesi değildir. Mevcut WMS veya Dynamics 365 sistemine bağlanmayacak; bu sistemlere otomatik kayıt göndermeyecektir. POS kampanya hesaplama algoritması da ilk sürümde çözülmeyecek, son milestone olarak ele alınacaktır.
 
@@ -29,7 +29,7 @@ BayiOS bir ERP/WMS/POS ikamesi değildir. Mevcut WMS veya Dynamics 365 sistemine
 2. **Tek bilgi noktası:** Ürün, fiyat, kampanya, bayi fiyatı, teklif ve rezervasyon bilgileri tek uygulamada tutulur.
 3. **Geçmiş kaybolmaz:** Fiyat, stok, rezervasyon ve kampanya değişiklikleri gerektiğinde geriye dönük incelenebilir.
 4. **Mobil öncelik, masaüstü desteği:** Satış çalışanı telefondan kullanabilir; çıktı, toplu veri girişi ve barkod görseli içe aktarma masaüstünde de rahat çalışır. MVP'de PWA kurulumu zorunlu değildir; site kısayolu yeterlidir.
-5. **A4 ile uyum:** Depocu ve uygulama kullanmayan çalışanlar için temel operasyonlar basılabilir olmalıdır.
+5. **A5 ile uyum:** Depocu ve uygulama kullanmayan çalışanlar için temel operasyonlar basılabilir olmalıdır.
 6. **Yerel ve bağımsız çalışma:** Uygulamanın temel işlevleri internet bağlantısı olmadan, bayi yerel ağı içinde çalışmalıdır.
 7. **Açıkça tanımlı stok hareketi:** Rezervasyon oluşturulması veya servis atanması fiziksel stoktan düşmez. Stok, teslimat/kurulum tamamlandı olarak işaretlendiğinde düşer.
 8. **Scraper yok:** Uygulama hiçbir web sitesini taramaz; fiyat toplamaz ve bu amaçla arka plan görevi çalıştırmaz.
@@ -43,7 +43,7 @@ MVP'nin başarılı sayılması için:
 - Ürün kataloğu CSV/Excel dosyasından güvenli biçimde güncellenebilmelidir.
 - Fiziksel stok ve açık rezervasyon aynı ürün ekranında görülebilmelidir.
 - Rezervasyon açma, müşteri teslimat istediğinde depo sürecini izleme ve tamamlandığında stoktan düşme tek kayıt üzerinden yapılmalıdır.
-- Teklifler kaydedilmeli, daha sonra tekrar açılabilmeli ve A4 basılabilmelidir.
+- Teklifler kaydedilmeli, daha sonra tekrar açılabilmeli ve A5 basılabilmelidir.
 - Rezervasyon, stok sayım listesi ve teklif çıktıları uygulama dışındaki çalışanlarca kullanılabilmelidir.
 - POS hesaplayıcısı, scraper veya WMS entegrasyonu olmadan MVP tamamlanabilmelidir.
 
@@ -64,7 +64,7 @@ MVP'nin başarılı sayılması için:
 
 - MVP'de uygulamaya doğrudan giriş yapması beklenmez.
 - Fiziksel stok sayımını mevcut çalışma şekliyle yapar.
-- Rezervasyon ve sayım listelerini A4 çıktı olarak kullanabilir.
+- Rezervasyon ve sayım listelerini A5 çıktı olarak kullanabilir.
 - Ürün çıkış izni ve ürün temini gibi bilgileri satış çalışanına iletir; çalışan uygulamaya işler.
 
 **Patron / mağaza yöneticisi**
@@ -107,7 +107,7 @@ MVP'de kullanıcı girişi, parola, rol ve yetkilendirme sistemi **yoktur**. Uyg
 7. Rezervasyon kayıtları, çoklu ürün, durum akışı ve hatırlatma/erteleme.
 8. Şirket kampanyaları ve bayi özel fiyat/indirim rehberi.
 9. Banka ve taksit bazlı POS komisyon tablosu; bankasız genel oran, bankaya özel oran ve formdan hızlı banka ekleme; minimum satış fiyatı referans hesabı.
-10. Çok ürünlü teklif oluşturma, kaydetme, teklif geçmişi ve A4 çıktı.
+10. Çok ürünlü teklif oluşturma, kaydetme, teklif geçmişi ve A5 çıktı.
 11. Temel ana ekran, arama ve bildirim/hatırlatma alanı.
 12. Yerel ağda mobil ve masaüstü tarayıcıdan kullanım.
 13. Veritabanı yedekleme.
@@ -160,7 +160,7 @@ Kurallar:
 - Gerçek iç veriler yalnızca bayi LAN'ındaki PostgreSQL veritabanında tutulur. `.env`, veritabanı dökümleri, maliyet/komisyon içeren Excel ve CSV dosyaları `.gitignore` kapsamındadır ve commit edilmez.
 - Dışa aktarılan dosyalar paylaşılmadan önce maliyet, komisyon ve kâr kolonları kaldırılır veya maskelenir.
 - Commit öncesi kontrol: gerçek sözleşme oranı, maliyet, taban fiyat veya kâr hedefi olduğundan şüphelenilen bir değer varsa commit durdurulur ve kaynağı doğrulanır.
-- Müşteriye verilen A4 teklif çıktısında maliyet, iç kâr ve komisyon detayı hiçbir zaman yer almaz (§9.3).
+- Müşteriye verilen A5 teklif çıktısında maliyet, iç kâr ve komisyon detayı hiçbir zaman yer almaz (§9.3).
 - Kural, depodan türetilen demo, sunum ve ekran görüntüsü materyalleri için de geçerlidir.
 
 **Durum (18 Kasım 2026):** Depoda gerçek komisyon veya maliyet verisi bulunmadığı depo sahibi tarafından beyan edilmiştir; mevcut tüm örnek değerler temsilîdir. Katalog fiyatları herkese açık veridir. Ticari sır niteliğindeki oran ve maliyetlerin ifşası sözleşme ihlali ve hukuki risk doğurabilir; depo veri deposu olarak kullanılmaz.
@@ -245,12 +245,13 @@ Açık rezervasyon miktarı, ürünün fiziksel olarak rafta ayrıldığı anlam
 - Her satırda ürün ve miktar zorunludur.
 - Müşteri adı-soyadı zorunludur; telefon numarası MVP'de zorunlu değildir ve ilk sürümde alınmayacaktır.
 - Rezervasyon oluşturulması stoktan düşüm yapmaz.
-- Rezervasyon süresi varsayılan olarak 13 ay (1 yıl 1 ay) üzerinden izlenir.
-- 13 ay dolduğunda tüm çalışanların ana ekranında uyarı görünür.
+- Rezervasyon hatırlatma süresi varsayılan olarak 13 ay (1 yıl 1 ay) üzerinden izlenir; süre Ayarlar > Rezervasyon ekranından 1–60 ay arasında değiştirilebilir. Ayar yalnızca yeni rezervasyonlara ve tarih değişikliğiyle yeniden hesaplanan hatırlatmalara uygulanır; mevcut kayıtların hatırlatma tarihi değişmez.
+- Süre dolduğunda tüm çalışanların ana ekranında uyarı görünür.
 - Uyarı otomatik iptal oluşturmaz.
 - Çalışan müşteriyle görüştükten sonra hatırlatmayı erteleyebilir. Varsayılan erteleme 1 aydır; tarih değiştirilebilir.
-- İptal edilirse açık rezervasyon miktarı azalır; fiziksel stoktan çıkış yapılmaz.
+- İptal edilirse açık rezervasyon miktarı azalır; fiziksel stoktan çıkış yapılmaz. İptal edilen miktar geri alınabilir; geri alma stok hareketi üretmez ve ürünü yeniden rezerve eder.
 - Bir rezervasyonda birden fazla ürün olabileceğinden teslimat/kurulum durumu satır bazında izlenir. Kısmi teslimat desteklenir.
+- Teslim edilmiş miktar iade alınabilir. İade, fiziksel stoğa `return_in` hareketiyle geri eklenir; rezervasyon yeniden açılır. Teslim edilmiş miktarı olan rezervasyon normal arayüzden silinemez.
 
 ### 4.6 Rezervasyon durumları
 
@@ -269,6 +270,10 @@ Rezervasyon kalemi seviyesinde durumlar:
 - Rezervasyon üst kaydının durumu, satırların durumlarına göre özetlenir; karma durumlarda “Kısmi süreçte” gibi bir özet gösterilir.
 - `DELIVERED` durumuna geçen miktar için bir kez stok çıkış hareketi oluşturulur. Aynı satır tekrar kaydedilirse ikinci kez stok düşülmemelidir.
 - Teslim edildi olarak işaretleme miktar bazında olmalıdır; örneğin 2 adetten 1'i teslim edildiyse kalan 1 adet açık kalmalıdır.
+- Teslim edilmiş miktarın bir kısmı veya tamamı iade alınabilir. İade miktarı teslim edilen miktarı aşamaz; her iade fiziksel stoğa `return_in` hareketiyle eklenir ve satır yeniden aktif (`RESERVED`) olur.
+- İptal edilmiş miktarın tamamı geri alınabilir. Bu işlem stok hareketi üretmez; satır yeniden rezerve edilir.
+- Teslim veya iptal ile kapanmış bir rezervasyon, iade/iptal geri alma ile yeniden açılabilir. Hatırlatma tarihi korunur; durum `resolved` ise `pending` olur.
+- Teslim edilmiş miktarı olan rezervasyon silinemez; iade alındıktan sonra silinebilir.
 
 ### 4.7 Kampanya ve bayi indirimi kuralları
 
@@ -546,7 +551,7 @@ product_name,category,regular_price,website_discounted_price,quantity
 
 Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgulanmalıdır. Her düzenleme `campaign_versions` tablosunda değişmez sürüm olarak tutulur; müşteriye fiilen verilen koşul teklif içindeki `campaign_snapshot_json` değeridir.
 
-**FR-CAMP-14 (P1):** Kampanya rehberi A4 çıktısı alınabilmelidir.
+**FR-CAMP-14 (P1):** Kampanya rehberi A5 çıktısı alınabilmelidir.
 
 **FR-CAMP-15 (P2):** Çok ürünlü sepet için kampanyaların otomatik uygulanması ve indirim dağıtımı POS milestone'unda ele alınmalıdır.
 
@@ -582,7 +587,7 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 
 **FR-FIN-10 (P0):** Komisyon hesabı fiyatı otomatik değiştirmemeli; yalnızca bilgi ve uyarı sağlamalıdır.
 
-**FR-FIN-11 (P1):** Banka komisyonlarının A4 listesi alınabilmelidir.
+**FR-FIN-11 (P1):** Banka komisyonlarının A5 listesi alınabilmelidir.
 
 **FR-FIN-12 (P2):** Birden fazla banka/taksit seçeneğini yan yana karşılaştırma eklenebilir.
 
@@ -628,7 +633,7 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 
 **FR-OFFER-09 (P0):** Teklif durumu izlenebilmelidir: Taslak, Müşteriye sunuldu, Kabul edildi, Kaybedildi/Geçersiz.
 
-**FR-OFFER-10 (P0):** Teklifin A4 çıktısı alınabilmelidir.
+**FR-OFFER-10 (P0):** Teklifin A5 çıktısı alınabilmelidir.
 
 **FR-OFFER-11 (P1):** Kabul edilmiş tekliften rezervasyon oluşturma kolay yolu eklenmelidir; tekrar ürün girişi gerektirmemelidir.
 
@@ -644,7 +649,7 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 
 **FR-OFFER-17 (P0):** Teklif listesi araması yazarken otomatik çalışmalı; “Ara” butonuna basılmadan sonuçlar HTMX ile güncellenmeli ve URL korunmalıdır.
 
-**FR-OFFER-18 (P0):** Teklifte banka boş bırakılabilmeli; bankasız teklifte komisyon genel orandan çözülmeli ve A4 çıktısında banka alanı boş/“—” basılmalıdır.
+**FR-OFFER-18 (P0):** Teklifte banka boş bırakılabilmeli; bankasız teklifte komisyon genel orandan çözülmeli ve A5 çıktısında banka alanı boş/“—” basılmalıdır.
 
 **FR-OFFER-19 (P0):** Kart komisyonu, müşterinin karttan ödediği toplam (`card_total`) üzerinden hesaplanmalıdır; Ödero 20.000 TL bandı bu toplamdan seçilir. Nakit için komisyon yoktur.
 
@@ -665,6 +670,12 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 **FR-OFFER-27 (P0):** Teklif formundaki para alanları (nakit/kart birim fiyatı, manuel nakit/kart toplamı, POS hedef/sabit indirim) `4.914,98`, `4.914` ve `4914,98` biçimlerini kabul etmelidir: binlik `.`, kuruş `,`. `4 914,98`, `4914.98`, `₺`/`TL` sonekli ve 2'den fazla ondalıklı giriş kabul edilmez. Giriş `Decimal`e çevrilmeli, `float` kullanılmamalı ve kuruş hassasiyeti `ROUND_HALF_UP` ile korunmalıdır. Geçersiz giriş alan hatasıyla reddedilir; geçerli giriş kaydedilir ve tüm toplamlar bu değerden hesaplanır.
 
 **FR-RES-28 (P0):** Rezervasyonlar JSON (`schema_version` 1.0) olarak dışa ve içe aktarılabilmelidir. JSON müşteri, tarihler, hatırlatma durumu, not ve ürün satırlarında miktar, teslim/iptal adetleri, durum ve servis bilgisini taşımalıdır. Import mevcut numaraları atlamalı; yeni kayıtları mevcut durumlarıyla stok hareketi oluşturmadan yazmalıdır. CSV/Excel desteği korunmalıdır.
+
+**FR-RES-29 (P0) — Rezervasyon Silme:** Rezervasyon çift onayla kalıcı olarak silinebilmelidir. Satırlar, satır hareketleri ve hatırlatma geçmişi birlikte silinir. Herhangi bir satırında teslim edilmiş miktar bulunan rezervasyon silinemez; kullanıcıya “Teslim edilmiş ürünü olan rezervasyon silinemez. Önce iade alın.” mesajı gösterilir. Boş rezervasyonlar ve yalnızca iptal edilmiş miktarı olan rezervasyonlar silinebilir.
+
+**FR-RES-30 (P0) — Teslim İadesi ve İptal Geri Alma:** Teslim edilmiş miktarın bir kısmı veya tamamı iade alınabilmelidir. İade, fiziksel stoğa `return_in` hareketiyle eklenir, teslim miktarını azaltır ve rezervasyonu yeniden açar; tekrarlanan gönderim ikinci kez stok artırmamalıdır. İptal edilmiş miktarın tamamı stok hareketi olmadan geri alınabilmeli ve ürün yeniden rezerve edilmelidir. Her iki işlem satır hareket geçmişine yazılmalı; hatırlatma tarihi korunmalıdır.
+
+**FR-RES-31 (P0) — Hatırlatma Süresi Ayarı:** Ayarlar ekranında rezervasyon hatırlatma süresi 1–60 ay arasında ayarlanabilmelidir; varsayılan 13 aydır. Ayar yeni rezervasyonlara ve tarih değişikliğiyle yeniden hesaplanan hatırlatmalara uygulanır; mevcut kayıtlar değişmez.
 
 ### 5.7 Rezervasyonlar
 
@@ -714,7 +725,7 @@ Teslim anında fiziksel stok yetersizse sistem uyarı göstermeli ancak onayla d
 
 **FR-RES-22 (P0):** Rezervasyon durum değişiklikleri tarihçeye kaydedilmelidir.
 
-**FR-RES-23 (P0):** Rezervasyon detayı ve rezervasyon listesi A4 basılabilmelidir.
+**FR-RES-23 (P0):** Rezervasyon detayı ve rezervasyon listesi A5 basılabilmelidir.
 
 **FR-RES-24 (P0):** Rezervasyon çıktısında depo ve bayi için iki ayrı kopya seçeneği bulunmalıdır; logo zorunlu değildir.
 
@@ -814,15 +825,19 @@ Teslim anında fiziksel stok yetersizse sistem uyarı göstermeli ancak onayla d
 
 **Görüntü giriş notu:** MVP'de kullanıcı görüntü dosyası yükler veya panodaki görüntüyü BayiOS'a `Ctrl + V` ile yapıştırır. Uygulama sürekli ekran kaydı tutmaz; kamera, galeri, ekran yakalama ve manuel kod girişi MVP dışıdır.
 
-### 5.10 A4 ve PDF çıktıları
+### 5.10 A5 ve PDF çıktıları
 
-**FR-PRINT-01 (P0):** Rezervasyon listesi ve detayları A4 çıktısı verebilmelidir.
+**FR-PRINT-01 (P0):** Rezervasyon listesi ve detayları A5 çıktısı verebilmelidir. Liste çıktısında ürünler kolonu bulunmalıdır.
 
 **FR-PRINT-02 (P0):** Rezervasyon çıktısı depo kopyası ve bayi kopyası olarak iki biçimde alınabilmelidir.
 
 **FR-PRINT-03 (P0):** Kategori bazlı stok sayım/ürün listesi A5 çıktısı verebilmelidir; kategori, fiziksel stok ve rezervasyon miktarı görünmelidir.
 
-**FR-PRINT-04 (P0):** Teklif A4 çıktısı verebilmelidir.
+**FR-PRINT-04 (P0):** Teklif ve kampanya çıktıları A5 verebilmelidir.
+
+**FR-PRINT-09 (P0):** A5 çıktılarda tablo başlık satırı açık gri (`#E5E7EB`) olmalı; gövde beyaz kalmalı ve çıktı toner tasarruflu olmalıdır.
+
+**FR-PRINT-10 (P0):** Tarayıcı üstbilgisi/altbilgisi uygulama tarafından kapatılamaz; yazdırma ekranında kullanıcıya “Üstbilgi ve altbilgi” seçeneğini kapatma ipucu gösterilmelidir.
 
 **FR-PRINT-05 (P0):** Çıktılar sade, siyah-beyaz yazıcıda okunabilir ve logo gerektirmeyen biçimde tasarlanmalıdır.
 
@@ -889,7 +904,7 @@ Ekranlar: Ana Sayfa, Ürünler, Kampanyalar, Teklifler, Rezervasyonlar, Stok / S
 5. Kart seçildiyse taksit ve kart tipi seçilir; banka isteğe bağlıdır. Banka seçilirse bankaya özel oran, seçilmezse genel oran uygulanır; komisyon ve minimum referans fiyat görünür.
 6. Çalışan gerçek teklif fiyatını kaydeder.
 7. Teklif durumu “Müşteriye sunuldu” yapılabilir.
-8. Teklif kaydedilir ve A4 yazdırılır.
+8. Teklif kaydedilir ve A5 yazdırılır.
 9. Teklif kabul edilirse (P1) rezervasyona dönüştürülür.
 
 ### 6.6 Rezervasyon oluşturma akışı
@@ -901,7 +916,7 @@ Ekranlar: Ana Sayfa, Ürünler, Kampanyalar, Teklifler, Rezervasyonlar, Stok / S
 5. Kaydet denir.
 6. Açık rezervasyon miktarı güncellenir; fiziksel stok değişmez.
 7. Varsayılan 13 aylık hatırlatma tarihi hesaplanır.
-8. Rezervasyon detay ve liste A4 basılabilir.
+8. Rezervasyon detay ve liste A5 basılabilir.
 
 ### 6.7 Rezervasyon teslimat/kurulum akışı
 
@@ -1236,7 +1251,7 @@ Filtrelenmiş ürün sonuçlarını dışa aktarma MVP dışında tutulur; tüm 
 
 ---
 
-## 9. A4 ve yazdırma gereksinimleri
+## 9. A5 ve yazdırma gereksinimleri
 
 > **Arayüz sözleşmesi:** Yazdırma yerleşimi, tipografi ve gizlenen bileşenler [ui.md](./ui.md) içindedir. Bu bölüm çıktıların işlevsel içeriğini tanımlar.
 
@@ -1274,7 +1289,7 @@ Filtrelenmiş ürün sonuçlarını dışa aktarma MVP dışında tutulur; tüm 
 ### 9.4 Teknik yazdırma
 
 - `@media print` CSS ile yazdırma görünümü hazırlanmalıdır.
-- A4 portre varsayılan olmalıdır; geniş stok tablosunda gerekirse yatay kullanılabilir.
+- A5 portre varsayılan olmalıdır; geniş stok tablosunda gerekirse yatay kullanılabilir.
 - Siyah-beyaz yazıcıda okunabilir kontrast ve çizgiler kullanılmalıdır.
 - Gereksiz renkli dolgu ve arka plan görsellerinden kaçınılmalıdır.
 - Sayfa sonlarında kayıt satırı bölünmesi azaltılmalıdır.
@@ -1542,7 +1557,7 @@ Başlangıç: Fiziksel stok 5, açık rezervasyon 0.
 3. Hedef kâr ayarlanmamışsa uygulama uyarı gösterir.
 4. Komisyon dönem değişimi eski teklifin komisyon snapshot değerini değiştirmez.
 5. Teklif çok ürünlü olabilir ve her kalemin fiyat snapshot'ı saklanır.
-6. Teklif A4 yazdırılır; alış maliyeti veya iç kâr bilgisi müşteri kopyasında görünmez.
+6. Teklif A5 yazdırılır; alış maliyeti veya iç kâr bilgisi müşteri kopyasında görünmez.
 7. Örnek Banka POS 2 taksit %5, 3 taksit %6 olarak çözümlenir (değerler temsilîdir).
 8. Ödero 20.000 TL altı ve üstü farklı komisyon oranı kullanır; eşik sepet toplamına uygulanır.
 9. Business kart en fazla 2 ve TV kategorisi en fazla 4 ayrı boyut olarak uygulanır. Ödero genel limit 5 iken Ödero/Akbank 8 tanımlanırsa Akbank'ta 8, Ödero/Yapı Kredi 2 ise Yapı Kredi'de 2 geçerlidir; banka özel limit genel limiti geçersiz kılar ve diğer bankaları etkilemez. TV sınırı 3 veya 9 yapıldığında kod değişmeden uygulanır.
@@ -1554,7 +1569,7 @@ Başlangıç: Fiziksel stok 5, açık rezervasyon 0.
 15. Bankaya özel satırı olmayan taksit için genel orana dönülür; hiçbiri yoksa açık Türkçe hata gösterilir.
 16. `AKBANK`, `akbank` ve `Akbank` aynı banka kaydını verir; görünen ad `Akbank` olur ve ikinci kayıt açılmaz.
 17. Komisyon formundan hızlı banka eklenir; eklenen banka oran satırında seçili kalır ve formdaki diğer değerler kaybolmaz.
-18. Banka seçilmemiş kart teklifi genel oranla hesaplanır; A4 çıktısında banka alanı boş basılır ve eski teklifin snapshot'ı değişmez.
+18. Banka seçilmemiş kart teklifi genel oranla hesaplanır; A5 çıktısında banka alanı boş basılır ve eski teklifin snapshot'ı değişmez.
 19. Klima Ödero oranı tutar bandı olmadan tanımlanır; 20.000 TL altı ve üstü sepetlerde aynı oran kullanılır. Diğer grupta bant zorunludur.
 20. Chippin'de genel 1 taksit tüm bankalarda geçerlidir; Akbank business 3 limiti business kartta 3, diğer kartlarda 1 taksit verir. Limit 2'ye düşürüldüğünde kod değişmeden uygulanır.
 21. Kart ve nakit bayi indirimi ayrı ayrı değiştirilir; %10 kart ve %15 nakit farklı nihai fiyatlar üretir ve ikisi de snapshot'ta saklanır.
@@ -1584,9 +1599,9 @@ Başlangıç: Fiziksel stok 5, açık rezervasyon 0.
 
 ### 13.7 Yazdırma testleri
 
-1. Rezervasyon çıktısı A4'e okunaklı biçimde sığar.
+1. Rezervasyon çıktısı A5'e okunaklı biçimde sığar.
 2. Depo ve bayi kopyaları ayrı başlıkla alınabilir.
-3. Kategori stok sayım listesi A4 basılabilir.
+3. Kategori stok sayım listesi A5 basılabilir.
 4. Çok satırlı teklif birden fazla sayfaya bölündüğünde başlık ve toplamlar anlaşılır kalır.
 5. Siyah-beyaz yazıcı çıktısında metin ve tablo sınırları okunur.
 
@@ -1645,14 +1660,14 @@ POS hesaplayıcısı en son milestone olarak kalır. Sıralama, çalışanlara e
 
 **Çıkış kriteri:** Mevcut gerçek örnek dosya (`arcelik-06-09-2026.csv`) veri kaybı/duplikasyon olmadan aktarılır; sorunlu satırlar en üstte görünür ve "Sorunluları Atla" çalışır; aktarım özeti gerçek sayıları gösterir; manuel ürün eklenebilir; çoklu arşivleme ve çift onaylı silme hatasız çalışır; ürün detayından ve çoklu seçimle kategori atanabilir; sayfa numarasıyla doğrudan geçiş çalışır; arama butonu dikey kırılmaz.
 
-### Milestone 2 — Rezervasyon ve A4
+### Milestone 2 — Rezervasyon ve A5
 
 - Rezervasyon oluşturma, çoklu ürün.
 - Rezervasyon tarihçesi ve 13 aylık uyarı.
 - Erteleme.
 - Teslimat isteği, depo onayı, servis ataması, servis tarihi ve teslim edildi akışı.
 - Teslim edildi durumunda fiziksel stoktan düşüm.
-- Rezervasyon listesi/detay A4 ve iki kopya.
+- Rezervasyon listesi/detay A5 ve iki kopya.
 
 **Çıkış kriteri:** Rezervasyon uçtan uca takip edilir; çift stok düşümü olmaz; depo ve bayi çıktıları alınır.
 
@@ -1691,7 +1706,7 @@ POS hesaplayıcısı en son milestone olarak kalır. Sıralama, çalışanlara e
 - Komisyona göre referans fiyat.
 - Çok ürünlü teklif.
 - Nakit/kart fiyatı; kartta taksit ve kart tipi zorunlu, banka isteğe bağlı.
-- Teklif geçmişi ve A4.
+- Teklif geçmişi ve A5.
 - Tekliften rezervasyona dönüşüm (P1).
 
 **Çıkış kriteri:** Örnek maliyet/komisyon testleri geçer; eski teklifler sonraki fiyat/komisyon güncellemelerinden etkilenmez.
@@ -1712,7 +1727,7 @@ POS hesaplayıcısı en son milestone olarak kalır. Sıralama, çalışanlara e
 ### Milestone 7 — Kabul, sağlamlaştırma ve POS araştırması
 
 - Kullanıcı kabul testleri.
-- A4 çıktı düzenleri ve mobil kullanılabilirlik düzeltmeleri.
+- A5 çıktı düzenleri ve mobil kullanılabilirlik düzeltmeleri.
 - Yedek geri yükleme testi.
 - Gerçek kampanya örnekleriyle rehber doğrulaması.
 - POS kampanya davranışını kontrollü testlerle modelleme ve ayrı PRD/teknik tasarım.
@@ -1771,7 +1786,7 @@ Bu PRD aşağıdaki kullanıcı kararlarını temel alır:
 - Banka ve kategori ana verisi Ayarlar ekranından yönetilir; banka/kategori ekleme bağlama duyarlı hızlı formlarda kalabilir. Stok sayfasında ayrı kategori ekleme modalı yoktur.
 - Komisyon Excel importu bilinmeyen bankayı varsayılan olarak oluşturur; teklif Excel importunda bu davranış varsayılan kapalıdır.
 - Teklifte birden fazla ürün olabilir; MVP'de tek banka/taksit seçimi yapılır ve banka isteğe bağlıdır.
-- A4 çıktıları rezervasyon, stok sayımı/ürün listesi ve teklif için zorunludur.
+- A5 çıktıları rezervasyon, stok sayımı/ürün listesi ve teklif için zorunludur.
 - PDF ekleme/görüntüleme MVP dışıdır; ilk ek özellik olarak sonraki fazda ele alınır.
 - MVP'de barkod görseli kalıcı saklanmaz; doğrulanmış metin, müşteri, isteğe bağlı telefon, kaynak ve zaman saklanır.
 - Frontend kararı FastAPI + Jinja2 + HTMX + Alpine.js'tir.

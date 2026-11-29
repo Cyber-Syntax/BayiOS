@@ -39,6 +39,12 @@
 
 ## done
 
+- [x] rezervasyon silme (teslim edilmiş miktarı olan kayıtlar hariç).
+- [x] teslim iadesi (`return_in`) ve iptal geri alma (stok hareketi olmadan).
+- [x] tüm yazdırma çıktıları A5, kompakt, gri başlık; rezervasyon listesinde ürünler.
+- [x] teklif Excel şablonu round-trip hatası (`is_gift` / `Hediye Ürün`).
+- [x] Ayarlar > Rezervasyon: varsayılan hatırlatma süresi (1–60 ay).
+
 - [x] eğer boyut küçük olursa, ürünler sekmesinde tüm kartı boş alanlara tıklayınca seçebiliyorum ama eğer window boyutu büyük olursa sadece checkbox ile seçebiliyorum. Bunu değiştir; büyük olunca da kartta boş alana tıklayınca ürün seçilsin.
 - [x] A5 sayım listesi, kategori seçince o kategori için, tümünde kategori gruplarıyla çıksın; sadece stokta olanlar ve rezervasyonu olan ürünler ayrı filtrelenebilsin.
 - [x] hızlı sayım: boş oturumda ürün arayıp yalnızca yazılan ürünleri sayma.

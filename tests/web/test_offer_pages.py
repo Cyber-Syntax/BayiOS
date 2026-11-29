@@ -275,7 +275,8 @@ def test_create_cash_offer_from_ui(
 
     printed = client.get(f"{location.split('?')[0]}/print")
     assert printed.status_code == 200
-    assert "Müşteri Teklifi" in printed.text
+    assert "Müşteri Teklifi (A5)" in printed.text
+    assert "print-a5.css" in printed.text
 
 
 def test_offer_detail_quick_reserve_and_sell_buttons(

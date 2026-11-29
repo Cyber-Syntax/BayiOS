@@ -12,9 +12,12 @@
   'status_changed': 'Satır durumu güncellendi.',
   'delivered': 'Teslimat kaydedildi; fiziksel stok düşüldü.',
   'cancelled': 'İptal kaydedildi; fiziksel stok değişmedi.',
+  'cancelled_restored': 'İptal geri alındı; ürün yeniden rezerve edildi.',
+  'returned': 'İade alındı; fiziksel stok güncellendi ve rezervasyon yeniden açıldı.',
   'snoozed': 'Hatırlatma ertelendi.'
 } %}
-<div x-data="{ showEdit: false, showSnooze: false }">
+{% set returnable_items = reservation.items | selectattr('delivered_quantity', 'greaterthan', 0) | list %}
+<div x-data="{ showEdit: false, showSnooze: false, showReturn: false }">
   {% if msg in success_messages %}
   <div class="alert alert-success"><span><strong>Başarılı:</strong> {{ success_messages[msg] }}</span></div>
   {% elif msg.startswith('error:') %}
@@ -35,7 +38,7 @@
     </div>
     <div class="page-actions">
       <details class="menu">
-        <summary class="btn">{{ icon("print") }} A4 (Depo + Bayi)</summary>
+        <summary class="btn">{{ icon("print") }} A5 (Depo + Bayi)</summary>
         <div class="menu-panel">
           <a href="/reservations/{{ reservation.id }}/print?copy=both">Depo + Bayi</a>
           <a href="/reservations/{{ reservation.id }}/print?copy=depot">Depo Kopyası</a>
@@ -44,6 +47,16 @@
       </details>
       <button type="button" class="btn" @click="showEdit = true">{{ icon("edit") }} Düzenle</button>
       <button type="button" class="btn" @click="showSnooze = true">{{ icon("clock") }} Hatırlatmayı Ertele</button>
+      {% if returnable_items %}
+      <button type="button" class="btn" @click="showReturn = true">{{ icon("refresh") }} İade Al / Geri Aç</button>
+      {% endif %}
+      {% if reservation.summary.delivered_quantity == 0 %}
+      <form method="post" action="/reservations/{{ reservation.id }}/delete" style="display: inline;"
+            onsubmit="return confirm('Rezervasyon kalıcı olarak silinecek. Emin misiniz?') && confirm('Son onay: rezervasyon, satırları ve hareket geçmişi silinecek. Geri alınamaz.');">
+        <input type="hidden" name="confirm" value="1">
+        <button type="submit" class="btn btn-danger">{{ icon("trash") }} Rezervasyonu Sil</button>
+      </form>
+      {% endif %}
     </div>
   </div>
 
@@ -96,6 +109,14 @@
           <div class="res-metric"><span>İptal</span><strong>{{ item.cancelled_quantity }}</strong></div>
           <div class="res-metric"><span>Açık</span><strong>{{ item.open_quantity }}</strong></div>
         </div>
+
+        {% if item.cancelled_quantity %}
+        <form method="post" action="/reservations/{{ reservation.id }}/items/{{ item.id }}/restore"
+              style="margin-top: 10px;"
+              onsubmit="return confirm('İptal edilen {{ item.cancelled_quantity }} adet geri alınacak ve ürün yeniden rezerve edilecek. Devam edilsin mi?');">
+          <button type="submit" class="btn btn-sm">{{ icon("refresh", "icon icon-sm") }} İptali Geri Al ({{ item.cancelled_quantity }})</button>
+        </form>
+        {% endif %}
 
         {% if not item.is_terminal and item.product_id is not none %}
         <div class="res-action-grid">
@@ -280,6 +301,44 @@
         <div class="modal-actions">
           <button type="button" class="btn" @click="showEdit = false">Vazgeç</button>
           <button type="submit" class="btn btn-primary">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div x-show="showReturn" class="modal-backdrop" x-cloak @click.self="showReturn = false">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="res-return-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="res-return-title">İade Al / Geri Aç</h2>
+          <p>İade edilen miktar fiziksel stoğa eklenir; rezervasyon yeniden açılır.</p>
+        </div>
+        <button type="button" class="modal-close" @click="showReturn = false" aria-label="Kapat">{{ icon("close") }}</button>
+      </div>
+      <form method="post" action="/reservations/{{ reservation.id }}/return">
+        <input type="hidden" name="idempotency_key" value="{{ page_token }}">
+        <div class="stack-sm">
+          {% for item in returnable_items %}
+          <div class="res-line" style="padding: 10px;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="checkbox" name="item_id" value="{{ item.id }}" checked>
+              <strong>{{ item.product_name }}</strong>
+            </label>
+            <div class="muted small" style="margin: 6px 0;">Teslim edilen: {{ item.delivered_quantity }} · Açık: {{ item.open_quantity }}</div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="return-qty-{{ item.id }}">İade adedi</label>
+              <input type="number" id="return-qty-{{ item.id }}" name="quantity_{{ item.id }}" class="form-control" min="1" max="{{ item.delivered_quantity }}" value="{{ item.delivered_quantity }}" required inputmode="numeric">
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="form-group">
+          <label for="return-note">İade notu (ops.)</label>
+          <input type="text" id="return-note" name="note" class="form-control" placeholder="örn: Müşteri ürünü iade etti">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" @click="showReturn = false">Vazgeç</button>
+          <button type="submit" class="btn btn-primary">İade Al</button>
         </div>
       </form>
     </div>

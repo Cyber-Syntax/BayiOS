@@ -7,7 +7,7 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 ## 1. İlkeler
 
 - **Telefon = hızlı bakma.** Ürün bul, fiyat/stok/özellik oku, teklif için fiyat ver.
-- **Laptop = yönetme.** Kampanya, komisyon, içe/dışa aktarma, toplu işlem, A4 çıktı.
+- **Laptop = yönetme.** Kampanya, komisyon, içe/dışa aktarma, toplu işlem, A5 çıktı.
 - **Sakin ve profesyonel.** Satışa indirgenmemiş, ferah, operasyon odaklı bir arayüz. Gereksiz renk, gölge ve süsleme yok.
 - **Tek bilgi mimarisi.** Telefon ve laptop aynı kavramları, aynı sırayla kullanır; yalnız yoğunluk ve yerleşim değişir.
 - **Renk tek başına anlam taşımaz.** Her durum metinle birlikte gösterilir.
@@ -256,7 +256,7 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 ### 5.13 Liste ekranı başlığı ve filtre deseni
 
 - Başlık: yalnız h1 ve altında küçük sayı (“12 ürün”, “4 teklif”, “3 rezervasyon”). Pazarlama eyebrow'ı, uzun açıklama veya “fiyat, stok ve kategori yönetimi” gibi tekrar metin yoktur.
-- Mobilde birincil eylem (Yeni Ürün/Teklif/Rezervasyon/Kampanya/Sayım) başlığın sağında durur; içe/dışa aktarma ve A4 gibi ikincil eylemler üç noktalı menüye taşınır. Masaüstünde ikincil eylemler görünür kalır.
+- Mobilde birincil eylem (Yeni Ürün/Teklif/Rezervasyon/Kampanya/Sayım) başlığın sağında durur; içe/dışa aktarma ve A5 gibi ikincil eylemler üç noktalı menüye taşınır. Masaüstünde ikincil eylemler görünür kalır.
 - Filtre paneli tek ve incedir: birinci satır arama + “Ara”; ikinci satır filtreler yan yana. Mobilde filtreler ikişerli satırlara sarar, alt alta büyük kontroller oluşmaz.
 - Filtre çubuğu yatay kaymaz; “Temizle” aynı filtre satırında sağda kalır.
 - Tablo altındaki “Toplam N …” satırı her listede korunur.
@@ -335,7 +335,7 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 - Tablolar kart içine gömülü değil, bölümün kendisidir; ekstra çerçeve/gölge yoktur.
 - Satır: ürün, miktar, kampanya, hediye, normal/Oliz/kampanya fiyatı, maliyet, nakit/kart birim fiyatı.
 - Sticky eylem çubuğu: Vazgeç / Kaydet.
-- Detay: toplamlar, kâr/komisyon kartı, durum geçmişi, A4, rezervasyon/teslim eylemleri, silme (iki onay). Mobilde kâr/komisyon ve teklif satırları tablo değil karttır; yatay kaydırma yoktur.
+- Detay: toplamlar, kâr/komisyon kartı, durum geçmişi, A5, rezervasyon/teslim eylemleri, silme (iki onay). Mobilde kâr/komisyon ve teklif satırları tablo değil karttır; yatay kaydırma yoktur.
 - Telefonda “fiyat verme” odaklı akış; iç kâr/komisyon ilk ekranda değil, kapalı “İç bilgiler” bölümünde.
 
 ### 6.6 Rezervasyonlar
@@ -344,14 +344,16 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 - Kart/satır: no, müşteri, tarih, hatırlatma, özet durum, açık/toplam miktar, ürünler.
 - Mobil rezervasyon kartı: 1. satır no + müşteri + durum; 2. satır ürün özeti; 3. satır tarih + hatırlatma + açık/toplam; altta eylem.
 - Yeni: müşteri adı (zorunlu), tarih, not; ardından **“Rezerve Ürünler”** bölümü. Ürün arama bu bölümün içindedir, en fazla 3 sonuç gösterir; sepet/ödeme/indirim alanı yoktur.
-- Detay: 5 metrik özet (durum, toplam, teslim, iptal, açık), dikey ürün satırı kartları, teslim/iptal/miktar/satır ekleme, hareket ve erteleme geçmişi (kapalı).
+- Detay: 5 metrik özet (durum, toplam, teslim, iptal, açık), dikey ürün satırı kartları, teslim/iptal/miktar/satır ekleme, teslim iadesi, iptal geri alma, hareket ve erteleme geçmişi (kapalı).
+- Teslim edilmiş satır varsa “İade Al / Geri Aç” modalı; modalda satır seçimi ve iade adedi bulunur. İptal edilmiş satırda “İptali Geri Al” butonu görünür; stok hareketi oluşturmaz.
+- “Rezervasyonu Sil” iki onaylıdır; teslim edilmiş miktarı olan rezervasyon silinemez ve Türkçe hata gösterilir.
 - Telefonda teslim/iptal büyük butonlar; laptopta tablo + satır işlem paneli.
-- A4 depo/bayi kopyası.
+- A5 depo/bayi kopyası; liste çıktısında ürünler ve gri başlık.
 
 ### 6.7 Komisyonlar
 
 - Liste: dönemler, durum, tarih aralığı; yeni dönem kopyalama; içe/dışa aktarma.
-- Detay: kanal sekmeleri (POS, Ödero, Chippin), oran matrisi, kategori limitleri, banka bazlı limit tablosu, kategori-grup eşlemesi, geçmiş, A4.
+- Detay: kanal sekmeleri (POS, Ödero, Chippin), oran matrisi, kategori limitleri, banka bazlı limit tablosu, kategori-grup eşlemesi, geçmiş, A5.
 - Oran matrisi: satır banka/kanal, sütun taksit; hücrede oran. Tablo bölümün kendisidir; ekstra kart/çerçeve yoktur. Banka kolonu sabittir; telefonda iki boyutlu matris yatay kaydırılabilir.
 - Komisyon oranları ve limit tabloları mobilde kart listesidir; yatay kaydırma yoktur. Kart içinde kanal + banka, ürün grubu + bant, taksit + işlem ve oran formu satırları kullanılır.
 - Limitler: kategori limitleri (bankadan bağımsız) ve banka/kanal/kart tipi limitleri ayrı ve tam genişlikte bölümlerdir; yan yana sıkıştırılmaz. Etkin üst sınır canlı önizlenir.
@@ -375,9 +377,10 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 
 ### 6.9 Ayarlar
 
-- Bankalar ve Kategoriler sekmeleri.
+- Bankalar, Kategoriler ve Rezervasyon sekmeleri.
 - Bankalar: ad, aktif/pasif, kullanım sayıları; tekli/toplu ekleme, yeniden adlandırma, pasifleştirme, birleştirme, iki onaylı silme, Excel içe/dışa.
 - Kategoriler: ad, komisyon grubu, kullanım sayıları; tekli/toplu ekleme, yeniden adlandırma, grup değiştirme, birleştirme, kullanılmayanı silme, Excel içe/dışa.
+- Rezervasyon: varsayılan hatırlatma süresi (ay), 1–60, varsayılan 13; yeni rezervasyonlara uygulanır, mevcut kayıtlar değişmez. Son güncelleme bilgisi gösterilir.
 - Telefonda kart, laptopta tablo; toplu ekleme önizlemesi.
 - Backend'i olmayan bayi profili/maliyet toggle'ı/bildirim toggle'ı yoktur.
 
@@ -389,13 +392,15 @@ Bu belge, BayiOS arayüzünde görsel veya etkileşimle ilgili her kararın tek 
 - Mobilde ürün önizlemesi kart görünümüne döner; “Bu işlem laptopta daha rahattır” notu ve alt sticky “Onayla” çubuğu bulunur. Kartlar yatay kaydırmaz.
 - Onay olmadan veri yazılmaz; sonuç Türkçe özet bandıyla gösterilir.
 
-### 6.11 A4 ve yazdırma
+### 6.11 A5 ve yazdırma
 
 - Üst çubuk, sol menü, alt sekme, sticky çubuklar ve modal backdrop basılmaz.
 - Müşteri çıktısında maliyet, iç kâr ve komisyon detayı yoktur.
-- Stok sayım listesi A5, 6mm kenar, kompakt 7pt tablo; diğer çıktılar A4, 15mm kenar. Başlık, tarih, sayfa numarası.
+- Tüm çıktılar A5, 6mm kenar, kompakt 6.2–7pt tablo; rezervasyon listesi/detayı, teklif ve kampanya çıktıları aynı ortak `print-a5.css` ile basılır. Başlık, tarih, sayfa numarası.
+- Tablo başlık satırı açık gri (`#E5E7EB`) ve gövde beyazdır; toner tasarrufu için ek dolgu/kart/gölge yoktur. Rezervasyon listesinde `Ürünler` kolonu bulunur.
 - Kapalı akordeonlar basılmaz.
-- Faz 4'e kadar ekran UI'ı yenilenir, A4 içeriği değişmez.
+- Tarayıcı üstbilgisi/altbilgisi uygulama tarafından kapatılamaz; yazdırma sayfasında “Yazdırma penceresinde ‘Üstbilgi ve altbilgi’ seçeneğini kapatın.” ipucu gösterilir.
+- Faz 4'e kadar ekran UI'ı yenilenir, A5 içeriği değişmez.
 
 ## 7. İçerik ve dil
 

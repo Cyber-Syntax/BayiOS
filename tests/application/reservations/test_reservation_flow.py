@@ -10,16 +10,20 @@ from bayios.adapters.db.models.products import Product
 from bayios.application.errors import NotFoundError, ValidationError
 from bayios.application.reservations import (
     NewReservationItem,
+    ReturnReservationItem,
     add_reservation_item,
     cancel_item,
     change_item_status,
     create_reservation,
+    delete_reservation,
     deliver_item,
     get_open_reservation_totals,
     get_products_with_open_reservations,
     get_reservation_detail,
     list_reservations,
     remove_reservation_item,
+    restore_cancelled_items,
+    return_reservation_items,
     snooze_reminder,
     update_reservation,
     update_reservation_item_quantity,
@@ -225,6 +229,182 @@ def test_cancel_reduces_open_quantity_without_stock_movement(
     assert uow.products.stock_movements == []
 
 
+def test_returning_delivered_quantity_adds_stock_and_reopens(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 3))
+    item_id = _first_item_id(uow, reservation_id)
+    deliver_item(uow, item_id, 2, idempotency_key="return-delivery-1")
+    before = get_reservation_detail(uow, reservation_id, now=NOW)
+    assert before is not None
+    due_before = before.reminder_due_at
+
+    return_reservation_items(
+        uow,
+        reservation_id,
+        [ReturnReservationItem(item_id=item_id, quantity=1)],
+        idempotency_prefix="return:1",
+    )
+
+    view = get_reservation_detail(uow, reservation_id, now=NOW)
+    assert view is not None
+    assert first.physical_stock == 4
+    assert view.items[0].delivered_quantity == 1
+    assert view.items[0].open_quantity == 2
+    assert view.items[0].status is ReservationStatus.RESERVED.value
+    assert view.reminder_due_at == due_before
+    assert view.items[0].events[-1].quantity_delta == 1
+    assert "İade alındı" in (view.items[0].events[-1].note or "")
+    assert [movement.movement_type for movement in uow.products.stock_movements] == [
+        "delivery_out",
+        "return_in",
+    ]
+
+
+def test_returning_all_delivered_quantity_keeps_same_reminder_date(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 3))
+    item_id = _first_item_id(uow, reservation_id)
+    deliver_item(uow, item_id, 3, idempotency_key="return-delivery-all")
+    closed = get_reservation_detail(uow, reservation_id, now=NOW)
+    assert closed is not None
+    assert closed.reminder_status == "resolved"
+    due_before = closed.reminder_due_at
+
+    return_reservation_items(
+        uow,
+        reservation_id,
+        [ReturnReservationItem(item_id=item_id, quantity=3)],
+        idempotency_prefix="return:all",
+    )
+
+    view = get_reservation_detail(uow, reservation_id, now=NOW)
+    assert view is not None
+    assert first.physical_stock == 5
+    assert view.items[0].delivered_quantity == 0
+    assert view.items[0].open_quantity == 3
+    assert view.items[0].status is ReservationStatus.RESERVED.value
+    assert view.reminder_status == "pending"
+    assert view.reminder_due_at == due_before
+
+
+def test_return_retry_with_same_key_does_not_add_stock_twice(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 3))
+    item_id = _first_item_id(uow, reservation_id)
+    deliver_item(uow, item_id, 2, idempotency_key="return-retry-delivery")
+
+    for _ in range(2):
+        return_reservation_items(
+            uow,
+            reservation_id,
+            [ReturnReservationItem(item_id=item_id, quantity=1)],
+            idempotency_prefix="return:retry",
+        )
+
+    view = get_reservation_detail(uow, reservation_id, now=NOW)
+    assert view is not None
+    assert first.physical_stock == 4
+    assert view.items[0].delivered_quantity == 1
+    assert len(uow.products.stock_movements) == 2
+
+
+def test_return_validates_quantity_and_delivered_amount(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 2))
+    item_id = _first_item_id(uow, reservation_id)
+
+    with pytest.raises(ValidationError, match="aşamaz"):
+        return_reservation_items(
+            uow,
+            reservation_id,
+            [ReturnReservationItem(item_id=item_id, quantity=1)],
+            idempotency_prefix="return:no-delivery",
+        )
+
+    deliver_item(uow, item_id, 1, idempotency_key="return-validate-delivery")
+    with pytest.raises(ValidationError, match="aşamaz"):
+        return_reservation_items(
+            uow,
+            reservation_id,
+            [ReturnReservationItem(item_id=item_id, quantity=2)],
+            idempotency_prefix="return:too-many",
+        )
+    with pytest.raises(ValidationError, match="en az bir"):
+        return_reservation_items(
+            uow, reservation_id, [], idempotency_prefix="return:empty"
+        )
+
+
+def test_cancelled_quantity_can_be_restored_without_stock_movement(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 3))
+    item_id = _first_item_id(uow, reservation_id)
+    cancel_item(uow, item_id, 3)
+    closed = get_reservation_detail(uow, reservation_id, now=NOW)
+    assert closed is not None
+    assert closed.summary.label == "İptal"
+    assert closed.reminder_status == "resolved"
+    due_before = closed.reminder_due_at
+
+    restore_cancelled_items(uow, reservation_id, [item_id], note="Müşteri vazgeçti")
+
+    view = get_reservation_detail(uow, reservation_id, now=NOW)
+    assert view is not None
+    assert view.items[0].cancelled_quantity == 0
+    assert view.items[0].open_quantity == 3
+    assert view.items[0].status is ReservationStatus.RESERVED.value
+    assert view.summary.label == "Rezerve"
+    assert view.reminder_status == "pending"
+    assert view.reminder_due_at == due_before
+    assert uow.products.stock_movements == []
+    assert "İptal geri alındı" in (view.items[0].events[-1].note or "")
+
+
+def test_restoring_cancelled_quantity_keeps_delivered_quantity(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 3))
+    item_id = _first_item_id(uow, reservation_id)
+    deliver_item(uow, item_id, 1, idempotency_key="restore-mixed-delivery")
+    cancel_item(uow, item_id, 2)
+
+    restore_cancelled_items(uow, reservation_id, [item_id])
+
+    view = get_reservation_detail(uow, reservation_id, now=NOW)
+    assert view is not None
+    assert view.items[0].delivered_quantity == 1
+    assert view.items[0].cancelled_quantity == 0
+    assert view.items[0].open_quantity == 2
+    assert view.items[0].status is ReservationStatus.RESERVED.value
+    assert len(uow.products.stock_movements) == 1
+
+
+def test_restoring_nothing_is_a_noop(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 1))
+    item_id = _first_item_id(uow, reservation_id)
+
+    restore_cancelled_items(uow, reservation_id, [item_id])
+
+    view = get_reservation_detail(uow, reservation_id, now=NOW)
+    assert view is not None
+    assert view.items[0].cancelled_quantity == 0
+    assert uow.products.stock_movements == []
+
+
 def test_multi_item_reservation_delivery_is_isolated(
     products: tuple[FakeUnitOfWork, Product, Product],
 ) -> None:
@@ -356,6 +536,55 @@ def test_listing_and_open_totals(
     assert get_products_with_open_reservations(uow, [first.id, second.id]) == {
         first.id
     }
+
+
+def test_delete_removes_open_reservation_and_history(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 2))
+
+    delete_reservation(uow, reservation_id)
+
+    assert get_reservation_detail(uow, reservation_id, now=NOW) is None
+    assert reservation_id not in uow.reservations.reservations
+    assert uow.reservations.events == []
+    assert uow.reservations.reminders == []
+
+
+def test_delete_allows_cancelled_only_reservation(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 2))
+    item_id = _first_item_id(uow, reservation_id)
+    cancel_item(uow, item_id, 2)
+
+    delete_reservation(uow, reservation_id)
+
+    assert get_reservation_detail(uow, reservation_id, now=NOW) is None
+    assert uow.products.stock_movements == []
+
+
+def test_delete_is_blocked_when_any_quantity_was_delivered(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _ = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 2))
+    item_id = _first_item_id(uow, reservation_id)
+    deliver_item(uow, item_id, 1, idempotency_key="delete-delivered-1")
+
+    with pytest.raises(ValidationError, match="Teslim edilmiş ürünü"):
+        delete_reservation(uow, reservation_id)
+
+    assert get_reservation_detail(uow, reservation_id, now=NOW) is not None
+
+
+def test_delete_missing_reservation_raises_not_found() -> None:
+    uow = FakeUnitOfWork()
+
+    with pytest.raises(NotFoundError):
+        delete_reservation(uow, uuid.uuid4())
 
 
 def test_product_screens_report_real_open_reservation_quantity(

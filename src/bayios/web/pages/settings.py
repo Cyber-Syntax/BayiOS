@@ -8,6 +8,10 @@ from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from bayios.application.errors import NotFoundError, ValidationError
+from bayios.application.reservations import (
+    get_reservation_settings,
+    update_reservation_settings,
+)
 from bayios.application.settings import (
     create_banks_bulk,
     create_categories_bulk,
@@ -31,7 +35,7 @@ from bayios.application.settings.io import (
     import_banks_xlsx,
     import_categories_xlsx,
 )
-from bayios.web.deps import UnitOfWorkDep
+from bayios.web.deps import ActorDep, UnitOfWorkDep
 from bayios.web.templating import templates
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -44,6 +48,37 @@ XLSX_MEDIA = (
 @router.get("")
 def settings_index() -> RedirectResponse:
     return RedirectResponse(url="/settings/banks", status_code=303)
+
+
+@router.get("/reservation", response_class=HTMLResponse)
+def reservation_settings_page(
+    request: Request,
+    uow: UnitOfWorkDep,
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "settings/reservation.html",
+        {
+            "active_nav": "settings",
+            "settings": get_reservation_settings(uow),
+            "msg": request.query_params.get("msg"),
+        },
+    )
+
+
+@router.post("/reservation")
+def update_reservation_settings_route(
+    uow: UnitOfWorkDep,
+    actor: ActorDep,
+    reminder_months: Annotated[int, Form()],
+) -> RedirectResponse:
+    try:
+        update_reservation_settings(uow, reminder_months, actor=actor)
+    except ValidationError as exc:
+        return _redirect_error("/settings/reservation", exc)
+    return RedirectResponse(
+        url="/settings/reservation?msg=updated", status_code=303
+    )
 
 
 @router.get("/banks", response_class=HTMLResponse)

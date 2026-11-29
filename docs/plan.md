@@ -83,7 +83,7 @@ Bu fonksiyonlar DB session'ı, HTTP request'i, global saat veya dosya sistemi al
 - İç ID'ler UUID, kullanıcıya gösterilen reservation/offer/import numaraları ayrı unique alanlardır.
 - Banka ve kategori adlarında tekil anahtar `*_normalized` sütunu, canonical görünen ad ayrı sütundur; ürün adı yazıldığı gibi saklanır ve `products.name_normalized` yalnız eşleştirme/arama içindir. Komisyon tekil kapsamı `scope_key` üzerinden banka boş değerini de kapsar.
 - Para alanları `NUMERIC/DECIMAL` olarak saklanır. Hesaplama ve sunum `ROUND_HALF_UP` ile iki kuruşta tutarlıdır.
-- Zamanlar UTC saklanır, `Europe/Istanbul` ile gösterilir. “13 ay” takvimsel ay aritmetiğidir.
+- Zamanlar UTC saklanır, `Europe/Istanbul` ile gösterilir. Hatırlatma ayları (varsayılan 13) takvimsel ay aritmetiğidir.
 - Reservation + items aggregate kabul edilir.
 - Teslim command'i reservation item miktarını, stock snapshot'ını, stock movement ledger'ını ve idempotency kaydını tek transaction'da günceller.
 - Stokta snapshot hızlı okuma içindir; silinmeyen `stock_movements` geçmişin kaynağıdır.
@@ -304,7 +304,7 @@ Gerçek bayi dosyasının incelenmesi sonucunda saptanan biçim özellikleri ve 
 
 Gerçek `arcelik-06-09-2026.csv` dosyası web arayüzünden veya API'den önizlenir; hatalı satırlar en üstte listelenir; "Sorunluları Atla" butonu ve doğru commit özet sayaçları doğrulanır; manuel ürün eklenebilir; çoklu arşivleme ve çift onaylı silme hatasız çalışır; ürün detayından ve çoklu seçimle kategori atanabilir; sayfa numarası yazarak doğrudan geçiş çalışır; ürünler sekmesinden doğrudan stok güncellenebilir; arama butonu dikey kırılmaz; kullanıcı onayıyla tek transaction'da DB'ye kaydedilir; ürün arama ve detay sayfalarında anında sorgulanabilir.
 
-### Milestone 2 — Reservation ve A4
+### Milestone 2 — Reservation ve A5
 
 **Domain ve veri**
 
@@ -314,21 +314,23 @@ Gerçek `arcelik-06-09-2026.csv` dosyası web arayüzünden veya API'den önizle
 - **Durum politikası:** `RESERVED`, `DELIVERY_REQUESTED`, `DEPOT_READY`, `SERVICE_ASSIGNED` arasında ileri atlama serbesttir ve teslimden önce bir önceki duruma dönüş serbesttir; bu geçişlerin hiçbiri stoğa dokunmaz. `DELIVERED` ve `CANCELLED` terminaldir ve yalnızca deliver/cancel use-case'leriyle üretilir. Teslim, herhangi bir aktif durumdan yapılabilir; `SERVICE_ASSIGNED` önkoşulu yoktur.
 - **Düzenleme:** müşteri adı/not güncellenebilir; açık satırın miktarı değiştirilebilir; satır eklenebilir veya silinebilir. Teslim veya iptal miktarı bulunan satırda miktar `delivered + cancelled` altına inemez ve satır silinemez.
 - **İptal:** kalem bazında kısmi miktar iptali, isteğe bağlı notla yapılır; fiziksel stoktan düşüm veya stok hareketi üretmez. Teslim edilmiş miktar iptal edilemez.
-- **Takvim:** 13 aylık varsayılan hatırlatma ve 1 aylık varsayılan erteleme takvimsel ay aritmetiğidir ve ay sonunda kırpılır (31 Ocak + 1 ay → 28/29 Şubat). Tüm satırlar terminal olduğunda hatırlatma otomatik `resolved` olur. Teslim edilmiş miktarın ters hareketle geri alınması M2 kapsamı dışıdır.
+- **Takvim:** Varsayılan hatırlatma 13 aydır; Ayarlar > Rezervasyon ekranından 1–60 ay arasında değiştirilebilir. 1 aylık varsayılan erteleme takvimsel ay aritmetiğidir ve ay sonunda kırpılır (31 Ocak + 1 ay → 28/29 Şubat). Tüm satırlar terminal olduğunda hatırlatma otomatik `resolved` olur. Teslim edilmiş miktarın iadesi ve iptal edilmiş miktarın geri alınması M2 kapsamındadır; ikisi de hatırlatma tarihini değiştirmeden rezervasyonu yeniden açar.
 - **Tarih seçici (UX):** Rezervasyon tarih alanları yerel vendor edilen **Flatpickr 4.6.13** + resmi `tr` locale ile sunulur; CDN yoktur, dosyalar `static/vendor/flatpickr/` altında, SHA-256 özetleri `VERSIONS.txt` içinde ve MIT lisansı yanındadır. Alan görünürde `GG.AA.YYYY` sayısal tarih, altında `10 Kasım 2026` önizlemesi gösterir; forma giden değer ISO kalır, `Bugün`/`Temizle` düğmeleri vardır, mobilde de Flatpickr açılır ve JS yüklenmezse native `date` input fallback'i çalışır.
 - Açık rezervasyon toplamı `quantity - delivered_quantity - cancelled_quantity` üzerinden hesaplanır ve ürün detayı, stok özeti ve ana ekran aynı policy'yi kullanır.
 - M5 teklif→rezervasyon dönüşümü aynı `CreateReservation` use-case'ini ürün/miktar girdisiyle kullanacak; rezervasyonda fiyat snapshot'ı tutulmaz.
 
 **Use-case akışları**
 
-1. Reservation create: müşteri adı zorunlu, en az bir satır; fiziksel stok düşmeden open reservation artır; 13 aylık hatırlatma tarihi atanır. Arşivli ürün de rezervasyona girebilir.
+1. Reservation create: müşteri adı zorunlu, en az bir satır; fiziksel stok düşmeden open reservation artır; ayarlanan hatırlatma süresi (varsayılan 13 ay) ile tarih atanır. Arşivli ürün de rezervasyona girebilir.
 2. Reservation edit: müşteri adı/not, açık satır miktarı, satır ekleme/silme; her değişiklik item event geçmişine yazılır.
 3. Item status: aktif durumlar arasında opsiyonel ileri atlama ve geri dönüş; servis tarihi/notları taşınır; canlı durum değişikliği stok hareketi üretmez.
 4. Deliver: istenen miktarı açık miktara karşı doğrula, düşük stokta gerekçe iste, `delivery_out` movement + item event + idempotency kaydını tek transaction'da yaz; item ve ürün satırları kilitlenir.
 5. Cancel: kalan miktardan düş, stoktan çıkış yapma, item event yaz.
-6. Remind/snooze: 13 aylık default, 1 aylık snooze tarihçesi; terminal satırlarda otomatik resolved; ana ekranda gecikmiş/yaklaşan uyarı.
-7. Print: tek çıktıda depo + bayi kopyası (arada sayfa sonu) ve `copy=depot|dealer` tekil kopya; rezervasyon listesi ve detayı `@media print` ile A4.
-8. Entegrasyon: ürün detayı/stok özeti açık rezervasyon toplamını gösterir; açık rezervasyonu olan ürünün hard delete'i `ProductHasOpenReservationsError` ile engellenir.
+6. Remind/snooze: ayarlanan hatırlatma süresi (varsayılan 13 ay), 1 aylık snooze tarihçesi; terminal satırlarda otomatik resolved; ana ekranda gecikmiş/yaklaşan uyarı.
+7. Delete: çift onaylı hard delete; teslim edilmiş miktarı olan rezervasyon silinemez. Cascade item/event/reminder temizler.
+8. Return/restore: teslim edilmiş miktar `return_in` ile iade edilir; iptal edilmiş miktar stok hareketi olmadan geri alınır. Her iki işlem rezervasyonu yeniden açar ve event yazar.
+9. Print: tek çıktıda depo + bayi kopyası (arada sayfa sonu) ve `copy=depot|dealer` tekil kopya; rezervasyon listesi/detayı, teklif ve kampanya çıktıları A5 `@media print`; başlık satırı gri, kompakt ve tasarruflu.
+10. Entegrasyon: ürün detayı/stok özeti açık rezervasyon toplamını gösterir; açık rezervasyonu olan ürünün hard delete'i `ProductHasOpenReservationsError` ile engellenir.
 
 **Davranış testleri**
 
@@ -337,11 +339,15 @@ Gerçek `arcelik-06-09-2026.csv` dosyası web arayüzünden veya API'den önizle
 - 1 teslim sonrası physical 4, open 1 olur; kalan teslim sonrası physical 3, open 0 olur.
 - Aynı idempotency key veya aynı teslim command retry'si ikinci movement üretmez.
 - Kısmi teslim ve çok ürünlü reservation diğer açık satırları bozmaz.
-- A4 depot/dealer çıktıları müşteri/ürün/miktar bilgilerini taşır.
+- Teslim edilen 2 adetten 1'i iade edilince stok +1 olur, teslim 1, açık 1 olur; aynı idempotency anahtarı ikinci kez stok artırmaz.
+- İptal edilen miktar geri alınınca stok değişmez, iptal 0 olur ve satır yeniden `RESERVED` olur.
+- Teslim edilmiş miktarı olan rezervasyon silinemez; boş/iptal-only rezervasyon cascade ile silinir.
+- Hatırlatma süresi 12 aya ayarlanınca yeni rezervasyon +12 ay alır; mevcut rezervasyonun tarihi değişmez.
+- A5 depot/dealer çıktıları müşteri/ürün/miktar bilgilerini taşır; liste çıktısında ürünler ve gri başlık bulunur.
 
 **Çıkış kriteri**
 
-Bir reservation uçtan uca takip edilir; duplicate stock deduction mümkün değildir; çıktı siyah-beyaz A4'te okunur.
+Bir reservation uçtan uca takip edilir; duplicate stock deduction ve duplicate iade mümkün değildir; teslim/iptal geri alma çalışır; çıktı siyah-beyaz A5'te okunur.
 
 ### Milestone 3 — Stock count ve özet
 
@@ -412,7 +418,7 @@ Genel rule engine, optimal sepet seçimi, WMS/POS entegrasyonu ve otomatik satı
 6. Dealer pricing: ürün detayında nakit/kart tabanını güncelle; yalnızca değişen değer için history yaz; fiyat geçmişini göster.
 7. Default dealer discount: kampanyalar ekranındaki panelden varsayılan oranı güncelle; history'yi göster.
 8. Product detail: ürünle ilişkili aktif kampanyaları ve ürünün nakit/kart taban fiyatlarını göster.
-9. Print: kampanya listesi ve detayı A4'e basılabilir; senaryo ve fiyat tabanı okunaklı kalır.
+9. Print: kampanya listesi ve detayı A5'e basılabilir; senaryo ve fiyat tabanı okunaklı kalır.
 
 **Davranış testleri**
 
@@ -461,7 +467,7 @@ Teklifler fiyat katmanlarını ve önerileri gösterir; nihai nakit/kart birim f
 5. Teklif oluştur: müşteri/ödeme bilgisi, ürün ve miktarlar, satır bazında kampanya ve hediye seçimi; ürünün aktif kampanyası otomatik atanır, çalışan değiştirebilir veya kapatabilir; fiyat katmanlarını ve önerileri hesapla; manuel nakit/kart fiyatlarını al; toplamları kaydet. Banka boş bırakılabilir.
 6. Teklif güncelle: yalnızca taslakta; satır ekle/çıkar ve fiyatları değiştir. Sunuldu ve sonrası fiyat snapshot'ı değişmez.
 7. Durum geçişi: `draft → presented → accepted | lost | expired`; her geçiş history'ye yazılır.
-8. A4: müşteri kopyasında maliyet, iç kâr ve komisyon detayı yok; ürün, miktar, birim/toplam fiyat, ödeme biçimi, banka (varsa)/taksit ve kampanya açıklaması bulunur.
+8. A5: müşteri kopyasında maliyet, iç kâr ve komisyon detayı yok; ürün, miktar, birim/toplam fiyat, ödeme biçimi, banka (varsa)/taksit ve kampanya açıklaması bulunur.
 9. `ConvertOfferToReservation`: kabul edilmiş teklif snapshot'ından rezervasyon üret; offer immutable kalır; retry aynı rezervasyonu döndürür.
 10. Komisyon ayarları: dönem listesi, kanal sekmeleri, "Genel (tüm bankalar)" satırı, banka seçimi, matris, limitler, Ödero eşiği, kategori grup eşlemesi ve değişiklik geçmişi.
 11. Teklif listesi araması yazarken otomatik çalışır; sonuçlar HTMX ile Ara butonuna basmadan güncellenir.
@@ -479,12 +485,12 @@ Teklifler fiyat katmanlarını ve önerileri gösterir; nihai nakit/kart birim f
 - Chippin genel 1 taksit tüm bankalarda geçerlidir; Akbank business 3 limiti business kartta 3, diğer kartlarda 1 taksit verir. Limit sonraki dönem 2 yapıldığında kod değişmez.
 - TV kategorisi 3 veya 9 yapılınca kod değişmez; kategori sınırları dönem verisidir.
 - `AKBANK`/`akbank`/`AkbanK` tek banka kaydıdır ve `Akbank` görünür; hızlı ekleme mevcut kaydı döndürür.
-- Banka seçilmemiş kart teklifi genel oranla hesaplanır; A4'te banka boş basılır ve eski teklif snapshot'ı değişmez.
+- Banka seçilmemiş kart teklifi genel oranla hesaplanır; A5'te banka boş basılır ve eski teklif snapshot'ı değişmez.
 - Kampanya seçilince Oliz uygulanmaz; iki kampanya birleşmez. Ürünün aktif kampanyası teklif satırına otomatik atanır; çalışan değiştirebilir.
 - Teklif listesi araması yazarken otomatik çalışır; “Ara” butonuna basmadan sonuçlar güncellenir.
 - 50.000 normal / 46.000 Oliz / 45.000 düğün örneğinde %10 bayi indirimi 40.500 TL önerir; çalışan 40.000 veya 36.000 girebilir ve floor uyarısı engellemez.
 - Dönem/oran değişince eski teklif değişmez.
-- Multi-item teklif ve müşteri A4 çıktısı maliyet/iç kâr sızdırmaz.
+- Multi-item teklif ve müşteri A5 çıktısı maliyet/iç kâr sızdırmaz.
 - Conversion retry duplicate rezervasyon oluşturmaz.
 
 **Çıkış kriteri**
@@ -737,11 +743,11 @@ Scraper Excel/CSV ve catalog.json aynı ürün modeline düşer; yeni ID eski ü
 - Rezervasyon JSON import'u mevcut durumu (teslim/iptal adetleri, satır durumu) stok hareketi oluşturmadan aktarır; teklif JSON import'u durum geçmişini transition kurallarıyla korur.
 - Testler: manuel toplam create/update/compare/kâr, JSON round-trip, export `Ürünler` sütunu, form/sticky/details markup, liste sütunları.
 
-### Cross-milestone — Ayarlar (banka ve kategori ana verisi)
+### Cross-milestone — Ayarlar (banka, kategori ve rezervasyon ayarları)
 
 **Kapsam**
 
-`Ayarlar` navigasyonu banka ve kategori ana verisini tek yerden yönetir. Banka/kategori hızlı ekleme bağlama duyarlı formlarda (komisyon, teklif, ürün detayı) kalabilir; stok sayfasındaki ayrı kategori ekleme modalı kaldırılır.
+`Ayarlar` navigasyonu banka, kategori ana verisini ve rezervasyon hatırlatma süresini tek yerden yönetir. Banka/kategori hızlı ekleme bağlama duyarlı formlarda (komisyon, teklif, ürün detayı) kalabilir; stok sayfasındaki ayrı kategori ekleme modalı kaldırılır.
 
 **Use-case akışları**
 
@@ -752,6 +758,7 @@ Scraper Excel/CSV ve catalog.json aynı ürün modeline düşer; yeni ID eski ü
 5. Kategori birleştirme: ürünler hedef kategoriye taşınır, kategori limitleri hedefe taşınır (çakışan limit atlanır), kaynak kategori silinir.
 6. Kullanım sayıları: banka için oran/limit/teklif, kategori için ürün/limit. Kullanımdaki kayıt silinemez; pasifleştirme veya birleştirme önerilir.
 7. Komisyon Excel importu bilinmeyen bankayı önizlemede "yeni" gösterip oluşturur (varsayılan açık). Teklif Excel importu aynı davranışı yalnız kullanıcı onay kutusuyla yapar (varsayılan kapalı).
+8. Rezervasyon sekmesi: varsayılan hatırlatma süresi 1–60 ay (varsayılan 13). Ayar yeni rezervasyonlara ve tarih değişikliğiyle yeniden hesaplanan hatırlatmalara uygulanır; mevcut kayıtlar değişmez. `reservation_settings` singleton tablosu migration `0026`; `updated_at`/`updated_by` saklanır.
 
 **Davranış testleri**
 
@@ -762,6 +769,7 @@ Scraper Excel/CSV ve catalog.json aynı ürün modeline düşer; yeni ID eski ü
 - Kategori birleştirme ürünleri ve limitleri hedefe taşır; çakışan limit kaynakta atlanır.
 - Excel banka/kategori roundtrip'i oluşturur/güncelleştirir.
 - Komisyon importu yeni bankayı oluşturur; teklif importu bayrak kapalıyken hata verir, açıkken oluşturur.
+- Rezervasyon hatırlatma süresi 12 aya ayarlanınca yeni rezervasyon +12 ay alır; mevcut kayıt ve resolved/snoozed hatırlatmalar değişmez; 0 ve 61 reddedilir.
 
 **Çıkış kriteri**
 

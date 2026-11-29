@@ -33,6 +33,7 @@ from bayios.adapters.db.models.reservations import (
     ReservationItem,
     ReservationItemEvent,
     ReservationReminder,
+    ReservationSetting,
 )
 
 __all__ = [
@@ -61,6 +62,7 @@ __all__ = [
     "ReservationItem",
     "ReservationItemEvent",
     "ReservationReminder",
+    "ReservationSetting",
     "StockCountItem",
     "StockCountSession",
     "StockMovement",

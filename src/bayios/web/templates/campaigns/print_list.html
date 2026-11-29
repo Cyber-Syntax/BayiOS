@@ -1,10 +1,14 @@
 {% extends "base.html" %}
-{% block title %}A4 Kampanya Listesi{% endblock %}
+{% block title %}A5 Kampanya Listesi{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="/static/css/print-a5.css?v={{ asset_version }}" media="print">
+{% endblock %}
 {% block content %}
 <div class="actions-bar no-print">
   <div>
     <a href="/campaigns" class="muted" style="text-decoration: none;">&larr; Kampanyalar</a>
-    <h1 style="margin-top: .25rem;">A4 Kampanya Listesi</h1>
+    <h1 style="margin-top: .25rem;">A5 Kampanya Listesi</h1>
+    <p class="muted small" style="margin: .25rem 0 0;">Yazdırma penceresinde “Üstbilgi ve altbilgi” seçeneğini kapatın; aksi halde tarayıcı adres ve tarih basar.</p>
   </div>
   <div class="actions-group">
     <button type="button" class="btn btn-primary" onclick="window.print()">Yazdır</button>

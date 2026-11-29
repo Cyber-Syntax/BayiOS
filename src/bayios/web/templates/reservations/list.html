@@ -21,6 +21,8 @@
 <div class="alert alert-success"><span><strong>Başarılı:</strong> İptal kaydedildi; fiziksel stok değişmedi.</span></div>
 {% elif msg == 'snoozed' %}
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Hatırlatma ertelendi.</span></div>
+{% elif msg == 'deleted' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Rezervasyon silindi.</span></div>
 {% elif msg == 'import_success' %}
 <div class="alert alert-success">
   <span><strong>Başarılı:</strong> Excel içe aktarıldı: {{ request.query_params.get('created', 0) }} yeni, {{ request.query_params.get('skipped', 0) }} atlanan rezervasyon.</span>
@@ -49,7 +51,7 @@
           <a href="/reservations/export/json?status={{ status | urlencode }}&q={{ q | urlencode }}">JSON Dışa Aktar</a>
         </div>
       </details>
-      <a class="btn" href="/reservations/print?status={{ status | urlencode }}&q={{ q | urlencode }}">{{ icon("print") }} A4 Liste</a>
+      <a class="btn" href="/reservations/print?status={{ status | urlencode }}&q={{ q | urlencode }}">{{ icon("print") }} A5 Liste</a>
     </div>
     <details class="menu mobile-actions">
       <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">{{ icon("more") }}</summary>
@@ -57,7 +59,7 @@
         <a href="/imports/reservations">İçe Aktar</a>
         <a href="/reservations/export/xlsx?status={{ status | urlencode }}&q={{ q | urlencode }}">Excel Dışa Aktar</a>
         <a href="/reservations/export/json?status={{ status | urlencode }}&q={{ q | urlencode }}">JSON Dışa Aktar</a>
-        <a href="/reservations/print?status={{ status | urlencode }}&q={{ q | urlencode }}">A4 Liste</a>
+        <a href="/reservations/print?status={{ status | urlencode }}&q={{ q | urlencode }}">A5 Liste</a>
       </div>
     </details>
   </div>

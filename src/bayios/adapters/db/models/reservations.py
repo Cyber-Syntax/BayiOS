@@ -20,6 +20,34 @@ RESERVATION_STATUS_SQL = f"({', '.join(RESERVATION_STATUS_VALUES)})"
 REMINDER_STATUS_SQL = "('pending', 'snoozed', 'resolved')"
 
 
+class ReservationSetting(Base):
+    """Single global reservation preference row (reminder duration)."""
+
+    __tablename__ = "reservation_settings"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "setting_key", name="uq_reservation_settings_setting_key"
+        ),
+        sa.CheckConstraint(
+            "reminder_months BETWEEN 1 AND 60",
+            name="reminder_months_range",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    setting_key: Mapped[str] = mapped_column(
+        sa.Text, server_default=sa.text("'default'")
+    )
+    reminder_months: Mapped[int] = mapped_column(
+        sa.Integer, server_default=sa.text("13")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now(), onupdate=sa.func.now()
+    )
+    updated_by_name: Mapped[str | None] = mapped_column(sa.Text)
+    updated_by_device: Mapped[str | None] = mapped_column(sa.Text)
+
+
 class Reservation(Base):
     """Header of a confirmed sale tracked until delivery.
 

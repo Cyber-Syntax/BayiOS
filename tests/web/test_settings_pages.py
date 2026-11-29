@@ -31,6 +31,51 @@ def test_empty_bulk_preview_shows_validation_message(
     assert "En az bir ad girilmelidir" in page.text
 
 
+def test_reservation_settings_tab_and_defaults(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    page = client.get("/settings/reservation")
+
+    assert page.status_code == 200
+    assert 'href="/settings/reservation"' in page.text
+    assert 'name="reminder_months"' in page.text
+    assert 'value="13"' in page.text
+    assert "Rezervasyon" in page.text
+
+
+def test_reservation_settings_can_be_updated(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    response = client.post(
+        "/settings/reservation",
+        data={"reminder_months": "12"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/settings/reservation?msg=updated"
+    assert fake_uow.reservations.setting is not None
+    assert fake_uow.reservations.setting.reminder_months == 12
+    page = client.get(response.headers["location"])
+    assert "hatırlatma süresi güncellendi" in page.text
+    assert 'value="12"' in page.text
+
+
+def test_reservation_settings_rejects_out_of_range_months(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    response = client.post(
+        "/settings/reservation",
+        data={"reminder_months": "61"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    page = client.get(response.headers["location"])
+    assert "1 ile 60 ay arasında" in page.text
+    assert fake_uow.reservations.setting is None
+
+
 def test_used_bank_requires_force_to_delete_with_rates(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

@@ -8,6 +8,8 @@ from enum import StrEnum
 
 REMINDER_MONTHS = 13
 SNOOZE_MONTHS = 1
+MIN_REMINDER_MONTHS = 1
+MAX_REMINDER_MONTHS = 60
 
 
 class ReservationStatus(StrEnum):
@@ -175,6 +177,49 @@ class ReservationItem:
             status=status,
         )
 
+    def return_delivered(self, quantity: int) -> ReservationItem:
+        """Take back already delivered units and reopen the line.
+
+        The caller adds the quantity back to physical stock; this method only
+        updates the line counters and status.
+        """
+        if quantity <= 0:
+            raise ValueError("İade miktarı sıfırdan büyük olmalıdır.")
+        if quantity > self.delivered_quantity:
+            raise ValueError("İade miktarı teslim edilen miktarı aşamaz.")
+        delivered_quantity = self.delivered_quantity - quantity
+        return replace(
+            self,
+            delivered_quantity=delivered_quantity,
+            status=self._status_for_quantities(
+                delivered_quantity=delivered_quantity,
+                cancelled_quantity=self.cancelled_quantity,
+            ),
+        )
+
+    def restore_cancelled(self) -> ReservationItem:
+        """Undo the whole cancelled quantity and reserve the line again."""
+        if self.cancelled_quantity <= 0:
+            raise ValueError("Geri alınacak iptal miktarı yok.")
+        return replace(
+            self,
+            cancelled_quantity=0,
+            status=self._status_for_quantities(
+                delivered_quantity=self.delivered_quantity,
+                cancelled_quantity=0,
+            ),
+        )
+
+    def _status_for_quantities(
+        self, *, delivered_quantity: int, cancelled_quantity: int
+    ) -> ReservationStatus:
+        open_quantity = self.quantity - delivered_quantity - cancelled_quantity
+        if open_quantity > 0:
+            return ReservationStatus.RESERVED
+        if delivered_quantity > 0:
+            return ReservationStatus.DELIVERED
+        return ReservationStatus.CANCELLED
+
 
 @dataclass(frozen=True)
 class DeliveryOutcome:
@@ -289,9 +334,20 @@ def add_months(moment: datetime, months: int) -> datetime:
     return moment.replace(year=year, month=month, day=min(moment.day, last_day))
 
 
-def initial_reminder_due(reservation_date: datetime) -> datetime:
-    """Default 13-month reminder due date (1 year 1 month)."""
-    return add_months(reservation_date, REMINDER_MONTHS)
+def initial_reminder_due(
+    reservation_date: datetime, months: int = REMINDER_MONTHS
+) -> datetime:
+    """Default reminder due date, configurable from Settings."""
+    return add_months(reservation_date, months)
+
+
+def validate_reminder_months(months: int) -> int:
+    if not MIN_REMINDER_MONTHS <= months <= MAX_REMINDER_MONTHS:
+        raise ValueError(
+            f"Hatırlatma süresi {MIN_REMINDER_MONTHS} ile "
+            f"{MAX_REMINDER_MONTHS} ay arasında olmalıdır."
+        )
+    return months
 
 
 def default_snooze_due(reference: datetime) -> datetime:

@@ -14,15 +14,19 @@ from bayios.application.products import get_product, search_products
 from bayios.application.reservations import (
     STATUS_LABELS,
     NewReservationItem,
+    ReturnReservationItem,
     add_reservation_item,
     cancel_item,
     change_item_status,
     create_reservation,
     default_snooze_due,
+    delete_reservation,
     deliver_item,
     get_reservation_detail,
     list_reservations,
     remove_reservation_item,
+    restore_cancelled_items,
+    return_reservation_items,
     snooze_reminder,
     update_reservation,
     update_reservation_item_quantity,
@@ -293,6 +297,21 @@ async def create_reservation_route(
     return RedirectResponse(url=f"/reservations/{view.id}?msg=created", status_code=303)
 
 
+@router.post("/{reservation_id}/delete")
+def delete_reservation_route(
+    reservation_id: uuid.UUID,
+    uow: UnitOfWorkDep,
+    confirm: Annotated[str | None, Form()] = None,
+) -> Response:
+    if not confirm:
+        return _redirect(reservation_id, "error:Silme onayı gerekli.")
+    try:
+        delete_reservation(uow, reservation_id)
+    except (ValidationError, NotFoundError) as exc:
+        return _redirect(reservation_id, f"error:{exc}")
+    return RedirectResponse(url="/reservations?msg=deleted", status_code=303)
+
+
 @router.get("/{reservation_id}", response_class=HTMLResponse)
 def reservation_detail_page(
     request: Request,
@@ -430,6 +449,70 @@ def deliver_item_route(
     except (ValidationError, NotFoundError) as exc:
         return _redirect(reservation_id, f"error:{exc}")
     return _redirect(reservation_id, "delivered")
+
+
+@router.post("/{reservation_id}/return")
+async def return_items_route(
+    request: Request,
+    reservation_id: uuid.UUID,
+    uow: UnitOfWorkDep,
+    actor: ActorDep,
+) -> Response:
+    form = await request.form()
+    item_ids = [str(value) for value in form.getlist("item_id")]
+    note = str(form.get("note") or "").strip() or None
+    idempotency_prefix = str(form.get("idempotency_key") or "").strip()
+
+    requested: dict[uuid.UUID, int] = {}
+    try:
+        if not idempotency_prefix:
+            raise ValidationError("İade işlemi için idempotency anahtarı gereklidir.")
+        for item_id in item_ids:
+            parsed_id = _optional_uuid(item_id)
+            if parsed_id is None:
+                continue
+            quantity = _parse_int(
+                str(form.get(f"quantity_{item_id}") or ""),
+                default=0,
+            ) or 0
+            requested[parsed_id] = requested.get(parsed_id, 0) + int(quantity)
+        if not requested:
+            raise ValidationError("İade için en az bir satır seçilmelidir.")
+        return_reservation_items(
+            uow,
+            reservation_id,
+            [
+                ReturnReservationItem(item_id=item_id, quantity=quantity)
+                for item_id, quantity in requested.items()
+            ],
+            idempotency_prefix=f"return:{idempotency_prefix}",
+            note=note,
+            actor=actor,
+        )
+    except (ValidationError, NotFoundError) as exc:
+        return _redirect(reservation_id, f"error:{exc}")
+    return _redirect(reservation_id, "returned")
+
+
+@router.post("/{reservation_id}/items/{item_id}/restore")
+def restore_cancelled_route(
+    reservation_id: uuid.UUID,
+    item_id: uuid.UUID,
+    uow: UnitOfWorkDep,
+    actor: ActorDep,
+    note: Annotated[str | None, Form()] = None,
+) -> Response:
+    try:
+        restore_cancelled_items(
+            uow,
+            reservation_id,
+            [item_id],
+            note=note,
+            actor=actor,
+        )
+    except (ValidationError, NotFoundError) as exc:
+        return _redirect(reservation_id, f"error:{exc}")
+    return _redirect(reservation_id, "cancelled_restored")
 
 
 @router.post("/{reservation_id}/items/{item_id}/cancel")

@@ -18,7 +18,7 @@ from bayios.application.offers import (
     create_offer,
     get_offer_detail,
 )
-from bayios.application.offers.io import export_offers_xlsx
+from bayios.application.offers.io import export_offers_xlsx, offer_import_template
 from bayios.domain.commissions import CardType, PaymentChannel
 from bayios.domain.offers import PaymentType
 from tests.fakes import FakeUnitOfWork
@@ -187,6 +187,39 @@ def test_offer_round_trip_skips_unchanged_draft() -> None:
     assert result.skipped_count == 1
     assert len(uow.offers.offers) == 1
     assert offer_id in uow.offers.offers
+
+
+def test_offer_import_template_round_trip_reads_gift_column() -> None:
+    uow, _offer_id = _fixture()
+    workbook = load_workbook(io.BytesIO(offer_import_template()))
+    sheet = workbook["Teklifler"]
+    headers = [
+        sheet.cell(row=1, column=index).value
+        for index in range(1, sheet.max_column + 1)
+    ]
+    values = {
+        "Teklif Anahtarı": "T1",
+        "Müşteri Adı": "Yeni Müşteri",
+        "Ödeme Türü": "Nakit",
+        "Kart Bayi İndirimi %": 10,
+        "Nakit Bayi İndirimi %": 10,
+        "Ürün Adı": "Buzdolabı",
+        "Adet": 1,
+        "Hediye Durumu": "Hayır",
+        "Hediye Ürün": "Hayır",
+        "Nakit Birim Fiyat": 40000,
+        "Kart Birim Fiyat": 40000,
+    }
+    sheet.append([values.get(header) for header in headers])
+    stream = io.BytesIO()
+    workbook.save(stream)
+
+    preview = preview_offer_import(uow, stream.getvalue())
+
+    assert len(preview.rows) == 1
+    assert not preview.rows[0].errors, preview.rows[0].errors
+    assert preview.rows[0].decision == "create"
+    assert "Tanınmayan kolon: Hediye Ürün" not in preview.rows[0].warnings
 
 
 def test_offer_import_resolves_product_by_external_id_before_name() -> None:

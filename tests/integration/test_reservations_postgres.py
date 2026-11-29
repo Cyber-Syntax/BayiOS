@@ -15,7 +15,13 @@ from sqlalchemy.orm import Session, sessionmaker
 from alembic import command
 from bayios.adapters.db.models.inventory import StockMovement
 from bayios.adapters.db.models.products import Product
-from bayios.adapters.db.models.reservations import Reservation, ReservationItem
+from bayios.adapters.db.models.reservations import (
+    Reservation,
+    ReservationItem,
+    ReservationItemEvent,
+    ReservationReminder,
+    ReservationSetting,
+)
 from bayios.adapters.db.repositories.reservations import (
     SqlAlchemyReservationRepository,
 )
@@ -144,6 +150,77 @@ def test_hard_deleted_product_keeps_closed_line_snapshot(session: Session) -> No
     session.refresh(stored)
     assert stored.product_id is None
     assert stored.product_name_snapshot == "09470 HP"
+
+
+def test_delete_cascades_items_events_and_reminders(session: Session) -> None:
+    product = _product("Delete Cascade")
+    session.add(product)
+    session.flush()
+    reservation, lines = _reservation([(product.id, product.name, 2)])
+    repository = _persist(session, reservation, lines)
+    session.add(
+        ReservationItemEvent(
+            reservation_item_id=lines[0].id,
+            old_status=None,
+            new_status="reserved",
+            note="created",
+        )
+    )
+    session.add(
+        ReservationReminder(
+            reservation_id=reservation.id,
+            previous_due_at=reservation.reminder_due_at,
+            new_due_at=reservation.reminder_due_at,
+        )
+    )
+    session.commit()
+    reservation_id = reservation.id
+    item_id = lines[0].id
+
+    repository.delete(reservation)
+    session.commit()
+
+    assert session.get(Reservation, reservation_id) is None
+    assert session.get(ReservationItem, item_id) is None
+    assert (
+        session.scalar(
+            sa.select(sa.func.count())
+            .select_from(ReservationItemEvent)
+            .where(ReservationItemEvent.reservation_item_id == item_id)
+        )
+        == 0
+    )
+    assert (
+        session.scalar(
+            sa.select(sa.func.count())
+            .select_from(ReservationReminder)
+            .where(ReservationReminder.reservation_id == reservation_id)
+        )
+        == 0
+    )
+
+
+def test_reservation_settings_singleton_round_trip(session: Session) -> None:
+    repository = SqlAlchemyReservationRepository(session)
+    assert repository.get_setting() is None
+
+    setting = ReservationSetting(
+        setting_key="default",
+        reminder_months=12,
+    )
+    repository.add_setting(setting)
+    session.commit()
+
+    stored = repository.get_setting()
+    assert stored is not None
+    assert stored.reminder_months == 12
+
+    locked = repository.get_setting_for_update()
+    assert locked is not None
+    locked.reminder_months = 6
+    session.commit()
+
+    assert repository.get_setting().reminder_months == 6
 
 
 def test_duplicate_delivery_idempotency_key_is_rejected(session: Session) -> None:

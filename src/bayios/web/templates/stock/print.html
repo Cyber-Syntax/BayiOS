@@ -9,6 +9,7 @@
   <div>
     <a href="/stock" class="muted" style="text-decoration: none;">&larr; Stok / Sayım</a>
     <h1 style="margin-top: .25rem;">A5 {{ print_title }}</h1>
+    <p class="muted small" style="margin: .25rem 0 0;">Yazdırma penceresinde “Üstbilgi ve altbilgi” seçeneğini kapatın; aksi halde tarayıcı adres ve tarih basar.</p>
   </div>
   <div class="actions-group" style="display: flex; gap: 8px; flex-wrap: wrap;">
     <a class="btn" href="/stock/print{% if selected_category %}?category_id={{ selected_category }}{% endif %}">Tümü</a>

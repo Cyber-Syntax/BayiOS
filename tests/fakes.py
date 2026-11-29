@@ -34,6 +34,7 @@ from bayios.adapters.db.models.reservations import (
     ReservationItem,
     ReservationItemEvent,
     ReservationReminder,
+    ReservationSetting,
 )
 from bayios.application.ports.campaigns import ActiveCampaignLink
 from bayios.domain.products import normalize_product_name
@@ -373,6 +374,7 @@ class FakeReservationRepository:
         self.items: dict[uuid.UUID, list[ReservationItem]] = {}
         self.events: list[ReservationItemEvent] = []
         self.reminders: list[ReservationReminder] = []
+        self.setting: ReservationSetting | None = None
         self._next_number = 1
 
     def add(self, reservation: Reservation) -> None:
@@ -426,6 +428,22 @@ class FakeReservationRepository:
             event
             for event in self.events
             if event.reservation_item_id != item.id
+        ]
+
+    def delete(self, reservation: Reservation) -> None:
+        item_ids = {
+            item.id for item in self.items.pop(reservation.id, [])
+        }
+        self.reservations.pop(reservation.id, None)
+        self.events = [
+            event
+            for event in self.events
+            if event.reservation_item_id not in item_ids
+        ]
+        self.reminders = [
+            reminder
+            for reminder in self.reminders
+            if reminder.reservation_id != reservation.id
         ]
 
     def list(
@@ -552,6 +570,15 @@ class FakeReservationRepository:
             if movement.idempotency_key == idempotency_key:
                 return movement
         return None
+
+    def get_setting(self) -> ReservationSetting | None:
+        return self.setting
+
+    def get_setting_for_update(self) -> ReservationSetting | None:
+        return self.setting
+
+    def add_setting(self, setting: ReservationSetting) -> None:
+        self.setting = setting
 
 
 class FakeCampaignRepository:
@@ -1318,6 +1345,12 @@ class FakeUnitOfWork:
             ),
             len(self.reservations.events),
             len(self.reservations.reminders),
+            (
+                str(self.reservations.setting.id),
+                self.reservations.setting.reminder_months,
+            )
+            if self.reservations.setting is not None
+            else None,
             tuple(
                 sorted(
                     (

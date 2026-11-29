@@ -12,6 +12,7 @@ from bayios.adapters.db.models.reservations import (
     ReservationItem,
     ReservationItemEvent,
     ReservationReminder,
+    ReservationSetting,
 )
 
 
@@ -39,6 +40,8 @@ class ReservationRepository(Protocol):
     def lock_product(self, product_id: uuid.UUID) -> Product | None: ...
 
     def delete_item(self, item: ReservationItem) -> None: ...
+
+    def delete(self, reservation: Reservation) -> None: ...
 
     def list(
         self,
@@ -73,3 +76,9 @@ class ReservationRepository(Protocol):
     ) -> set[uuid.UUID]: ...
 
     def find_stock_movement(self, idempotency_key: str) -> StockMovement | None: ...
+
+    def get_setting(self) -> ReservationSetting | None: ...
+
+    def get_setting_for_update(self) -> ReservationSetting | None: ...
+
+    def add_setting(self, setting: ReservationSetting) -> None: ...

@@ -15,11 +15,13 @@ from bayios.adapters.db.models.reservations import (
 from bayios.adapters.db.models.reservations import (
     ReservationItemEvent,
     ReservationReminder,
+    ReservationSetting,
 )
 from bayios.application.errors import NotFoundError, ValidationError
 from bayios.application.ports.unit_of_work import UnitOfWork
 from bayios.domain.products import ActorContext
 from bayios.domain.reservations import (
+    REMINDER_MONTHS,
     ReminderStatus,
     ReservationStatus,
     ReservationSummary,
@@ -29,6 +31,7 @@ from bayios.domain.reservations import (
     next_reminder_status,
     summarize_reservation,
     transition_item,
+    validate_reminder_months,
 )
 from bayios.domain.reservations import (
     ReservationItem as DomainReservationItem,
@@ -55,6 +58,12 @@ REMINDER_OVERDUE_LABEL = "Gecikmiş"
 @dataclass(frozen=True)
 class NewReservationItem:
     product_id: uuid.UUID
+    quantity: int
+
+
+@dataclass(frozen=True)
+class ReturnReservationItem:
+    item_id: uuid.UUID
     quantity: int
 
 
@@ -88,6 +97,13 @@ class ReservationItemView:
     @property
     def is_terminal(self) -> bool:
         return self.open_quantity == 0
+
+
+@dataclass(frozen=True)
+class ReservationSettingsView:
+    reminder_months: int
+    updated_at: datetime | None
+    updated_by_name: str | None
 
 
 @dataclass(frozen=True)
@@ -134,6 +150,68 @@ class ReservationListItem:
         return self.summary.open_quantity
 
 
+def get_reservation_settings(uow: UnitOfWork) -> ReservationSettingsView:
+    with uow:
+        setting = uow.reservations.get_setting()
+        if setting is None:
+            return ReservationSettingsView(
+                reminder_months=REMINDER_MONTHS,
+                updated_at=None,
+                updated_by_name=None,
+            )
+        return _settings_view(setting)
+
+
+def update_reservation_settings(
+    uow: UnitOfWork,
+    reminder_months: int,
+    actor: ActorContext | None = None,
+) -> ReservationSettingsView:
+    actor = actor or ActorContext()
+    try:
+        months = int(reminder_months)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Hatırlatma süresi tam sayı olmalıdır.") from exc
+    try:
+        validated = validate_reminder_months(months)
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+    now = datetime.now(UTC)
+
+    with uow:
+        setting = uow.reservations.get_setting_for_update()
+        if setting is None:
+            setting = ReservationSetting(
+                id=uuid.uuid4(),
+                setting_key="default",
+                reminder_months=validated,
+                updated_at=now,
+                updated_by_name=actor.worker_name,
+                updated_by_device=actor.device_name,
+            )
+            uow.reservations.add_setting(setting)
+        else:
+            setting.reminder_months = validated
+            setting.updated_at = now
+            setting.updated_by_name = actor.worker_name
+            setting.updated_by_device = actor.device_name
+        uow.commit()
+        return _settings_view(setting)
+
+
+def _settings_view(setting: ReservationSetting) -> ReservationSettingsView:
+    return ReservationSettingsView(
+        reminder_months=setting.reminder_months,
+        updated_at=setting.updated_at,
+        updated_by_name=setting.updated_by_name,
+    )
+
+
+def _reminder_months_in_uow(uow: UnitOfWork) -> int:
+    setting = uow.reservations.get_setting()
+    return setting.reminder_months if setting is not None else REMINDER_MONTHS
+
+
 def create_reservation(
     uow: UnitOfWork,
     customer_name: str,
@@ -173,7 +251,9 @@ def create_reservation(
             id=uuid.uuid4(),
             customer_name=clean_name,
             reservation_date=moment,
-            reminder_due_at=initial_reminder_due(moment),
+            reminder_due_at=initial_reminder_due(
+                moment, _reminder_months_in_uow(uow)
+            ),
             reminder_status=ReminderStatus.PENDING.value,
             note=note,
             created_by_name=actor.worker_name,
@@ -316,7 +396,9 @@ def update_reservation(
             moment = _ensure_utc(reservation_date)
             reservation.reservation_date = moment
             if reservation.reminder_status == ReminderStatus.PENDING.value:
-                reservation.reminder_due_at = initial_reminder_due(moment)
+                reservation.reminder_due_at = initial_reminder_due(
+                    moment, _reminder_months_in_uow(uow)
+                )
         uow.commit()
         return reservation.id
 
@@ -444,6 +526,27 @@ def remove_reservation_item(
         )
         uow.commit()
         return reservation_id
+
+
+def delete_reservation(
+    uow: UnitOfWork,
+    reservation_id: uuid.UUID,
+) -> None:
+    """Hard-delete a reservation that has no delivered quantity.
+
+    A delivered line created a delivery_out stock movement. Deleting the
+    reservation would orphan that append-only ledger entry, so the normal UI
+    never removes a reservation with any delivered quantity.
+    """
+    with uow:
+        reservation = _require_reservation(uow, reservation_id)
+        lines = uow.reservations.get_items(reservation_id)
+        if any(line.delivered_quantity > 0 for line in lines):
+            raise ValidationError(
+                "Teslim edilmiş ürünü olan rezervasyon silinemez. Önce iade alın."
+            )
+        uow.reservations.delete(reservation)
+        uow.commit()
 
 
 def change_item_status(
@@ -581,6 +684,147 @@ def deliver_item(
         )
         uow.commit()
         return line.reservation_id
+
+
+def return_reservation_items(
+    uow: UnitOfWork,
+    reservation_id: uuid.UUID,
+    returns: Sequence[ReturnReservationItem],
+    idempotency_prefix: str,
+    note: str | None = None,
+    actor: ActorContext | None = None,
+) -> uuid.UUID:
+    """Take back delivered units and reopen the reservation.
+
+    Each returned unit creates one append-only ``return_in`` stock movement. The
+    per-line idempotency key prevents a repeated form submission from increasing
+    stock twice.
+    """
+    actor = actor or ActorContext()
+    now = datetime.now(UTC)
+    if not returns:
+        raise ValidationError("İade için en az bir satır seçilmelidir.")
+    if not idempotency_prefix.strip():
+        raise ValidationError("İade işlemi için idempotency anahtarı gereklidir.")
+
+    with uow:
+        reservation = _require_reservation(uow, reservation_id)
+        for command in sorted(returns, key=lambda item: str(item.item_id)):
+            line = uow.reservations.lock_item(command.item_id)
+            if line is None or line.reservation_id != reservation_id:
+                raise NotFoundError("Rezervasyon satırı bulunamadı.")
+            if command.quantity <= 0:
+                raise ValidationError("İade miktarı sıfırdan büyük olmalıdır.")
+            key = f"{idempotency_prefix}:{line.id}"
+            if uow.reservations.find_stock_movement(key) is not None:
+                continue
+            if line.product_id is None:
+                raise ValidationError(
+                    "Ürün kaydı silinmiş; iade stoğa eklenemez."
+                )
+            product = uow.reservations.lock_product(line.product_id)
+            if product is None:
+                raise ValidationError("Ürün bulunamadı.")
+
+            old_status = ReservationStatus(line.status)
+            try:
+                updated = _domain_item(line).return_delivered(command.quantity)
+            except ValueError as exc:
+                raise ValidationError(str(exc)) from exc
+
+            stock_before = product.physical_stock
+            product.physical_stock = stock_before + command.quantity
+            line.delivered_quantity = updated.delivered_quantity
+            line.status = updated.status.value
+            uow.products.add_stock_movement(
+                StockMovement(
+                    id=uuid.uuid4(),
+                    product_id=product.id,
+                    movement_type="return_in",
+                    quantity_delta=command.quantity,
+                    quantity_before=stock_before,
+                    quantity_after=product.physical_stock,
+                    reference_type="reservation_item",
+                    reference_id=line.id,
+                    note=note or "Rezervasyon iadesi",
+                    idempotency_key=key,
+                    created_at=now,
+                    created_by_name=actor.worker_name,
+                    created_by_device=actor.device_name,
+                )
+            )
+            event_note = "İade alındı"
+            if note:
+                event_note = f"{event_note} · {note}"
+            uow.reservations.add_event(
+                _new_event(
+                    line,
+                    old_status=old_status,
+                    new_status=updated.status,
+                    quantity_delta=command.quantity,
+                    note=event_note,
+                    actor=actor,
+                    event_at=now,
+                )
+            )
+
+        _sync_reminder_status(
+            reservation, list(uow.reservations.get_items(reservation_id))
+        )
+        uow.commit()
+        return reservation.id
+
+
+def restore_cancelled_items(
+    uow: UnitOfWork,
+    reservation_id: uuid.UUID,
+    item_ids: Sequence[uuid.UUID],
+    note: str | None = None,
+    actor: ActorContext | None = None,
+) -> uuid.UUID:
+    """Undo cancelled quantities without touching physical stock."""
+    actor = actor or ActorContext()
+    now = datetime.now(UTC)
+    if not item_ids:
+        raise ValidationError("Geri alınacak iptal edilmiş satır seçilmelidir.")
+
+    with uow:
+        reservation = _require_reservation(uow, reservation_id)
+        for item_id in sorted(set(item_ids), key=str):
+            line = uow.reservations.lock_item(item_id)
+            if line is None or line.reservation_id != reservation_id:
+                raise NotFoundError("Rezervasyon satırı bulunamadı.")
+            if line.cancelled_quantity == 0:
+                continue
+            old_status = ReservationStatus(line.status)
+            old_cancelled = line.cancelled_quantity
+            try:
+                updated = _domain_item(line).restore_cancelled()
+            except ValueError as exc:
+                raise ValidationError(str(exc)) from exc
+
+            line.cancelled_quantity = updated.cancelled_quantity
+            line.status = updated.status.value
+            event_note = "İptal geri alındı; ürün yeniden rezerve edildi"
+            if note:
+                event_note = f"{event_note} · {note}"
+            uow.reservations.add_event(
+                _new_event(
+                    line,
+                    old_status=old_status,
+                    new_status=updated.status,
+                    quantity_delta=old_cancelled,
+                    note=event_note,
+                    actor=actor,
+                    event_at=now,
+                )
+            )
+
+        _sync_reminder_status(
+            reservation, list(uow.reservations.get_items(reservation_id))
+        )
+        uow.commit()
+        return reservation.id
 
 
 def cancel_item(
