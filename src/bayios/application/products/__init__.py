@@ -235,7 +235,7 @@ def update_product(
         raise ValidationError("Fiziksel stok negatif olamaz.")
 
     with uow:
-        product = uow.products.get_by_id(product_id)
+        product = uow.products.get_for_update(product_id)
         if product is None:
             raise ValueError("Ürün bulunamadı.")
 
@@ -444,7 +444,7 @@ def adjust_product_stock(
     actor = actor or ActorContext()
 
     with uow:
-        product = uow.products.get_by_id(product_id)
+        product = uow.products.get_for_update(product_id)
         if product is None:
             raise ValueError("Ürün bulunamadı.")
 

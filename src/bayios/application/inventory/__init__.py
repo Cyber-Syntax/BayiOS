@@ -491,7 +491,8 @@ def _complete_stock_count(
 
     product_ids = list(positive)
     products = {
-        product.id: product for product in uow.products.get_by_ids(product_ids)
+        product.id: product
+        for product in uow.products.get_by_ids_for_update(product_ids)
     }
     if len(products) != len(product_ids):
         raise ConflictError(
@@ -631,7 +632,7 @@ def cancel_stock_count_session(
                 product_ids = [uuid.UUID(movement.product_id) for movement in movements]
                 products = {
                     product.id: product
-                    for product in uow.products.get_by_ids(product_ids)
+                    for product in uow.products.get_by_ids_for_update(product_ids)
                 }
                 if len(products) != len(product_ids):
                     raise ConflictError(

@@ -121,6 +121,14 @@ class FakeProductRepository:
         target = set(product_ids)
         return [p for p in self.products.values() if p.id in target]
 
+    def get_for_update(self, product_id: uuid.UUID) -> Product | None:
+        return self.get_by_id(product_id)
+
+    def get_by_ids_for_update(
+        self, product_ids: Sequence[uuid.UUID]
+    ) -> Sequence[Product]:
+        return self.get_by_ids(product_ids)
+
     def set_archived(self, product_ids: Sequence[uuid.UUID], archived: bool = True) -> int:
         count = 0
         for pid in product_ids:

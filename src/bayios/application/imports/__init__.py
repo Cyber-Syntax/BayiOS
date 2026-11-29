@@ -1035,6 +1035,7 @@ def commit_product_import(
                 )
 
             if row.quantity is not None:
+                uow.products.get_by_ids_for_update([product.id])
                 new_qty = int(row.quantity)
                 old_qty = product.physical_stock
                 if old_qty != new_qty:

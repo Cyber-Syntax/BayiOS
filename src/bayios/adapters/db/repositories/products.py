@@ -106,6 +106,26 @@ class SqlAlchemyProductRepository:
             sa.select(Product).where(Product.id.in_(product_ids))
         ).all()
 
+    def get_for_update(self, product_id: uuid.UUID) -> Product | None:
+        return self._session.scalar(
+            sa.select(Product)
+            .where(Product.id == product_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
+    def get_by_ids_for_update(
+        self, product_ids: Sequence[uuid.UUID]
+    ) -> Sequence[Product]:
+        if not product_ids:
+            return []
+        return self._session.scalars(
+            sa.select(Product)
+            .where(Product.id.in_(product_ids))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).all()
+
     def set_archived(self, product_ids: Sequence[uuid.UUID], archived: bool = True) -> int:
         if not product_ids:
             return 0
