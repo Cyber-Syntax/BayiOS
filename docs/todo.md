@@ -27,6 +27,13 @@
 
 ## in-progress
 
+## faz 3'te bulunan, ilgili işte düzeltilecekler
+
+- [ ] **Ürün düzenleme modalındaki para alanları ham `Decimal` gösteriyor** (örn. `38099.00`); teklif formundaki gibi Türkçe biçim (`38.099,00`) kullanılmalı. `templates/products/detail.html` ve `tr_money`; `_parse_decimal_form` Türkçe biçimi zaten kabul ediyor. (Ürün/fiyat düzenleme işinde.)
+- [ ] **Tek düzenleme formunda stok hareketi notu alanı yok**; hareket sabit "Manuel stok düzeltmesi" notuyla yazılıyor. Eski stok modalındaki açıklama alanı gerekiyorsa forma opsiyonel "stok notu" alanı eklenmeli (`update_product(stock_note=...)`). (Stok hareket geçmişi/düzeltme işinde.)
+- [ ] **`update_dealer_pricing` application use case'i artık bir route'a bağlı değil** (ayrı "Fiyatları Güncelle" modalı kaldırıldı). JSON API veya bayi fiyatı ekranı gelince ya kullanılmalı ya da kaldırılmalı. (Bayi fiyatı/Ayarlar işinde.)
+- [ ] **Mevcut kırık integration testi:** `tests/integration/test_reservations_postgres.py::test_delete_cascades_items_events_and_reminders` tek başına da düşüyor (silinen `ReservationItem` `session.get` ile identity map'ten dönüyor). Faz 3 doğrulamasında görüldü; rezervasyon silme/dayanıklılık işinde düzeltilmeli.
+
 ## good-to-have
 
 - [ ] Bayi os resimlerini readme.md ekle

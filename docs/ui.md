@@ -317,6 +317,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - **Mobil (<768px):** “Teklife Ekle” ve “Rezervasyon Aç” alt sabit aksiyon alanındadır; diğer eylemler “Diğer işlemler” menüsünde kalır. İçerik için alt boşluk ve safe-area ayrılır.
 - **Masaüstü (≥768px):** mevcut aksiyon düzeni ve iki sütunlu hero korunur.
 - Modallar: düzenleme mobilde tam ekrana yakın; stok ve bayi fiyatı aynı düzenleme formunun bölümleridir. Formlar tek sütun; gövde kayar; alt eylemler yan yana ve görünür kalır. İki aşamalı silme korunur.
+- Düzenleme modalı masaüstünde 560px genişliktedir ve dört bölüm başlığı taşır: “Ürün” (ad, scraper ID, kategori), “Fiyatlar” (normal, Oliz, alış), “Bayi Fiyatı” (nakit/kart taban, bayi notu), “Stok” (fiziksel stok). Gövde kayarken Vazgeç/Kaydet çubuğu modalın alt kenarına sabitlenir; içerik çubuğun altında görünmez.
 - Ürün düzenleme modalında kategori, nakit/kart taban fiyatı, bayi notu, scraper ID ve fiziksel stok alanları bulunur; kategori ana verisi Ayarlar’dadır.
 - Aktif kampanya satırında “Kampanyayı aç” eylemi indirim/hediye bilgi satırının sağındadır; mobilde “Aç” olarak kısalır.
 - “Fiyat ve stok” ile kampanya satırlarının üst/alt boşlukları aynı ritimdedir; iç içe kart yoktur.

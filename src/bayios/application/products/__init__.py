@@ -8,11 +8,18 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from bayios.adapters.db.models.inventory import StockMovement
-from bayios.adapters.db.models.products import Product, ProductPriceHistory
+from bayios.adapters.db.models.products import (
+    Product,
+    ProductExternalIdHistory,
+    ProductPriceHistory,
+)
+from bayios.application.dealer_pricing import apply_dealer_pricing_values
 from bayios.application.errors import (
     ProductAlreadyExistsError,
     ProductHasOpenReservationsError,
+    ValidationError,
 )
+from bayios.application.inventory import add_product_category
 from bayios.application.ports.unit_of_work import UnitOfWork
 from bayios.application.tabular import (
     ColumnSpec,
@@ -20,6 +27,7 @@ from bayios.application.tabular import (
     write_csv,
     write_xlsx,
 )
+from bayios.domain.dealer_pricing import validate_floor_prices
 from bayios.domain.inventory import StockSummary
 from bayios.domain.products import (
     ActorContext,
@@ -34,6 +42,15 @@ class ProductDetail:
     price_history: Sequence[ProductPriceHistory]
     stock_movements: Sequence[StockMovement]
     open_reservation: int
+
+
+@dataclass(frozen=True)
+class DealerPricingInput:
+    """Cash/card floor prices and dealer note submitted from the edit form."""
+
+    cash_floor_price: Decimal | None = None
+    card_floor_price: Decimal | None = None
+    note: str | None = None
 
 
 def get_product(uow: UnitOfWork, product_id: uuid.UUID) -> Product | None:
@@ -175,7 +192,20 @@ def update_product(
     cost_price: Decimal | None = None,
     category_id: uuid.UUID | None = None,
     actor: ActorContext | None = None,
+    *,
+    external_id: str | None = None,
+    new_category_name: str | None = None,
+    dealer_pricing: DealerPricingInput | None = None,
+    physical_stock: int | None = None,
 ) -> Product:
+    """Update every editable product field in a single transaction.
+
+    external_id=None keeps the current scraper id, while an empty string clears
+    it and keeps the old value as an alias. dealer_pricing=None and
+    physical_stock=None leave those sections untouched. Only real changes create
+    price history, dealer pricing history or a stock movement, so an unchanged
+    physical stock does not append a manual_adjustment row.
+    """
     clean_name = name.strip()
     if not clean_name:
         raise ValueError("Ürün adı boş olamaz.")
@@ -184,21 +214,53 @@ def update_product(
     now = datetime.now(UTC)
     actor = actor or ActorContext()
 
+    floors: tuple[Decimal | None, Decimal | None] | None = None
+    if dealer_pricing is not None:
+        try:
+            floors = validate_floor_prices(
+                dealer_pricing.cash_floor_price,
+                dealer_pricing.card_floor_price,
+            )
+        except ValueError as exc:
+            raise ValidationError(
+                "Nakit ve kart taban fiyatları negatif olamaz."
+            ) from exc
+    if physical_stock is not None and physical_stock < 0:
+        raise ValidationError("Fiziksel stok negatif olamaz.")
+
     with uow:
         product = uow.products.get_by_id(product_id)
         if product is None:
             raise ValueError("Ürün bulunamadı.")
-        if category_id is not None and uow.products.get_category(category_id) is None:
+
+        creating_category = bool(new_category_name and new_category_name.strip())
+        if (
+            not creating_category
+            and category_id is not None
+            and uow.products.get_category(category_id) is None
+        ):
             raise ValueError("Seçilen kategori bulunamadı.")
 
-        if norm_name != product.name_normalized:
+        name_changed = norm_name != product.name_normalized
+        if name_changed:
             duplicate = uow.products.get_by_normalized_name(norm_name)
             if duplicate is not None and duplicate.id != product.id:
                 raise ProductAlreadyExistsError(
                     f"'{clean_name}' adında bir ürün zaten mevcut."
                 )
+
+        # Every validation above runs before the first write; only real changes
+        # reach the repositories below so no-op edits stay silent.
+        external_changed, resolved_external_id = _resolve_external_id(
+            uow, product, external_id
+        )
+        if creating_category:
+            category_id = add_product_category(uow, new_category_name).id
+        if name_changed:
             product.name = clean_name
             product.name_normalized = norm_name
+        if external_changed:
+            _write_external_id(uow, product, resolved_external_id, now)
 
         price_changes = (
             ("regular_price", product.regular_price, regular_price),
@@ -234,8 +296,100 @@ def update_product(
 
         product.category_id = category_id
 
+        if dealer_pricing is not None and floors is not None:
+            existing = uow.dealer_pricing.get(product.id)
+            clean_note = (dealer_pricing.note or "").strip() or None
+            if (
+                existing is not None
+                or floors[0] is not None
+                or floors[1] is not None
+                or clean_note is not None
+            ):
+                apply_dealer_pricing_values(
+                    uow,
+                    product_id=product.id,
+                    cash_floor_price=floors[0],
+                    card_floor_price=floors[1],
+                    note=dealer_pricing.note,
+                    actor=actor,
+                    now=now,
+                )
+
+        if physical_stock is not None and physical_stock != product.physical_stock:
+            old_stock = product.physical_stock
+            product.physical_stock = physical_stock
+            uow.products.add_stock_movement(
+                StockMovement(
+                    id=uuid.uuid4(),
+                    product_id=product.id,
+                    movement_type="manual_adjustment",
+                    quantity_delta=physical_stock - old_stock,
+                    quantity_before=old_stock,
+                    quantity_after=physical_stock,
+                    note="Manuel stok düzeltmesi",
+                    created_at=now,
+                    created_by_name=actor.worker_name,
+                    created_by_device=actor.device_name,
+                )
+            )
+
         uow.commit()
         return product
+
+
+def _resolve_external_id(
+    uow: UnitOfWork,
+    product: Product,
+    raw_external_id: str | None,
+) -> tuple[bool, str | None]:
+    """Validate the requested scraper id without touching the product.
+
+    Returns (changed, resolved_id). A replaced id stays resolvable through the
+    alias table, while an id that belongs to another product (current or alias)
+    raises a typed conflict.
+    """
+    if raw_external_id is None:
+        return False, product.external_id
+    new_id = raw_external_id.strip() or None
+    if new_id == product.external_id:
+        return False, new_id
+    if new_id is not None:
+        owner = uow.products.get_by_external_id_including_history(new_id)
+        if owner is not None and owner.id != product.id:
+            raise ValidationError(
+                f"Ürün ID başka bir üründe kullanılıyor: {new_id}"
+            )
+    return True, new_id
+
+
+def _write_external_id(
+    uow: UnitOfWork,
+    product: Product,
+    new_id: str | None,
+    now: datetime,
+) -> None:
+    """Persist a validated scraper id change inside the caller transaction.
+
+    The replaced id becomes an alias and re-adopting an old id removes its alias
+    row instead of leaving a duplicate.
+    """
+    old_id = product.external_id
+    if old_id:
+        history_ids = {
+            entry.external_id for entry in uow.products.get_external_id_history()
+        }
+        if old_id not in history_ids:
+            uow.products.add_external_id_history(
+                ProductExternalIdHistory(
+                    id=uuid.uuid4(),
+                    product_id=product.id,
+                    external_id=old_id,
+                    created_at=now,
+                )
+            )
+    if new_id is not None:
+        uow.products.delete_external_id_history(new_id)
+    product.external_id = new_id
 
 
 def archive_products(

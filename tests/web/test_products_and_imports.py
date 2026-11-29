@@ -350,6 +350,147 @@ def test_product_detail_hides_oliz_discount_without_oliz_price(
     assert "Oliz indirimi:" not in response.text
 
 
+
+def test_product_detail_edit_form_has_every_field_and_no_separate_modals(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+
+    html = client.get(f"/products/{product.id}").text
+
+    for field_id in (
+        "edit-product-name",
+        "edit-product-external-id",
+        "edit-product-category",
+        "edit-product-regular",
+        "edit-product-oliz",
+        "edit-product-cost",
+        "edit-dealer-cash",
+        "edit-dealer-card",
+        "edit-dealer-note",
+        "edit-product-stock",
+    ):
+        assert f'id="{field_id}"' in html
+    assert html.count(f'action="/products/{product.id}/edit"') == 1
+    assert "Fiyatları Güncelle" not in html
+    assert "Stok Güncelle" not in html
+    assert "showStockModal" not in html
+    assert "showDealerModal" not in html
+    assert f'action="/products/{product.id}/dealer-pricing"' not in html
+
+
+def test_product_edit_saves_product_dealer_stock_and_scraper_id_together(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+
+    response = client.post(
+        f"/products/{product.id}/edit",
+        data={
+            "name": "07325 A Guncel",
+            "regular_price": "40.000 TL",
+            "website_discounted_price": "36.000 TL",
+            "cost_price": "30.000 TL",
+            "external_id": "7188220260",
+            "cash_floor_price": "36.000",
+            "card_floor_price": "36.500",
+            "dealer_note": "Kasım bayi fiyatı",
+            "physical_stock": "9",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert fake_uow.committed
+    assert "Ürün bilgileri güncellendi." in client.get(
+        response.headers["location"]
+    ).text
+    assert product.name == "07325 A Guncel"
+    assert product.regular_price == Decimal(40000)
+    assert product.website_discounted_price == Decimal(36000)
+    assert product.cost_price == Decimal(30000)
+    assert product.external_id == "7188220260"
+    assert product.physical_stock == 9
+
+    pricing = fake_uow.dealer_pricing.get(product.id)
+    assert pricing is not None
+    assert pricing.cash_floor_price == Decimal(36000)
+    assert pricing.card_floor_price == Decimal(36500)
+    assert pricing.note == "Kasım bayi fiyatı"
+    assert len(fake_uow.dealer_pricing.pricing_history) == 1
+
+    movements = fake_uow.products.get_stock_movements(product.id)
+    assert len(movements) == 1
+    assert movements[0].movement_type == "manual_adjustment"
+    assert movements[0].quantity_delta == 4
+    assert len(fake_uow.products.get_price_history(product.id)) == 3
+
+
+def test_product_edit_with_unchanged_stock_writes_no_movement(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+
+    response = client.post(
+        f"/products/{product.id}/edit",
+        data={
+            "name": product.name,
+            "regular_price": "38099",
+            "website_discounted_price": "34099",
+            "cost_price": "",
+            "physical_stock": str(product.physical_stock),
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert fake_uow.committed
+    assert fake_uow.products.get_stock_movements(product.id) == []
+    assert fake_uow.products.get_price_history(product.id) == []
+    assert fake_uow.dealer_pricing.get(product.id) is None
+
+
+def test_product_edit_rejects_external_id_conflict_without_partial_writes(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    other = Product(
+        id=uuid.uuid4(),
+        name="Başka Ürün",
+        name_normalized="başka ürün",
+        regular_price=Decimal(100),
+        physical_stock=1,
+        external_id="SHARED-ID",
+    )
+    fake_uow.products.add(other)
+
+    response = client.post(
+        f"/products/{product.id}/edit",
+        data={
+            "name": "07325 A Guncel",
+            "regular_price": "40.000 TL",
+            "cost_price": "30.000 TL",
+            "external_id": "SHARED-ID",
+            "cash_floor_price": "36.000",
+            "dealer_note": "Kasım bayi fiyatı",
+            "physical_stock": "9",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    page = client.get(response.headers["location"])
+    assert "İşlem yapılamadı:" in page.text
+    assert "başka bir üründe kullanılıyor" in page.text
+
+    assert product.name == "07325 A"
+    assert product.regular_price == Decimal("38099.00")
+    assert product.physical_stock == 5
+    assert product.external_id is None
+    assert fake_uow.products.get_stock_movements(product.id) == []
+    assert fake_uow.products.get_price_history(product.id) == []
+    assert fake_uow.dealer_pricing.get(product.id) is None
+
 def test_get_imports_upload_page(client: TestClient) -> None:
     response = client.get("/imports/products")
     assert response.status_code == 200

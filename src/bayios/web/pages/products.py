@@ -10,10 +10,7 @@ from fastapi import APIRouter, Form, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from bayios.application.campaigns import list_active_campaigns_for_product
-from bayios.application.dealer_pricing import (
-    get_dealer_pricing,
-    update_dealer_pricing,
-)
+from bayios.application.dealer_pricing import get_dealer_pricing
 from bayios.application.errors import (
     NotFoundError,
     ProductAlreadyExistsError,
@@ -21,11 +18,9 @@ from bayios.application.errors import (
     ValidationError,
 )
 from bayios.application.imports import _normalize_decimal
-from bayios.application.inventory import (
-    create_product_category,
-    list_categories,
-)
+from bayios.application.inventory import list_categories
 from bayios.application.products import (
+    DealerPricingInput,
     adjust_product_stock,
     archive_products,
     assign_products_category,
@@ -314,12 +309,13 @@ def update_product_route(
     cost_price: Annotated[str | None, Form()] = None,
     category_id: Annotated[str | None, Form()] = None,
     new_category_name: Annotated[str | None, Form()] = None,
+    external_id: Annotated[str | None, Form()] = None,
+    cash_floor_price: Annotated[str | None, Form()] = None,
+    card_floor_price: Annotated[str | None, Form()] = None,
+    dealer_note: Annotated[str | None, Form()] = None,
+    physical_stock: Annotated[int | None, Form()] = None,
 ) -> Response:
     try:
-        resolved_category_id = _parse_uuid_form(category_id)
-        if new_category_name and new_category_name.strip():
-            category = create_product_category(uow, new_category_name)
-            resolved_category_id = category.id
         update_product(
             uow=uow,
             product_id=product_id,
@@ -327,13 +323,23 @@ def update_product_route(
             regular_price=_parse_decimal_form(regular_price),
             website_discounted_price=_parse_decimal_form(website_discounted_price),
             cost_price=_parse_decimal_form(cost_price),
-            category_id=resolved_category_id,
+            category_id=_parse_uuid_form(category_id),
             actor=actor,
+            external_id=external_id,
+            new_category_name=new_category_name,
+            dealer_pricing=DealerPricingInput(
+                cash_floor_price=_parse_decimal_form(cash_floor_price),
+                card_floor_price=_parse_decimal_form(card_floor_price),
+                note=dealer_note,
+            ),
+            physical_stock=physical_stock,
         )
+    except HTTPException as exc:
+        return _error_redirect(f"/products/{product_id}", str(exc.detail))
     except ProductAlreadyExistsError as exc:
         return _error_redirect(f"/products/{product_id}", str(exc))
     except (ValueError, ValidationError, NotFoundError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return _error_redirect(f"/products/{product_id}", str(exc))
 
     return RedirectResponse(
         url=f"/products/{product_id}?msg=product_updated", status_code=303
@@ -390,34 +396,6 @@ def export_xlsx(uow: UnitOfWorkDep) -> Response:
         headers={"Content-Disposition": "attachment; filename=bayios-urunler.xlsx"},
     )
 
-
-@router.post("/{product_id}/dealer-pricing")
-def update_dealer_pricing_route(
-    product_id: uuid.UUID,
-    uow: UnitOfWorkDep,
-    actor: ActorDep,
-    cash_floor_price: Annotated[str | None, Form()] = None,
-    card_floor_price: Annotated[str | None, Form()] = None,
-    note: Annotated[str | None, Form()] = None,
-) -> RedirectResponse:
-    try:
-        cash = _parse_decimal_form(cash_floor_price)
-        card = _parse_decimal_form(card_floor_price)
-        update_dealer_pricing(uow, product_id, cash, card, note, actor)
-    except HTTPException as exc:
-        query = urlencode({"msg": f"error:{exc.detail}"})
-        return RedirectResponse(
-            url=f"/products/{product_id}?{query}", status_code=303
-        )
-    except (ValidationError, NotFoundError) as exc:
-        query = urlencode({"msg": f"error:{exc}"})
-        return RedirectResponse(
-            url=f"/products/{product_id}?{query}", status_code=303
-        )
-    query = urlencode({"msg": "dealer_pricing_updated"})
-    return RedirectResponse(
-        url=f"/products/{product_id}?{query}", status_code=303
-    )
 
 
 @router.get("/{product_id}", response_class=HTMLResponse)

@@ -147,6 +147,22 @@ def create_product_category(
     name: str,
     commission_group: str | None = None,
 ) -> ProductCategory:
+    with uow:
+        category = add_product_category(uow, name, commission_group)
+        uow.commit()
+        return category
+
+
+def add_product_category(
+    uow: UnitOfWork,
+    name: str,
+    commission_group: str | None = None,
+) -> ProductCategory:
+    """Create a category inside an active unit of work.
+
+    The caller owns the transaction; this helper never commits so a failed
+    product edit does not leave a newly created category behind.
+    """
     clean_name = name.strip()
     if not clean_name:
         raise ValidationError("Kategori adı boş olamaz.")
@@ -156,18 +172,16 @@ def create_product_category(
         commission_group = commission_group_for_category_name(canonical).value
     if commission_group not in {"klima", "other"}:
         raise ValidationError("Geçersiz komisyon grubu.")
-    with uow:
-        if uow.products.get_category_by_normalized(normalized) is not None:
-            raise ValidationError(f"'{canonical}' adında bir kategori zaten mevcut.")
-        category = ProductCategory(
-            id=uuid.uuid4(),
-            name=canonical,
-            name_normalized=normalized,
-            commission_group=commission_group,
-        )
-        uow.products.add_category(category)
-        uow.commit()
-        return category
+    if uow.products.get_category_by_normalized(normalized) is not None:
+        raise ValidationError(f"'{canonical}' adında bir kategori zaten mevcut.")
+    category = ProductCategory(
+        id=uuid.uuid4(),
+        name=canonical,
+        name_normalized=normalized,
+        commission_group=commission_group,
+    )
+    uow.products.add_category(category)
+    return category
 
 
 def update_product_category_group(

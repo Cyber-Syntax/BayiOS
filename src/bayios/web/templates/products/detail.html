@@ -5,9 +5,7 @@
 <div x-data="{
   showDeleteModal: false,
   deleteStep: 1,
-  showStockModal: false,
-  showEditModal: false,
-  showDealerModal: false
+  showEditModal: false
 }">
 
 {% set msg = request.query_params.get('msg') %}
@@ -19,8 +17,6 @@
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Ürün arşive kaldırıldı.</span></div>
 {% elif msg == 'unarchived' %}
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Ürün arşivden çıkarıldı.</span></div>
-{% elif msg == 'dealer_pricing_updated' %}
-<div class="alert alert-success"><span><strong>Başarılı:</strong> Bayi nakit/kart taban fiyatları güncellendi.</span></div>
 {% elif msg and msg.startswith('error:') %}
 <div class="alert alert-danger"><span><strong>İşlem yapılamadı:</strong> {{ msg[6:] }}</span></div>
 {% endif %}
@@ -55,7 +51,6 @@
       </summary>
       <div class="menu-panel">
         <button type="button" @click="showEditModal = true">{{ icon("edit", "icon icon-sm") }} Düzenle</button>
-        <button type="button" @click="showStockModal = true">{{ icon("stock", "icon icon-sm") }} Stok Güncelle</button>
         <form method="post" action="/products/{{ product.id }}/archive">
           <input type="hidden" name="action" value="{% if product.is_archived %}unarchive{% else %}archive{% endif %}">
           <button type="submit">{{ icon("archive", "icon icon-sm") }} {% if product.is_archived %}Arşivden Çıkar{% else %}Arşivle{% endif %}</button>
@@ -108,10 +103,6 @@
     {% if dealer_pricing and dealer_pricing.updated_at %}
     <div class="form-hint">Son bayi fiyatı güncellemesi: {{ dealer_pricing.updated_at | tr_datetime }}{% if dealer_pricing.updated_by_name %} · {{ dealer_pricing.updated_by_name }}{% endif %}</div>
     {% endif %}
-
-    <div class="product-actions">
-      <button type="button" class="btn btn-ghost" @click="showDealerModal = true">{{ icon("sliders") }} Fiyatları Güncelle</button>
-    </div>
   </section>
 
   <aside class="product-side">
@@ -413,20 +404,39 @@
 
 <!-- Edit Product Modal -->
 <div x-show="showEditModal" class="modal-backdrop modal-backdrop-full" x-cloak @click.self="showEditModal = false">
-  <div class="modal-box modal-box-full" role="dialog" aria-modal="true" aria-labelledby="edit-product-title">
+  <div class="modal-box modal-box-full product-edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-product-title">
     <div class="modal-header">
       <div>
         <h2 id="edit-product-title">Ürün Bilgilerini Düzenle</h2>
-        <p>Boş bırakılan fiyat alanları temizlenir; stok için ayrı işlem kullanılır.</p>
+        <p>Ürün, bayi fiyatı, scraper ID ve fiziksel stok tek işlemde kaydedilir; boş bırakılan fiyat alanları temizlenir.</p>
       </div>
       <button type="button" class="modal-close" @click="showEditModal = false" aria-label="Kapat">{{ icon("close") }}</button>
     </div>
     <form method="post" action="/products/{{ product.id }}/edit">
+      <h3 class="form-section-title">Ürün</h3>
       <div class="form-group">
         <label for="edit-product-name">Ürün Adı *</label>
         <input type="text" id="edit-product-name" name="name" class="form-control" value="{{ product.name }}" required>
       </div>
       <div class="form-grid-2">
+        <div class="form-group">
+          <label for="edit-product-external-id">Scraper ID</label>
+          <input type="text" id="edit-product-external-id" name="external_id" class="form-control" value="{{ product.external_id or '' }}" placeholder="örn: 7188220260" autocomplete="off">
+          <span class="form-hint">Boş bırakılırsa ID temizlenir; eski ID alias olarak korunur.</span>
+        </div>
+        <div class="form-group">
+          <label for="edit-product-category">Kategori</label>
+          <select id="edit-product-category" name="category_id" class="form-control">
+            <option value="">Kategorisiz</option>
+            {% for category in categories %}
+            <option value="{{ category.id }}" {% if product.category_id == category.id %}selected{% endif %}>{{ category.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <h3 class="form-section-title">Fiyatlar</h3>
+      <div class="form-grid-3">
         <div class="form-group">
           <label for="edit-product-regular">Normal Fiyat (TL)</label>
           <input type="text" id="edit-product-regular" name="regular_price" class="form-control" value="{{ product.regular_price if product.regular_price is not none else '' }}" inputmode="decimal">
@@ -439,79 +449,36 @@
           <label for="edit-product-cost">Alış Maliyeti (TL)</label>
           <input type="text" id="edit-product-cost" name="cost_price" class="form-control" value="{{ product.cost_price if product.cost_price is not none else '' }}" inputmode="decimal">
         </div>
-        <div class="form-group">
-          <label for="edit-product-category">Kategori</label>
-          <select id="edit-product-category" name="category_id" class="form-control">
-            <option value="">Kategorisiz</option>
-            {% for category in categories %}
-            <option value="{{ category.id }}" {% if product.category_id == category.id %}selected{% endif %}>{{ category.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
       </div>
-      <div class="modal-actions">
-        <button type="button" class="btn" @click="showEditModal = false">Vazgeç</button>
-        <button type="submit" class="btn btn-primary">Kaydet</button>
-      </div>
-    </form>
-  </div>
-</div>
 
-<!-- Stock Update Modal -->
-<div x-show="showStockModal" class="modal-backdrop" x-cloak @click.self="showStockModal = false">
-  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="stock-modal-title">
-    <div class="modal-header">
-      <div>
-        <h2 id="stock-modal-title">Stok Miktarını Güncelle</h2>
-        <p>Fiziksel stok doğrudan satılabilir stoktur; değişiklik hareket geçmişine yazılır.</p>
-      </div>
-      <button type="button" class="modal-close" @click="showStockModal = false" aria-label="Kapat">{{ icon("close") }}</button>
-    </div>
-    <form method="post" action="/products/{{ product.id }}/stock">
-      <div class="form-group">
-        <label for="stock-modal-value">Yeni Fiziksel Stok *</label>
-        <input type="number" id="stock-modal-value" name="physical_stock" class="form-control" value="{{ product.physical_stock }}" required inputmode="numeric">
-      </div>
-      <div class="form-group">
-        <label for="stock-modal-note">Açıklama / Not</label>
-        <input type="text" id="stock-modal-note" name="note" class="form-control" placeholder="örn: Raf sayımı düzeltmesi, hasarlı ürün ayrıldı">
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn" @click="showStockModal = false">Vazgeç</button>
-        <button type="submit" class="btn btn-primary">Kaydet</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Dealer Pricing Modal -->
-<div x-show="showDealerModal" class="modal-backdrop" x-cloak @click.self="showDealerModal = false">
-  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="dealer-modal-title">
-    <div class="modal-header">
-      <div>
-        <h2 id="dealer-modal-title">Bayi Taban Fiyatları</h2>
-        <p>Ürüne özel nakit/kart taban fiyatları genel bayi indirimi oranından ayrıdır.</p>
-      </div>
-      <button type="button" class="modal-close" @click="showDealerModal = false" aria-label="Kapat">{{ icon("close") }}</button>
-    </div>
-    <form method="post" action="/products/{{ product.id }}/dealer-pricing">
+      <h3 class="form-section-title">Bayi Fiyatı</h3>
       <div class="form-grid-2">
         <div class="form-group">
-          <label for="dealer-cash">Nakit Taban (TL)</label>
-          <input type="text" id="dealer-cash" name="cash_floor_price" class="form-control" value="{{ dealer_pricing.cash_floor_price if dealer_pricing and dealer_pricing.cash_floor_price is not none else '' }}" inputmode="decimal">
+          <label for="edit-dealer-cash">Nakit Taban (TL)</label>
+          <input type="text" id="edit-dealer-cash" name="cash_floor_price" class="form-control" value="{{ dealer_pricing.cash_floor_price if dealer_pricing and dealer_pricing.cash_floor_price is not none else '' }}" inputmode="decimal">
         </div>
         <div class="form-group">
-          <label for="dealer-card">Kart Taban (TL)</label>
-          <input type="text" id="dealer-card" name="card_floor_price" class="form-control" value="{{ dealer_pricing.card_floor_price if dealer_pricing and dealer_pricing.card_floor_price is not none else '' }}" inputmode="decimal">
+          <label for="edit-dealer-card">Kart Taban (TL)</label>
+          <input type="text" id="edit-dealer-card" name="card_floor_price" class="form-control" value="{{ dealer_pricing.card_floor_price if dealer_pricing and dealer_pricing.card_floor_price is not none else '' }}" inputmode="decimal">
         </div>
       </div>
       <div class="form-group">
-        <label for="dealer-note">Not</label>
-        <input type="text" id="dealer-note" name="note" class="form-control" value="{{ dealer_pricing.note if dealer_pricing and dealer_pricing.note else '' }}" placeholder="örn: Kasım ayı bayi fiyatı">
-        <span class="form-hint">Boş bırakılan taban fiyat temizlenir. Yalnızca değer değiştiğinde geçmiş kaydı oluşur.</span>
+        <label for="edit-dealer-note">Bayi Notu</label>
+        <input type="text" id="edit-dealer-note" name="dealer_note" class="form-control" value="{{ dealer_pricing.note if dealer_pricing and dealer_pricing.note else '' }}" placeholder="örn: Kasım ayı bayi fiyatı">
+        <span class="form-hint">Boş bırakılan taban fiyat temizlenir. Yalnızca değer değiştiğinde bayi fiyat geçmişi oluşur.</span>
       </div>
+
+      <h3 class="form-section-title">Stok</h3>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="edit-product-stock">Fiziksel Stok *</label>
+          <input type="number" id="edit-product-stock" name="physical_stock" class="form-control" value="{{ product.physical_stock }}" min="0" required inputmode="numeric">
+          <span class="form-hint">Değer değişmezse stok hareketi yazılmaz.</span>
+        </div>
+      </div>
+
       <div class="modal-actions">
-        <button type="button" class="btn" @click="showDealerModal = false">Vazgeç</button>
+        <button type="button" class="btn" @click="showEditModal = false">Vazgeç</button>
         <button type="submit" class="btn btn-primary">Kaydet</button>
       </div>
     </form>

@@ -430,7 +430,9 @@ def test_product_detail_shows_active_campaigns_and_dealer_pricing(
     assert "Aktif Kampanyalar" in response.text
     assert "Hediye Kampanyası" in response.text
     assert "Bayi Fiyatı" in response.text
-    assert "Fiyatları Güncelle" in response.text
+    # Bayi fiyatı ayrı modal değil, tek ürün düzenleme formunun bir bölümüdür.
+    assert 'id="edit-dealer-cash"' in response.text
+    assert "Fiyatları Güncelle" not in response.text
 
 
 def test_dealer_pricing_update_saves_values_and_history(
@@ -439,11 +441,15 @@ def test_dealer_pricing_update_saves_values_and_history(
     product = _product(fake_uow)
 
     response = client.post(
-        f"/products/{product.id}/dealer-pricing",
+        f"/products/{product.id}/edit",
         data={
+            "name": product.name,
+            "regular_price": "25999",
+            "website_discounted_price": "23999",
+            "physical_stock": str(product.physical_stock),
             "cash_floor_price": "22000",
             "card_floor_price": "22500",
-            "note": "Kasım fiyatı",
+            "dealer_note": "Kasım fiyatı",
         },
         follow_redirects=False,
     )
