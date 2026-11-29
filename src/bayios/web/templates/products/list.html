@@ -9,6 +9,7 @@
   selectedIds: [],
   selectAll: false,
   bulkOpen: false,
+  filtersOpen: false,
   init() {
     const container = document.getElementById('products-table-container');
     if (container) {
@@ -148,8 +149,15 @@
       </details>
     </div>
     <details class="menu mobile-actions">
-      <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">{{ icon("more") }}</summary>
+      <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">
+        {{ icon("more") }}
+        <span class="filter-active-dot" data-list-filter-dot='{"status":"active"}' aria-hidden="true"{% if not has_filters %} hidden{% endif %}></span>
+      </summary>
       <div class="menu-panel">
+        <button type="button" class="mobile-filter-toggle" @click="filtersOpen = !filtersOpen; $el.closest('details').removeAttribute('open')">
+          {{ icon("filter", "icon icon-sm") }}
+          Filtreler
+        </button>
         <a href="/imports/products">İçe Aktar</a>
         <a data-list-link="/products/export/csv" href="/products/export/csv{% if export_query %}?{{ export_query }}{% endif %}">CSV Dışa Aktar</a>
         <a data-list-link="/products/export/xlsx" href="/products/export/xlsx{% if export_query %}?{{ export_query }}{% endif %}">Excel Dışa Aktar</a>
@@ -158,7 +166,7 @@
   </div>
 </div>
 
-<div class="catalog-toolbar products-toolbar">
+<div class="catalog-toolbar products-toolbar" :class="{ 'filters-open': filtersOpen }">
   <div class="panel">
     <div class="panel-body" style="padding: 12px;">
       <form id="search-form" method="get" action="/products"

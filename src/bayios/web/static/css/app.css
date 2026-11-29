@@ -1896,6 +1896,9 @@ table.products-table input[type="checkbox"],
     flex-wrap: nowrap;
     align-items: center;
   }
+  .catalog-page-header .page-actions .btn {
+    flex: 0 0 auto;
+  }
   .catalog-page-header .page-actions .btn-primary {
     flex: 0 0 auto;
     min-height: 40px;
@@ -2221,17 +2224,15 @@ table.products-table input[type="checkbox"],
     flex: 1 1 auto;
   }
 }
-@media (min-width: 761px) and (max-width: 1359px) {
-  /* The category select auto-sizes to its longest option; keeping the page size
-     selector beside it would squeeze the search field, so the products toolbar
-     uses the documented two-row pattern until there is room for one row. */
+@media (min-width: 761px) {
+  /* With four filter selects the one-row toolbar squeezed the search field to a
+     few pixels, so the products toolbar keeps the documented two-row pattern:
+     search on top, filters below (wrapping when needed). */
   .products-toolbar .search-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
   .products-toolbar .search-row { width: 100%; }
   .products-toolbar .filter-row { width: 100%; flex-wrap: wrap; }
-  .products-toolbar .filter-row .search-clear { flex: 0 0 auto; }
-}
-@media (min-width: 761px) and (max-width: 1023px) {
   .products-toolbar .filter-row .search-filter { flex: 0 1 auto; min-width: 0; max-width: 220px; }
+  .products-toolbar .filter-row .search-clear { flex: 0 0 auto; }
 }
 @media (max-width: 1023px) {
   .list-page-header .page-heading h1,
@@ -2247,15 +2248,26 @@ table.products-table input[type="checkbox"],
   }
 }
 @media (max-width: 380px) {
-  .list-page-header,
-  .catalog-page-header {
+  .list-page-header {
     flex-wrap: wrap;
   }
-  .list-page-header .page-actions,
-  .catalog-page-header .page-actions {
+  .list-page-header .page-actions {
     width: 100%;
     margin-left: 0;
     justify-content: flex-end;
+  }
+  /* Ürünler başlığı 375 px'te sarmaz: eylemler başlığın sağında kalır. */
+  .catalog-page-header {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .catalog-page-header .page-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .catalog-page-header .page-actions {
+    width: auto;
+    margin-left: auto;
   }
 }
 
@@ -2873,12 +2885,18 @@ table.products-table input[type="checkbox"],
   table.data-table.mobile-cards tr.campaign-row td.campaign-actions { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 2px; }
 }
 @media (max-width: 380px) {
-  .page-header.list-page-header,
-  .page-header.catalog-page-header { flex-wrap: wrap; }
-  .list-page-header .page-actions,
-  .catalog-page-header .page-actions {
+  .page-header.list-page-header { flex-wrap: wrap; }
+  .list-page-header .page-actions {
     width: 100%;
     margin-left: 0;
+    justify-content: flex-end;
+  }
+  /* Ürünler başlığı 375 px'te sarmaz; eylemler başlığın sağında kalır. */
+  .page-header.catalog-page-header { flex-wrap: nowrap; align-items: flex-start; }
+  .catalog-page-header .page-heading { flex: 1 1 auto; min-width: 0; }
+  .catalog-page-header .page-actions {
+    width: auto;
+    margin-left: auto;
     justify-content: flex-end;
   }
 }
@@ -3404,4 +3422,47 @@ table.data-table.product-preview-table tbody tr.preview-row-warning td {
 /* A5 stock print: light category band visible on screen and in print preview. */
 .a5-table .category-row td {
   background: #e5e7eb;
+}
+
+/* --- Mobile products list: filter menu, compact cards --- */
+.filter-active-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.filter-active-dot[hidden] { display: none; }
+.mobile-stock-badge { display: none; }
+.catalog-page-header .mobile-actions > summary { position: relative; }
+
+@media (min-width: 600px) {
+  .menu-panel .mobile-filter-toggle { display: none; }
+}
+
+@media (max-width: 599px) {
+  /* Telefonda filtreler varsayılan kapalı; üç noktalı menüdeki "Filtreler" açar. */
+  .products-toolbar .filter-row { display: none; }
+  .products-toolbar.filters-open .filter-row { display: flex; }
+}
+
+@media (max-width: 1023px) {
+  .mobile-stock-badge { display: inline-flex; }
+  table.products-table td.col-stock { display: none; }
+  table.products-table tbody { gap: 8px; }
+  table.products-table tr { padding: 12px; gap: 8px 10px; }
+  table.products-table td.col-select { top: 12px; right: 12px; }
+  table.products-table td.col-actions { padding-top: 8px; }
+  table.products-table td.col-category {
+    grid-column: 1 / -1;
+    margin-top: -2px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  table.products-table td.col-category.is-empty { display: flex; }
+  table.products-table td.col-category.is-empty .category-empty { display: none; }
 }

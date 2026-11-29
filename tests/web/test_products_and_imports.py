@@ -905,6 +905,29 @@ def test_htmx_results_refresh_bulk_bar_with_current_filters(client: TestClient) 
         for value in _return_to_inputs(response.text)
     )
 
+
+def test_product_list_has_mobile_filter_menu_and_compact_card_badges(
+    client: TestClient,
+) -> None:
+    html = client.get("/products?stock_status=in_stock").text
+
+    # Telefonda filtreler üç noktalı menüdeki "Filtreler" ile açılır;
+    # masaüstünde filtre satırı aynı sayfada açık kalır.
+    assert "mobile-filter-toggle" in html
+    assert "Filtreler" in html
+    assert "data-list-filter-dot" in html
+    assert "products-toolbar" in html
+    assert ":class=\"{ 'filters-open': filtersOpen }\"" in html
+    assert 'id="status-filter"' in html
+    assert 'id="price-filter"' in html
+    assert 'id="stock-filter"' in html
+
+    # Mobil kartta stok rozeti kategori rozetinin yanında; ayrı stok hücresi
+    # masaüstü tablosu için korunur.
+    assert 'class="mobile-stock-badge"' in html
+    assert 'class="col-stock" data-label="Fiziksel Stok"' in html
+    assert 'class="muted category-empty"' in html
+
 def test_product_list_links_carry_filtered_return_to(client: TestClient) -> None:
     response = client.get("/products?q=07325&status=all&limit=50")
     assert response.status_code == 200

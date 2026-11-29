@@ -267,6 +267,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 
 - Başlık: yalnız h1 ve altında küçük sayı (“12 ürün”, “4 teklif”, “3 rezervasyon”). Pazarlama eyebrow'ı, uzun açıklama veya “fiyat, stok ve kategori yönetimi” gibi tekrar metin yoktur.
 - Mobilde birincil eylem (Yeni Ürün/Teklif/Rezervasyon/Kampanya/Sayım) başlığın sağında durur; içe/dışa aktarma ve A5 gibi ikincil eylemler üç noktalı menüye taşınır. Masaüstünde ikincil eylemler görünür kalır.
+- Telefonda başlık bloğu ("Ürünler" + ürün sayısı) ile birincil eylem ve üç noktalı menü tek satırdadır; 360–430 px aralığında eylemler alt satıra düşmez, başlık gerekirse kısalır.
 - Filtre paneli tek ve incedir: birinci satır arama + “Ara”; ikinci satır filtreler yan yana. Mobilde filtreler ikişerli satırlara sarar, alt alta büyük kontroller oluşmaz.
 - Filtre çubuğu yatay kaymaz; “Temizle” aynı filtre satırında sağda kalır.
 - Tablo altındaki “Toplam N …” satırı her listede korunur. HTMX ile liste yenilendiğinde başlıktaki toplam, “Temizle” görünürlüğü ve dışa aktarma/A5 bağlantıları geçerli filtrelerle eşitlenir.
@@ -292,13 +293,14 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Başlık: “Ürünler” ve altında yalnız ürün sayısı; uzun açıklama yok.
 - Eylemler: Yeni Ürün (birincil), İçe Aktar, Dışa Aktar (CSV/Excel).
 - Arama/filtre çubuğu sticky: arama kutusu + Ara, durum filtresi, kategori filtresi, hızlı fiyat/stok filtreleri, sayfa boyutu (25–350) ve Temizle.
+- Telefonda (<600 px) filtre satırı varsayılan kapalıdır; yalnız arama kutusu + "Ara" görünür. Filtreler başlıktaki üç noktalı menünün ilk maddesi **Filtreler** ile açılır/kapanır ve menü kapanır. Filtre etkinken üç noktalı düğmede küçük bir nokta görünür. ≥600 px'te filtre satırı açık kalır.
 - Hızlı fiyat filtresi “Son Fiyat: Tümü / Son 7 Gün / Son 30 Gün / En Son Değişenler”; stok filtresi “Stok: Tümü / Stokta / Stok yok / Negatif”. “Son Fiyat Değişimi” sütun başlığı sıralamayı artan/azalan döndürür (aria-sort); sıralama ve filtreler arama, sayfalama, detay bağlantıları ve dışa aktarmada korunur.
 - Sayfa boyutu seçicisi filtre satırının sonunda, görünür “Sayfa boyutu” etiketiyle durur; varsayılan 25, seçenekler 25/50/100/150/200/250/350'dir. Seçim değişince liste 1. sayfaya döner; arama, durum ve kategori korunur. 1000 satır 300 ms arama hedefini aştığı için üst sınır 350'dir; 350 üzeri istekler 350'ye kırpılır. 761–1359 px'te ürün araç çubuğu iki satıra iner: arama üstte, filtreler ve sayfa boyutu altta; tek satır yalnız ≥1360 px'te kullanılır.
 - Arama HTMX ile tabloyu yeniler ve URL'yi korur.
 - HTMX aramasında başlıktaki ürün sayısı ve "Temizle" bağlantısı da güncellenir; toplu işlem çubuğu güncel filtreleri taşır (eski filtreye dönmez).
 - Liste bağlamı (`q`, `status`, `category_id`, `page`, `limit`) ürün detay bağlantılarına `return_to` olarak taşınır. Detaydaki geri bağlantısı, düzenleme, arşiv ve iki onaylı silme ile toplu kategori/arşiv/silme ve hızlı stok dönüşleri aynı filtreli listeye döner. `return_to` yalnız `/products` yolu ve bu beş parametreyle doğrulanır; şema/netloc/fragment, bilinmeyen parametreler ve geçersiz `page`/`limit`/`category_id`/`status` değerleri yok sayılır.
 - Laptop tablosu: seçim, Ürün Adı + ID, Kategori, Normal Fiyat, Oliz, Fiziksel Stok, Son Fiyat Değişimi, İşlem.
-- Telefon kartı: ürün adı + ID; kategori rozeti (etiketsiz, adın altında); normal ve Oliz fiyatı; stok rozeti; stok güncelle + detay. “Son fiyat değişimi” yalnız masaüstünde; mobilde ekstra “Kategori/Fiziksel Stok/İşlem” sütun etiketleri gösterilmez.
+- Telefon kartı: ürün adı + ID; kategori rozeti (etiketsiz, adın altında) ve hemen yanında stok rozeti; normal ve Oliz fiyatı; stok güncelle + detay. “Son fiyat değişimi” yalnız masaüstünde; mobilde ekstra “Kategori/Fiziksel Stok/İşlem” sütun etiketleri gösterilmez. Kategorisi olmayan üründe “—” gizlenir, stok rozeti kalır.
 - Arşivdeki ürün soluk + “Arşivde” rozeti.
 - Arama, durum/kategori filtresi veya sayfa boyutu değişince satır seçimi temizlenir; önceki sonuç kümesindeki seçim yeni listeye taşınmaz.
 - Toplu seçim çubuğu yukarıdaki kurallara uyar. Kategori seçimi + "Kategori Ata" aynı grupta; "Arşivle" ve "Arşivden Çıkar" aynı grupta; kalıcı "Sil" ayrı tehlike grubundadır. Mobil ve masaüstünde aynı sıra korunur, büyük ekranda eylemler aşağı kaymaz.

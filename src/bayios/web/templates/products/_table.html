@@ -1,5 +1,14 @@
 {% from "_pagination.html" import pagination with context %}
 {% from "_icons.html" import icon %}
+{% macro stock_badge(product) -%}
+{% if product.physical_stock > 0 %}
+<span class="badge badge-success">Stok: {{ product.physical_stock }}</span>
+{% elif product.physical_stock == 0 %}
+<span class="badge badge-warning">Stok yok</span>
+{% else %}
+<span class="badge badge-danger">Stok düzeltmesi gerekli ({{ product.physical_stock }})</span>
+{% endif %}
+{%- endmacro %}
 <div class="table-container products-table-container">
   <table class="data-table products-table">
     <thead>
@@ -39,8 +48,9 @@
           {% if product.category_id and category_names.get(product.category_id) %}
           <span class="badge badge-info">{{ category_names.get(product.category_id) }}</span>
           {% else %}
-          <span class="muted">—</span>
+          <span class="muted category-empty">—</span>
           {% endif %}
+          <span class="mobile-stock-badge">{{ stock_badge(product) }}</span>
         </td>
         <td class="col-price" data-label="Normal Fiyat">
           {% if product.regular_price is not none %}
@@ -56,15 +66,7 @@
           <span class="muted">—</span>
           {% endif %}
         </td>
-        <td class="col-stock" data-label="Fiziksel Stok">
-          {% if product.physical_stock > 0 %}
-          <span class="badge badge-success">Stok: {{ product.physical_stock }}</span>
-          {% elif product.physical_stock == 0 %}
-          <span class="badge badge-warning">Stok yok</span>
-          {% else %}
-          <span class="badge badge-danger">Stok düzeltmesi gerekli ({{ product.physical_stock }})</span>
-          {% endif %}
-        </td>
+        <td class="col-stock" data-label="Fiziksel Stok">{{ stock_badge(product) }}</td>
         <td class="col-date" data-label="Son Fiyat Değişimi">
           {% if product.last_price_changed_at %}
           <span class="mono small">{{ product.last_price_changed_at | tr_datetime }}</span>

@@ -25,6 +25,22 @@
     return params;
   }
 
+  function defaultsOf(element, attribute) {
+    try {
+      return JSON.parse(element.getAttribute(attribute) || "{}");
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function filterActive(params, defaults) {
+    return FILTER_KEYS.some(function (key) {
+      var value = params.get(key);
+      if (value === null) return false;
+      return value !== (defaults[key] || "");
+    });
+  }
+
   function sync() {
     var params = currentParams();
 
@@ -43,18 +59,17 @@
     });
 
     document.querySelectorAll("[data-list-clear]").forEach(function (element) {
-      var defaults = {};
-      try {
-        defaults = JSON.parse(element.getAttribute("data-list-clear") || "{}");
-      } catch (error) {
-        defaults = {};
-      }
-      var active = FILTER_KEYS.some(function (key) {
-        var value = params.get(key);
-        if (value === null) return false;
-        return value !== (defaults[key] || "");
-      });
-      element.hidden = !active;
+      element.hidden = !filterActive(
+        params,
+        defaultsOf(element, "data-list-clear")
+      );
+    });
+
+    document.querySelectorAll("[data-list-filter-dot]").forEach(function (element) {
+      element.hidden = !filterActive(
+        params,
+        defaultsOf(element, "data-list-filter-dot")
+      );
     });
 
     var total = document.querySelector("[data-results-total]");
