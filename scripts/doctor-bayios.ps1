@@ -57,13 +57,17 @@ Add-ReportLine ''
 Add-ReportLine 'This report does not modify containers, volumes, or databases.'
 
 Add-Section 'Commands'
-foreach ($command in @('podman', 'podman-compose', 'git', 'powershell')) {
+foreach ($command in @('podman', 'podman-compose', 'git', 'powershell', 'docker', 'docker-compose')) {
     $found = Get-Command $command -ErrorAction SilentlyContinue
     if ($found) {
         Add-ReportLine ('{0}: {1}' -f $command, $found.Source)
     } else {
         Add-ReportLine ('{0}: NOT FOUND' -f $command)
     }
+}
+
+if (Get-Command docker -ErrorAction SilentlyContinue) {
+    Add-ReportLine 'NOTE: docker is installed. Do not run "docker compose" or "podman compose" for BayiOS; use podman-compose only.'
 }
 
 if (Get-Command podman -ErrorAction SilentlyContinue) {
@@ -104,19 +108,40 @@ try {
         foreach ($container in $containers) {
             Add-ReportLine ('{0} | service={1} | oneoff={2} | image={3} | {4}' -f
                 $container.Name, $container.Service, $container.OneOff, $container.Image, $container.Status)
+            if (-not [string]::IsNullOrWhiteSpace($container.ConfigFiles) -or
+                -not [string]::IsNullOrWhiteSpace($container.WorkingDir)) {
+                Add-ReportLine ('  config_files={0}' -f $container.ConfigFiles)
+                Add-ReportLine ('  working_dir={0}' -f $container.WorkingDir)
+            }
         }
 
-        $foreign = @($containers | Where-Object {
-            $_.Name -ne ('{0}_app_1' -f $ProjectName) -and
-            $_.Name -ne ('{0}_postgres_1' -f $ProjectName)
-        })
+        $foreign = @(Get-BayiosForeignContainers -ProjectName $ProjectName)
         if ($foreign.Count -gt 0) {
             Add-ReportLine ''
             Add-ReportLine 'WARNING: foreign/duplicate naming detected. This is the usual cause of "two apps" and stale code:'
             foreach ($item in $foreign) {
-                Add-ReportLine ('  foreign: {0}' -f $item.Name)
+                Add-ReportLine ('  foreign: {0} (service={1}, status={2})' -f $item.Name, $item.Service, $item.Status)
             }
-            Add-ReportLine 'Run update-bayios.ps1 or start-bayios.ps1; they stop only BayiOS project containers before recreating.'
+            Add-ReportLine 'start-bayios.ps1 / update-bayios.ps1 remove these duplicates, but refuse to remove a foreign PostgreSQL container that uses a different data volume.'
+        }
+
+        foreach ($service in @('app', 'postgres')) {
+            $serviceContainers = @($containers | Where-Object { $_.Service -eq $service -and $_.OneOff -ne 'True' })
+            if ($serviceContainers.Count -gt 1) {
+                $runningCount = @($serviceContainers | Where-Object { $_.Status -match '^Up' }).Count
+                Add-ReportLine ('WARNING: {0} containers for service {1} (running={2}).' -f
+                    $serviceContainers.Count, $service, $runningCount)
+            }
+        }
+
+        foreach ($postgres in @($containers | Where-Object { $_.Service -eq 'postgres' -and $_.OneOff -ne 'True' })) {
+            $mount = Get-BayiosContainerMount -ContainerName $postgres.Name -Destination '/var/lib/postgresql/data'
+            if ($mount) {
+                Add-ReportLine ('postgres data mount: container={0} type={1} name={2} source={3}' -f
+                    $postgres.Name, $mount.Type, $mount.Name, $mount.Source)
+            } else {
+                Add-ReportLine ('postgres data mount: container={0} (could not inspect)' -f $postgres.Name)
+            }
         }
     }
 } catch {

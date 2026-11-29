@@ -187,6 +187,27 @@ podman image inspect localhost/bayios:latest --format "{{.Id}}"
 
 Aynı `bayios` projesi altında `podman-compose` (`bayios_app_1`) ve Docker/Podman Desktop Compose (`bayios-app-1`) farklı container isimleri üretir. İkisi aynı anda ayakta kalabilir; eski container 8000 portunu tutarsa yeni kod görünmez. Kural: **sadece `podman-compose` CLI kullan**. Şüphelenirsen `scripts/doctor-bayios.ps1` raporunda "foreign/duplicate naming" uyarısına bak.
 
+### 7.0.3 Logda tekrar eden `bayios_app_1` satırları
+
+`podman stop`, `podman rm` ve `podman start` kendilerine verilen container adını geri yazar; `podman create` ise container ID'si basar. Bu yüzden update sırasında çıktı şöyle görünür:
+
+```text
+bayios_app_1        # stop  (eski container)
+bayios_app_1        # rm    (eski container silindi)
+a547df8b6122...     # create (yeni container, tek ID)
+bayios_app_1        # start (yeni container)
+```
+
+Bu **iki container değildir**; aynı isimde iki container Podman'de olamaz. Gerçek sayım için:
+
+```powershell
+podman ps -a --filter "label=com.docker.compose.project=bayios" --format "{{.Names}}|{{.Status}}"
+```
+
+Yalnızca `bayios_app_1` ve `bayios_postgres_1` görünmelidir. `bayios-app-1` gibi tireli bir isim görünüyorsa ikinci bir compose aracı kullanılmış demektir; `start-bayios.ps1` veya `update-bayios.ps1` bunu temizler. `doctor-bayios.ps1` artık her container için `config_files` / `working_dir` etiketlerini ve PostgreSQL veri volume'ünü de raporlar.
+
+> Güvenlik: bu betikler yabancı bir PostgreSQL container'ını silmeden önce veri volume'ünü kontrol eder. Volume `bayios_bayios_pgdata` (veya kanonik container'ın kullandığı volume) değilse **hiçbir şey silinmez** ve betik açık bir hatayla durur. Veritabanı adı, kullanıcı, volume adı ve `compose.yaml` değişmez.
+
 ## 7.1 Manuel güncelleme (script kullanılamıyorsa)
 
 > Tercih edilen yol §7'deki `update-bayios.ps1` betiğidir. Bu bölüm yalnızca
@@ -382,7 +403,7 @@ podman-compose up -d --force-recreate --no-deps app
 
 | Betik | Amaç | Veritabanına dokunur mu? |
 | --- | --- | --- |
-| `scripts/start-bayios.ps1` | Açılışta mevcut image ile stack'i başlatır; yabancı/çift container'ları temizler. | Hayır (sadece container başlatır). |
+| `scripts/start-bayios.ps1` | Açılışta stack'i başlatır; çalışan app image'ı `localhost/bayios:latest` değilse yalnızca app'i force-recreate eder; yabancı/çift container'ları PostgreSQL volume kontrolünden sonra temizler. | Hayır (sadece container başlatır/yeniler; volume/DB silmez). |
 | `scripts/update-bayios.ps1` | Git pull + build + yedek + migration + force-recreate + sağlık/rollback. | Migration ve yedek; asla volume silmez. |
 | `scripts/backup-bayios.ps1` | `pg_dump` ile yedek alır, doğrular, retention uygular. | Sadece okur; DB'yi silmez/restore etmez. |
 | `scripts/doctor-bayios.ps1` | **Salt okunur** teşhis raporu üretir. | Hayır; container/volume/DB değiştirmez. |
@@ -448,7 +469,7 @@ Garantili alternatif: masaüstündeki **BayiOS Kapat ve PC Kapat** kısayolu. Bu
 - App başlamıyor → `podman-compose logs app`; `DATABASE_URL`'ın `postgresql+psycopg://` şemasında olduğunu doğrula.
 - Sayfalar assets'siz görünüyor → `static/vendor/` dosyalarının image içinde olduğunu doğrula (bölüm 3 build'ten sonra `podman-compose exec app ls /app/src/bayios/web/static/vendor`).
 - **Build alındı ama eski kod görünüyor** → container yeniden oluşturulmamıştır. `podman-compose up -d --force-recreate --no-deps app` çalıştır; `/health` içindeki `build.sha` güncel commit mi kontrol et. `podman-compose down` + `up` da düzeltir ama gereksiz kesinti yaratır.
-- **İki uygulama / iki container** → aynı projede `podman-compose` ve Docker/Podman Desktop Compose karışmış olabilir (`bayios_app_1` + `bayios-app-1`). `scripts/doctor-bayios.ps1` raporunu çalıştır; "foreign/duplicate naming" uyarısı varsa `update-bayios.ps1` veya `start-bayios.ps1` yabancı container'ı durdurup kaldırır. Sadece `podman-compose` kullan.
+- **İki uygulama / iki container** → aynı projede `podman-compose` ve Docker/Podman Desktop Compose karışmış olabilir (`bayios_app_1` + `bayios-app-1`). `scripts/doctor-bayios.ps1` raporunu çalıştır; "foreign/duplicate naming" uyarısı varsa `update-bayios.ps1` veya `start-bayios.ps1` yabancı container'ı durdurup kaldırır. Yabancı PostgreSQL farklı bir volume kullanıyorsa betik **silmez**, açık bir hatayla durur ve hiçbir şeyi değiştirmez. Sadece `podman-compose` kullan.
 - **Rapor/teşhis isteği** → `scripts/doctor-bayios.ps1` salt okunurdur; container durdurmaz, volume/DB silmez. Çıktı `reports/bayios-doctor-*.txt` altındadır.
 - **Görev zamanlayıcı çalışmıyor** → görevi rootless Podman'i kullanan Windows kullanıcısıyla ve "oturum açılışında" çalıştır; SYSTEM hesabı Podman machine'e erişemez.
 

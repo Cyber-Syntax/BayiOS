@@ -291,7 +291,11 @@ function Get-BayiosProjectContainers {
     }
 
     $jsonText = $result.Output
-    $jsonStart = $jsonText.IndexOf('[')
+    # Podman can print a warning such as "WARN[0000] ..." before the JSON.
+    # Prefer the first "[{" so the warning's bracket is not mistaken for the
+    # start of the array.
+    $jsonStart = $jsonText.IndexOf('[{')
+    if ($jsonStart -lt 0) { $jsonStart = $jsonText.IndexOf('[') }
     if ($jsonStart -gt 0) {
         $jsonText = $jsonText.Substring($jsonStart)
     }
@@ -319,6 +323,8 @@ function Get-BayiosProjectContainers {
 
         $service = ''
         $oneOff = ''
+        $configFiles = ''
+        $workingDir = ''
         if ($null -ne $item.Labels) {
             $serviceProperty = $item.Labels.PSObject.Properties['com.docker.compose.service']
             if ($null -ne $serviceProperty) {
@@ -329,18 +335,125 @@ function Get-BayiosProjectContainers {
             if ($null -ne $oneOffProperty) {
                 $oneOff = [string]$oneOffProperty.Value
             }
+
+            # These two labels reveal which compose file/directory created the
+            # container. They are the fastest way to spot a second, stale stack.
+            $configFilesProperty = $item.Labels.PSObject.Properties['com.docker.compose.project.config_files']
+            if ($null -ne $configFilesProperty) {
+                $configFiles = [string]$configFilesProperty.Value
+            }
+
+            $workingDirProperty = $item.Labels.PSObject.Properties['com.docker.compose.project.working_dir']
+            if ($null -ne $workingDirProperty) {
+                $workingDir = [string]$workingDirProperty.Value
+            }
         }
 
         $containers += [pscustomobject]@{
-            Name    = $name
-            Service = $service
-            OneOff  = $oneOff
-            Status  = [string]$item.Status
-            Image   = [string]$item.Image
+            Name        = $name
+            Service     = $service
+            OneOff      = $oneOff
+            Status      = [string]$item.Status
+            Image       = [string]$item.Image
+            ConfigFiles = $configFiles
+            WorkingDir  = $workingDir
         }
     }
 
     return $containers
+}
+
+function Get-BayiosExpectedContainerName {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$ProjectName,
+        [Parameter(Mandatory = $true)][string]$Service
+    )
+
+    # podman-compose names containers <project>_<service>_<replica>.
+    return ('{0}_{1}_1' -f $ProjectName, $Service)
+}
+
+function Get-BayiosExpectedVolumeName {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$ProjectName)
+
+    # compose.yaml declares volume "bayios_pgdata"; compose tools prefix it
+    # with the project name. Keep this in sync with compose.yaml.
+    return ('{0}_bayios_pgdata' -f $ProjectName)
+}
+
+function Get-BayiosContainerMount {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$ContainerName,
+        [Parameter(Mandatory = $true)][string]$Destination
+    )
+
+    $result = Invoke-BayiosCapture -FilePath 'podman' -Arguments @('inspect', $ContainerName)
+    if ($result.ExitCode -ne 0) { return $null }
+
+    $jsonText = $result.Output
+    $jsonStart = $jsonText.IndexOf('[{')
+    if ($jsonStart -lt 0) { $jsonStart = $jsonText.IndexOf('[') }
+    if ($jsonStart -gt 0) { $jsonText = $jsonText.Substring($jsonStart) }
+
+    try {
+        $parsed = $jsonText | ConvertFrom-Json
+    } catch {
+        return $null
+    }
+
+    if ($null -eq $parsed) { return $null }
+
+    $item = @($parsed)[0]
+    if ($null -eq $item -or $null -eq $item.Mounts) { return $null }
+
+    foreach ($mount in @($item.Mounts)) {
+        if ($null -ne $mount -and [string]$mount.Destination -eq $Destination) {
+            return $mount
+        }
+    }
+
+    return $null
+}
+
+function Get-BayiosForeignContainers {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$ProjectName)
+
+    # A "foreign" container is a BayiOS app/postgres container whose name does
+    # not follow the podman-compose naming scheme (for example bayios-app-1,
+    # created by Docker Compose or Podman Desktop Compose). One-off migration
+    # containers are ignored: they are expected and temporary.
+    $foreign = @()
+    foreach ($container in @(Get-BayiosProjectContainers -ProjectName $ProjectName)) {
+        if ($container.Service -ne 'app' -and $container.Service -ne 'postgres') { continue }
+        if ($container.OneOff -eq 'True') { continue }
+
+        $expected = Get-BayiosExpectedContainerName -ProjectName $ProjectName -Service $container.Service
+        if ($container.Name -ne $expected) {
+            $foreign += $container
+        }
+    }
+
+    return $foreign
+}
+
+function Write-BayiosContainerSummary {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$ProjectName)
+
+    $containers = @(Get-BayiosProjectContainers -ProjectName $ProjectName)
+    if ($containers.Count -eq 0) {
+        Write-BayiosLog 'No BayiOS project containers found.' 'WARN'
+        return
+    }
+
+    foreach ($container in $containers) {
+        Write-BayiosLog ('Container: {0} | service={1} | oneoff={2} | status={3}' -f
+            $container.Name, $container.Service, $container.OneOff, $container.Status)
+    }
 }
 
 function Get-BayiosServiceContainer {
@@ -355,14 +468,38 @@ function Get-BayiosServiceContainer {
 
     if ($containers.Count -eq 0) { return $null }
 
+    $expected = Get-BayiosExpectedContainerName -ProjectName $ProjectName -Service $Service
     $running = @($containers | Where-Object { $_.Status -match '^Up' })
-    if ($running.Count -eq 1) { return $running[0] }
-    if ($running.Count -gt 1) {
-        $names = ($running | ForEach-Object { $_.Name }) -join ', '
-        throw ('Multiple running containers found for service {0}: {1}' -f $Service, $names)
+
+    if ($running.Count -eq 1) {
+        if ($running[0].Name -ne $expected) {
+            Write-BayiosLog ('Using non-canonical {0} container "{1}" (expected "{2}").' -f
+                $Service, $running[0].Name, $expected) 'WARN'
+        }
+        return $running[0]
     }
 
-    # No running container: return a stopped one so callers can start it.
+    if ($running.Count -gt 1) {
+        # Prefer the podman-compose container so backup/update always target the
+        # same database as the canonical stack. Only fail when the choice is
+        # genuinely ambiguous.
+        $preferred = @($running | Where-Object { $_.Name -eq $expected })
+        if ($preferred.Count -eq 1) {
+            $others = (@($running | Where-Object { $_.Name -ne $expected } | ForEach-Object { $_.Name }) -join ', ')
+            Write-BayiosLog ('Multiple running containers for service {0}; using "{1}" and ignoring: {2}' -f
+                $Service, $expected, $others) 'WARN'
+            return $preferred[0]
+        }
+
+        $names = ($running | ForEach-Object { $_.Name }) -join ', '
+        throw ('Multiple running containers found for service {0}: {1}. Run start-bayios.ps1 to clean up duplicate naming before continuing.' -f $Service, $names)
+    }
+
+    # No running container: prefer the canonical stopped one so callers can
+    # start it without renaming anything.
+    $stoppedCanonical = @($containers | Where-Object { $_.Name -eq $expected })
+    if ($stoppedCanonical.Count -gt 0) { return $stoppedCanonical[0] }
+
     return $containers[0]
 }
 
@@ -373,44 +510,59 @@ function Stop-BayiosForeignContainers {
         [switch]$WhatIfOnly
     )
 
-    $containers = @(Get-BayiosProjectContainers -ProjectName $ProjectName)
-    if ($containers.Count -eq 0) { return }
+    $foreign = @(Get-BayiosForeignContainers -ProjectName $ProjectName)
+    if ($foreign.Count -eq 0) { return }
 
-    $expectedNames = @(
-        ('{0}_app_1' -f $ProjectName),
-        ('{0}_postgres_1' -f $ProjectName)
-    )
+    # The canonical postgres volume is the source of truth. If a foreign
+    # postgres container uses anything else, stopping/removing it and letting
+    # compose create the canonical one would point the app at an empty database.
+    $allowedVolumes = @(Get-BayiosExpectedVolumeName -ProjectName $ProjectName)
+    $expectedPostgres = Get-BayiosExpectedContainerName -ProjectName $ProjectName -Service 'postgres'
+    $canonicalPostgres = @(Get-BayiosProjectContainers -ProjectName $ProjectName |
+        Where-Object { $_.Service -eq 'postgres' -and $_.OneOff -ne 'True' -and $_.Name -eq $expectedPostgres })
 
-    $foreignNames = @()
-    foreach ($container in $containers) {
-        if ($expectedNames -notcontains $container.Name) {
-            $foreignNames += $container.Name
+    if ($canonicalPostgres.Count -gt 0) {
+        $canonicalMount = Get-BayiosContainerMount -ContainerName $canonicalPostgres[0].Name -Destination '/var/lib/postgresql/data'
+        if ($canonicalMount -and $canonicalMount.Type -eq 'volume' -and
+            -not [string]::IsNullOrWhiteSpace([string]$canonicalMount.Name)) {
+            # The existing canonical container is authoritative: only the
+            # volume it actually uses is safe to adopt.
+            $allowedVolumes = @([string]$canonicalMount.Name)
         }
     }
+    $allowedVolumes = @($allowedVolumes | Select-Object -Unique)
 
-    foreach ($service in @('app', 'postgres')) {
-        $matches = @($containers | Where-Object { $_.Service -eq $service -and $_.OneOff -ne 'True' })
-        if ($matches.Count -gt 1) {
-            $expected = '{0}_{1}_1' -f $ProjectName, $service
-            foreach ($match in $matches) {
-                if ($match.Name -ne $expected -and $foreignNames -notcontains $match.Name) {
-                    $foreignNames += $match.Name
-                }
+    # Inspect every foreign PostgreSQL container BEFORE touching anything.
+    foreach ($container in $foreign) {
+        if ($container.Service -ne 'postgres') { continue }
+
+        $mount = Get-BayiosContainerMount -ContainerName $container.Name -Destination '/var/lib/postgresql/data'
+        if ($null -eq $mount) {
+            throw ('Refusing to remove foreign PostgreSQL container {0}: its data mount could not be inspected. Inspect it manually with "podman inspect {0}". Nothing was changed.' -f $container.Name)
+        }
+
+        if ($mount.Type -eq 'volume') {
+            if ($allowedVolumes -notcontains [string]$mount.Name) {
+                throw ('Refusing to remove foreign PostgreSQL container {0}: it uses volume "{1}", expected one of: {2}. Inspect both containers before deciding; nothing was changed.' -f $container.Name, [string]$mount.Name, ($allowedVolumes -join ', '))
             }
+        } elseif ($mount.Type -eq 'bind') {
+            throw ('Refusing to remove foreign PostgreSQL container {0}: it uses bind mount "{1}". Nothing was changed.' -f $container.Name, [string]$mount.Source)
+        } else {
+            throw ('Refusing to remove foreign PostgreSQL container {0}: unsupported mount type "{1}". Nothing was changed.' -f $container.Name, [string]$mount.Type)
         }
     }
 
-    foreach ($name in $foreignNames) {
+    foreach ($container in $foreign) {
         if ($WhatIfOnly) {
-            Write-BayiosLog ('[WhatIf] would stop/remove foreign container {0}' -f $name) 'WARN'
+            Write-BayiosLog ('[WhatIf] would stop/remove foreign container {0} (service={1})' -f $container.Name, $container.Service) 'WARN'
             continue
         }
 
-        Write-BayiosLog ('Stopping foreign/duplicate BayiOS container: {0}' -f $name) 'WARN'
-        $null = Invoke-BayiosCapture -FilePath 'podman' -Arguments @('stop', '-t', '30', $name)
-        $remove = Invoke-BayiosCapture -FilePath 'podman' -Arguments @('rm', '-f', $name)
+        Write-BayiosLog ('Stopping foreign/duplicate BayiOS container: {0} (service={1})' -f $container.Name, $container.Service) 'WARN'
+        $null = Invoke-BayiosCapture -FilePath 'podman' -Arguments @('stop', '-t', '30', $container.Name)
+        $remove = Invoke-BayiosCapture -FilePath 'podman' -Arguments @('rm', '-f', $container.Name)
         if ($remove.ExitCode -ne 0) {
-            Write-BayiosLog ('Could not remove {0}: {1}' -f $name, $remove.Output) 'WARN'
+            Write-BayiosLog ('Could not remove {0}: {1}' -f $container.Name, $remove.Output) 'WARN'
         }
     }
 }
@@ -697,11 +849,23 @@ function Invoke-BayiosStop {
     }
     $machineRunning = $true
 
+    # Only the real services are stopped: app first, then postgres. One-off
+    # containers (for example an alembic run) are left alone so a shutdown
+    # cannot interrupt a migration halfway through.
     $containers = @(Get-BayiosProjectContainers -ProjectName $ProjectName)
-    $running = @($containers | Where-Object { $_.Status -match '^Up' } |
-        Sort-Object -Property @{ Expression = { if ($_.Service -eq 'app') { 0 } else { 1 } } })
+    $running = @($containers | Where-Object {
+        $_.Status -match '^Up' -and
+        $_.OneOff -ne 'True' -and
+        ($_.Service -eq 'app' -or $_.Service -eq 'postgres')
+    } | Sort-Object -Property @{ Expression = { if ($_.Service -eq 'app') { 0 } else { 1 } } })
 
     foreach ($container in $running) {
+        $expected = Get-BayiosExpectedContainerName -ProjectName $ProjectName -Service $container.Service
+        if ($container.Name -ne $expected) {
+            Write-BayiosLog ('Stopping non-canonical BayiOS container: {0} (service={1})' -f
+                $container.Name, $container.Service) 'WARN'
+        }
+
         $stop = Invoke-BayiosCapture -FilePath 'podman' -Arguments @(
             'stop', '-t', [string]$TimeoutSeconds, $container.Name
         )
@@ -880,6 +1044,8 @@ Export-ModuleMember -Function Write-BayiosLog, Set-BayiosLogFile, Start-BayiosLo
     Get-BayiosRepoRoot, Get-BayiosDotEnvValue, Test-BayiosCommand, Invoke-BayiosCapture,
     Assert-BayiosPrerequisites, Start-BayiosPodmanMachine, Invoke-BayiosCompose,
     Invoke-BayiosComposeCapture, Get-BayiosProjectContainers, Get-BayiosServiceContainer,
+    Get-BayiosExpectedContainerName, Get-BayiosExpectedVolumeName, Get-BayiosContainerMount,
+    Get-BayiosForeignContainers, Write-BayiosContainerSummary,
     Stop-BayiosForeignContainers, Get-BayiosImageId, Get-BayiosContainerImageId,
     Get-BayiosHealth, Wait-BayiosHealth, Get-BayiosPort, Wait-BayiosPostgres,
     New-BayiosLock, Remove-BayiosLock, Get-BayiosGitInfo, Invoke-BayiosGitPull,

@@ -148,6 +148,16 @@ try {
         throw ('Running app image mismatch. container={0} expected={1}' -f $runningImageId, $newImageId)
     }
     Write-BayiosLog ('App container image verified: {0}' -f $runningImageId) 'OK'
+    Write-BayiosContainerSummary -ProjectName $ProjectName
+
+    # If a duplicate reappears while the update runs, another compose tool is
+    # still active. The update itself succeeded, so only warn; throwing here
+    # would trigger an unnecessary image rollback.
+    $foreignAfterUpdate = @(Get-BayiosForeignContainers -ProjectName $ProjectName)
+    if ($foreignAfterUpdate.Count -gt 0) {
+        $names = (@($foreignAfterUpdate | ForEach-Object { $_.Name }) -join ', ')
+        Write-BayiosLog ('Foreign/duplicate BayiOS containers are present after the update: {0}. Run start-bayios.ps1 again and never start this stack with Docker Compose.' -f $names) 'WARN'
+    }
 
     $health = Wait-BayiosHealth -Port $port -TimeoutSeconds $TimeoutSeconds
     $healthy = ($health -and $health.Json -and $health.Json.status -eq 'ok' -and
