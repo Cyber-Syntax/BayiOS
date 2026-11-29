@@ -362,3 +362,98 @@ def test_campaign_json_creates_same_missing_product_once_across_campaigns() -> N
     assert len(created) == 1
     assert created[0].external_id == "6433"
     assert created[0].name == "6433 OK"
+
+
+def test_campaign_json_create_decision_for_existing_id_updates_instead_of_crashing() -> None:
+    uow, _fridge, _freezer = _fixture()
+    source = _payload()
+    commit_campaign_json(
+        uow,
+        file_name="kampanyalar.json",
+        file_type="json",
+        source=source,
+        decisions={},
+    )
+
+    # Re-import the same external_id but force the "create" decision. This must
+    # not hit the unique external_id constraint; it coerces to an update.
+    changed = _payload(conditions=["Yeni koşul"])
+    result = commit_campaign_json(
+        uow,
+        file_name="kampanyalar-2.json",
+        file_type="json",
+        source=changed,
+        decisions={"json-kampanya": "create"},
+    )
+
+    assert result.created_count == 0
+    assert result.updated_count == 1
+    assert len(uow.campaigns.campaigns) == 1
+    campaign = next(iter(uow.campaigns.campaigns.values()))
+    assert campaign.external_id == "json-kampanya"
+    version = uow.campaigns.get_current_version(campaign.id)
+    assert version is not None
+    assert version.conditions == ["Yeni koşul"]
+
+
+def test_campaign_json_new_gift_without_description_is_row_error() -> None:
+    uow, _fridge, _freezer = _fixture()
+    data = json.loads(_payload())
+    data["campaigns"][0].update({"campaign_type": "gift"})
+    source = json.dumps(data, ensure_ascii=False).encode("utf-8")
+
+    preview = preview_campaign_json(uow, source)
+    assert preview.rows[0].decision == "error"
+    assert any("hediye açıklaması" in err for err in preview.rows[0].errors)
+
+    result = commit_campaign_json(
+        uow,
+        file_name="kampanyalar.json",
+        file_type="json",
+        source=source,
+        decisions={},
+    )
+    assert result.created_count == 0
+    assert result.error_count == 1
+
+
+def test_campaign_json_new_percent_without_value_is_row_error() -> None:
+    uow, _fridge, _freezer = _fixture()
+    data = json.loads(_payload())
+    data["campaigns"][0].update({"discount_type": "percent"})
+    source = json.dumps(data, ensure_ascii=False).encode("utf-8")
+
+    preview = preview_campaign_json(uow, source)
+    assert preview.rows[0].decision == "error"
+    assert any("değer girilmelidir" in err for err in preview.rows[0].errors)
+
+    result = commit_campaign_json(
+        uow,
+        file_name="kampanyalar.json",
+        file_type="json",
+        source=source,
+        decisions={},
+    )
+    assert result.created_count == 0
+    assert result.error_count == 1
+
+
+def test_campaign_json_malformed_payment_conditions_is_row_error() -> None:
+    uow, _fridge, _freezer = _fixture()
+    data = json.loads(_payload())
+    data["campaigns"][0]["payment_conditions"] = "not-a-list"
+    source = json.dumps(data, ensure_ascii=False).encode("utf-8")
+
+    preview = preview_campaign_json(uow, source)
+    assert preview.rows[0].decision == "error"
+    assert any("Ödeme koşulları" in err for err in preview.rows[0].errors)
+
+    result = commit_campaign_json(
+        uow,
+        file_name="kampanyalar.json",
+        file_type="json",
+        source=source,
+        decisions={},
+    )
+    assert result.created_count == 0
+    assert result.error_count == 1

@@ -32,6 +32,8 @@ from bayios.domain.campaigns import (
     CampaignType,
     DiscountType,
     ProductRelationType,
+    _has_text,
+    _validate_discount,
 )
 from bayios.domain.naming import normalize_name
 from bayios.domain.products import (
@@ -164,7 +166,7 @@ def commit_campaign_json(
             if decision == "skip":
                 skipped += 1
                 continue
-            if campaign.existing_id is not None and decision != "create":
+            if campaign.existing_id is not None:
                 _campaign, changed = update_campaign_in_uow(
                     uow,
                     campaign.existing_id,
@@ -327,7 +329,7 @@ def _parse_one(
         raw.get("min_basket_total"), warnings, "Sepet alt sınırı"
     )
     payment_conditions = _parse_payment_conditions(
-        uow, raw.get("payment_conditions"), warnings
+        uow, raw.get("payment_conditions"), warnings, errors
     )
     has_payment_conditions_key = "payment_conditions" in raw
     campaign_type_value = _enum_or_default(
@@ -691,6 +693,31 @@ def _parse_one(
             changed = campaign_update_would_change(uow, existing_id, data)
         except ValidationError as exc:
             errors.append(str(exc))
+    elif data is not None:
+        # New campaigns: validate the discount/gift contract up front so a
+        # missing discount_value or gift_description becomes a row error instead
+        # of aborting the whole import at commit. Missing products/categories are
+        # allowed here because the commit auto-creates them.
+        try:
+            _validate_discount(data.discount_type, data.discount_value)
+            if data.campaign_type is CampaignType.GIFT and not _has_text(
+                data.gift_description
+            ):
+                raise ValueError(
+                    "Hediye kampanyalarında hediye açıklaması zorunludur."
+                )
+            if data.discount_type is DiscountType.GIFT and not _has_text(
+                data.gift_description
+            ):
+                raise ValueError(
+                    "Hediye indirimlerinde hediye açıklaması zorunludur."
+                )
+            if data.gift_optional and not _has_text(data.gift_description):
+                raise ValueError(
+                    "İsteğe bağlı hediyelerde hediye açıklaması zorunludur."
+                )
+        except ValueError as exc:
+            errors.append(str(exc))
     if errors:
         decision = "error"
     elif existing_id is None:
@@ -896,17 +923,21 @@ def _resolve_payment_banks(
 
 
 def _parse_payment_conditions(
-    uow: UnitOfWork, value: object, warnings: list[str]
+    uow: UnitOfWork,
+    value: object,
+    warnings: list[str],
+    errors: list[str] | None = None,
 ) -> tuple[CampaignPaymentCondition, ...]:
     if value is None:
         return ()
+    report = errors if errors is not None else warnings
     if not isinstance(value, list):
-        warnings.append("Ödeme koşulları listesi geçersiz; atlandı.")
+        report.append("Ödeme koşulları listesi geçersiz; atlandı.")
         return ()
     conditions: list[CampaignPaymentCondition] = []
     for raw in value:
         if not isinstance(raw, dict):
-            warnings.append("Ödeme koşulu satırı geçersiz; atlandı.")
+            report.append("Ödeme koşulu satırı geçersiz; atlandı.")
             continue
         try:
             conditions.append(
@@ -921,7 +952,7 @@ def _parse_payment_conditions(
                 )
             )
         except ValueError as exc:
-            warnings.append(f"Ödeme koşulu geçersiz: {exc}")
+            report.append(f"Ödeme koşulu geçersiz: {exc}")
     return tuple(conditions)
 
 
