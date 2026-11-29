@@ -17,9 +17,9 @@ from bayios.application.imports.common import (
 from bayios.application.offers import (
     OfferInput,
     OfferItemInput,
-    create_offer,
+    _create_offer_in_uow,
+    _update_offer_in_uow,
     offer_would_change,
-    update_offer,
 )
 from bayios.application.ports.unit_of_work import UnitOfWork
 from bayios.application.tabular import (
@@ -192,42 +192,39 @@ def commit_offer_import(
     auto_create_banks: bool = False,
 ) -> ImportResult:
     actor = actor or ActorContext()
+    entities, _unknown, pending_banks = _parse_offers(
+        uow, source, auto_create_banks=auto_create_banks
+    )
     with uow:
         replay = replay_result(uow, "offers", commit_token)
         if replay is not None:
             return replay
-    entities, _unknown, pending_banks = _parse_offers(
-        uow, source, auto_create_banks=auto_create_banks
-    )
-    if pending_banks:
-        with uow:
+        if pending_banks:
             for bank in pending_banks.values():
                 uow.commissions.add_bank(bank)
-            uow.commit()
-    created = updated = skipped = errors = 0
-    for entity in entities:
-        if entity.errors or entity.data is None:
-            errors += 1
-            continue
-        decision = decisions.get(entity.key) or entity.decision
-        if decision == "skip" or (
-            entity.existing_id is not None
-            and decision != "create"
-            and (
-                entity.existing_status != "draft"
-                or not entity.changed
-            )
-        ):
-            skipped += 1
-            continue
-        if entity.existing_id is not None and decision != "create":
-            update_offer(uow, entity.existing_id, entity.data, actor)
-            updated += 1
-        else:
-            create_offer(uow, entity.data, actor)
-            created += 1
-    now = datetime.now(UTC)
-    with uow:
+        created = updated = skipped = errors = 0
+        for entity in entities:
+            if entity.errors or entity.data is None:
+                errors += 1
+                continue
+            decision = decisions.get(entity.key) or entity.decision
+            if decision == "skip" or (
+                entity.existing_id is not None
+                and decision != "create"
+                and (
+                    entity.existing_status != "draft"
+                    or not entity.changed
+                )
+            ):
+                skipped += 1
+                continue
+            if entity.existing_id is not None and decision != "create":
+                _update_offer_in_uow(uow, entity.existing_id, entity.data, actor)
+                updated += 1
+            else:
+                _create_offer_in_uow(uow, entity.data, actor)
+                created += 1
+        now = datetime.now(UTC)
         result = record_batch(
             uow,
             module="offers",

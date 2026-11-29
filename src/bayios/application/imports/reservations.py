@@ -13,7 +13,10 @@ from bayios.application.imports.common import (
     replay_result,
 )
 from bayios.application.ports.unit_of_work import UnitOfWork
-from bayios.application.reservations import NewReservationItem, create_reservation
+from bayios.application.reservations import (
+    NewReservationItem,
+    _create_reservation_in_uow,
+)
 from bayios.application.tabular import (
     first_sheet,
     locate_header,
@@ -122,34 +125,31 @@ def commit_reservation_import(
         replay = replay_result(uow, "reservations", commit_token)
         if replay is not None:
             return replay
-    created = skipped = errors = 0
-    for entity in entities:
-        if entity.existing:
-            skipped += 1
-            continue
-        if entity.errors or entity.reservation_date is None or not entity.items:
-            errors += 1
-            continue
-        if (decisions.get(entity.key) or entity.decision) == "skip":
-            skipped += 1
-            continue
-        view = create_reservation(
-            uow,
-            customer_name=entity.customer_name,
-            items=entity.items,
-            reservation_date=entity.reservation_date,
-            note=entity.note,
-            actor=actor,
-        )
-        if entity.reminder_due_at is not None:
-            with uow:
+        created = skipped = errors = 0
+        for entity in entities:
+            if entity.existing:
+                skipped += 1
+                continue
+            if entity.errors or entity.reservation_date is None or not entity.items:
+                errors += 1
+                continue
+            if (decisions.get(entity.key) or entity.decision) == "skip":
+                skipped += 1
+                continue
+            view = _create_reservation_in_uow(
+                uow,
+                customer_name=entity.customer_name,
+                items=entity.items,
+                reservation_date=entity.reservation_date,
+                note=entity.note,
+                actor=actor,
+            )
+            if entity.reminder_due_at is not None:
                 row = uow.reservations.get(view.id)
                 if row is not None:
                     row.reminder_due_at = entity.reminder_due_at
-                    uow.commit()
-        created += 1
-    now = datetime.now(UTC)
-    with uow:
+            created += 1
+        now = datetime.now(UTC)
         result = record_batch(
             uow,
             module="reservations",

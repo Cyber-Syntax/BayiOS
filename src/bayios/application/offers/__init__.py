@@ -12,7 +12,7 @@ from bayios.application.campaigns import _contract_from_row
 from bayios.application.commissions import (
     _domain_limits,
     _domain_rates,
-    resolve_commission,
+    _resolve_commission_in_uow,
 )
 from bayios.application.errors import NotFoundError, ValidationError
 from bayios.application.ports.unit_of_work import UnitOfWork
@@ -1290,6 +1290,17 @@ def create_offer(
     data: OfferInput,
     actor: ActorContext | None = None,
 ) -> uuid.UUID:
+    with uow:
+        offer_id = _create_offer_in_uow(uow, data, actor)
+        uow.commit()
+        return offer_id
+
+
+def _create_offer_in_uow(
+    uow: UnitOfWork,
+    data: OfferInput,
+    actor: ActorContext | None = None,
+) -> uuid.UUID:
     actor = actor or ActorContext()
     now = datetime.now(UTC)
     created_at = data.created_at or now
@@ -1303,12 +1314,11 @@ def create_offer(
         raise ValidationError("Nakit bayi indirimi %0 ile %100 arasında olmalıdır.")
     _validate_totals_overrides(data)
 
-    with uow:
-        prepared = _prepare_items(uow, data)
-        prepared = _apply_manual_totals(prepared, data)
-        card_total_estimate = _estimate_card_total(
-            prepared, data.card_total_override
-        )
+    prepared = _prepare_items(uow, data)
+    prepared = _apply_manual_totals(prepared, data)
+    card_total_estimate = _estimate_card_total(
+        prepared, data.card_total_override
+    )
 
     commission_percent = Decimal(0)
     commission_source = "none"
@@ -1323,7 +1333,7 @@ def create_offer(
             raise ValidationError(
                 "Kart teklifi için kanal, taksit ve kart tipi zorunludur."
             )
-        resolution = resolve_commission(
+        resolution = _resolve_commission_in_uow(
             uow,
             channel=data.channel,
             bank_id=data.bank_id,
@@ -1345,77 +1355,75 @@ def create_offer(
             for installment, percent in resolution.options
         ]
 
-    with uow:
-        selected_bank_id = (
-            data.bank_id if data.payment_type is PaymentType.CARD else None
-        )
-        bank = (
-            uow.commissions.get_bank(selected_bank_id)
-            if selected_bank_id is not None
-            else None
-        )
-        if selected_bank_id is not None and bank is None:
-            raise ValidationError("Seçilen banka bulunamadı.")
-        extra_totals = _offer_totals(prepared)
-        offer = Offer(
+    selected_bank_id = (
+        data.bank_id if data.payment_type is PaymentType.CARD else None
+    )
+    bank = (
+        uow.commissions.get_bank(selected_bank_id)
+        if selected_bank_id is not None
+        else None
+    )
+    if selected_bank_id is not None and bank is None:
+        raise ValidationError("Seçilen banka bulunamadı.")
+    extra_totals = _offer_totals(prepared)
+    offer = Offer(
+        id=uuid.uuid4(),
+        customer_name=_clean(data.customer_name),
+        customer_phone=_clean(data.customer_phone),
+        status=OfferStatus.DRAFT.value,
+        payment_type=data.payment_type.value,
+        channel=data.channel.value if data.channel else None,
+        bank_id=selected_bank_id,
+        bank_name_snapshot=bank.name if bank is not None else None,
+        card_network=_clean(data.card_network),
+        installment_count=data.installment_count,
+        card_type=data.card_type.value if data.card_type else None,
+        dealer_discount_percent=data.dealer_discount_percent,
+        dealer_discount_cash_percent=data.dealer_discount_cash_percent,
+        commission_period_id=period.id if period else None,
+        commission_period_key_snapshot=period.period_key if period else None,
+        commission_percent_snapshot=(
+            commission_percent if data.payment_type is PaymentType.CARD else None
+        ),
+        commission_source=commission_source,
+        commission_options_snapshot=commission_options,
+        dealer_share_percent_snapshot=DEALER_SHARE_PERCENT,
+        pricing_version="v2",
+        regular_total=extra_totals.regular_total,
+        oliz_total=extra_totals.oliz_total,
+        company_discount_total=extra_totals.company_discount_total,
+        cost_total=extra_totals.cost_total,
+        cash_total_override=data.cash_total_override,
+        card_total_override=data.card_total_override,
+        note=_clean(data.note),
+        created_at=created_at,
+        updated_at=now,
+        created_by_name=actor.worker_name,
+        created_by_device=actor.device_name,
+    )
+    uow.offers.add(offer)
+    items = _build_items(
+        uow, offer, prepared, data, commission_percent, actor, now
+    )
+    uow.offers.add_items(items)
+    totals = _totals(prepared, data, commission_percent)
+    offer.cash_total = totals.cash_total
+    offer.card_total = totals.card_total
+    offer.selected_total = totals.selected_total
+    uow.offers.save(offer)
+    uow.offers.add_history(
+        OfferHistory(
             id=uuid.uuid4(),
-            customer_name=_clean(data.customer_name),
-            customer_phone=_clean(data.customer_phone),
-            status=OfferStatus.DRAFT.value,
-            payment_type=data.payment_type.value,
-            channel=data.channel.value if data.channel else None,
-            bank_id=selected_bank_id,
-            bank_name_snapshot=bank.name if bank is not None else None,
-            card_network=_clean(data.card_network),
-            installment_count=data.installment_count,
-            card_type=data.card_type.value if data.card_type else None,
-            dealer_discount_percent=data.dealer_discount_percent,
-            dealer_discount_cash_percent=data.dealer_discount_cash_percent,
-            commission_period_id=period.id if period else None,
-            commission_period_key_snapshot=period.period_key if period else None,
-            commission_percent_snapshot=(
-                commission_percent if data.payment_type is PaymentType.CARD else None
-            ),
-            commission_source=commission_source,
-            commission_options_snapshot=commission_options,
-            dealer_share_percent_snapshot=DEALER_SHARE_PERCENT,
-            pricing_version="v2",
-            regular_total=extra_totals.regular_total,
-            oliz_total=extra_totals.oliz_total,
-            company_discount_total=extra_totals.company_discount_total,
-            cost_total=extra_totals.cost_total,
-            cash_total_override=data.cash_total_override,
-            card_total_override=data.card_total_override,
-            note=_clean(data.note),
-            created_at=created_at,
-            updated_at=now,
-            created_by_name=actor.worker_name,
-            created_by_device=actor.device_name,
+            offer_id=offer.id,
+            old_status=None,
+            new_status=OfferStatus.DRAFT.value,
+            note="Teklif oluşturuldu",
+            changed_at=now,
+            changed_by_name=actor.worker_name,
+            changed_by_device=actor.device_name,
         )
-        uow.offers.add(offer)
-        items = _build_items(
-            uow, offer, prepared, data, commission_percent, actor, now
-        )
-        uow.offers.add_items(items)
-        totals = _totals(prepared, data, commission_percent)
-        offer.cash_total = totals.cash_total
-        offer.card_total = totals.card_total
-        offer.selected_total = totals.selected_total
-        uow.offers.save(offer)
-        uow.offers.add_history(
-            OfferHistory(
-                id=uuid.uuid4(),
-                offer_id=offer.id,
-                old_status=None,
-                new_status=OfferStatus.DRAFT.value,
-                note="Teklif oluşturuldu",
-                changed_at=now,
-                changed_by_name=actor.worker_name,
-                changed_by_device=actor.device_name,
-            )
-        )
-        uow.commit()
-        return offer.id
+    )
+    return offer.id
 
 
 def offer_would_change(
@@ -1511,6 +1519,18 @@ def update_offer(
     data: OfferInput,
     actor: ActorContext | None = None,
 ) -> uuid.UUID:
+    with uow:
+        result = _update_offer_in_uow(uow, offer_id, data, actor)
+        uow.commit()
+        return result
+
+
+def _update_offer_in_uow(
+    uow: UnitOfWork,
+    offer_id: uuid.UUID,
+    data: OfferInput,
+    actor: ActorContext | None = None,
+) -> uuid.UUID:
     actor = actor or ActorContext()
     now = datetime.now(UTC)
     if not (Decimal(0) <= data.dealer_discount_percent <= Decimal(100)):
@@ -1520,17 +1540,16 @@ def update_offer(
     ):
         raise ValidationError("Nakit bayi indirimi %0 ile %100 arasında olmalıdır.")
     _validate_totals_overrides(data)
-    with uow:
-        offer = uow.offers.get_for_update(offer_id)
-        if offer is None:
-            raise NotFoundError("Teklif bulunamadı.")
-        if offer.status != OfferStatus.DRAFT.value:
-            raise ValidationError("Yalnızca taslak teklif düzenlenebilir.")
-        prepared = _prepare_items(uow, data)
-        prepared = _apply_manual_totals(prepared, data)
-        card_total_estimate = _estimate_card_total(
-            prepared, data.card_total_override
-        )
+    offer = uow.offers.get_for_update(offer_id)
+    if offer is None:
+        raise NotFoundError("Teklif bulunamadı.")
+    if offer.status != OfferStatus.DRAFT.value:
+        raise ValidationError("Yalnızca taslak teklif düzenlenebilir.")
+    prepared = _prepare_items(uow, data)
+    prepared = _apply_manual_totals(prepared, data)
+    card_total_estimate = _estimate_card_total(
+        prepared, data.card_total_override
+    )
     commission_percent = Decimal(0)
     commission_source = "none"
     period = None
@@ -1540,7 +1559,7 @@ def update_offer(
             raise ValidationError(
                 "Kart teklifi için kanal, taksit ve kart tipi zorunludur."
             )
-        resolution = resolve_commission(
+        resolution = _resolve_commission_in_uow(
             uow,
             channel=data.channel,
             bank_id=data.bank_id,
@@ -1562,61 +1581,56 @@ def update_offer(
             for installment, percent in resolution.options
         ]
 
-    with uow:
-        offer = uow.offers.get_for_update(offer_id)
-        if offer is None:
-            raise NotFoundError("Teklif bulunamadı.")
-        uow.offers.delete_items(offer_id)
-        selected_bank_id = (
-            data.bank_id if data.payment_type is PaymentType.CARD else None
-        )
-        bank = (
-            uow.commissions.get_bank(selected_bank_id)
-            if selected_bank_id is not None
-            else None
-        )
-        if selected_bank_id is not None and bank is None:
-            raise ValidationError("Seçilen banka bulunamadı.")
-        offer.customer_name = _clean(data.customer_name)
-        offer.customer_phone = _clean(data.customer_phone)
-        offer.payment_type = data.payment_type.value
-        offer.channel = data.channel.value if data.channel else None
-        offer.bank_id = selected_bank_id
-        offer.bank_name_snapshot = bank.name if bank is not None else None
-        offer.card_network = _clean(data.card_network)
-        offer.installment_count = data.installment_count
-        offer.card_type = data.card_type.value if data.card_type else None
-        offer.dealer_discount_percent = data.dealer_discount_percent
-        offer.dealer_discount_cash_percent = data.dealer_discount_cash_percent
-        offer.cash_total_override = data.cash_total_override
-        offer.card_total_override = data.card_total_override
-        offer.commission_period_id = period.id if period else None
-        offer.commission_period_key_snapshot = period.period_key if period else None
-        offer.commission_percent_snapshot = (
-            commission_percent if data.payment_type is PaymentType.CARD else None
-        )
-        offer.commission_source = commission_source
-        offer.commission_options_snapshot = commission_options
-        offer.dealer_share_percent_snapshot = DEALER_SHARE_PERCENT
-        extra_totals = _offer_totals(prepared)
-        offer.pricing_version = "v2"
-        offer.regular_total = extra_totals.regular_total
-        offer.oliz_total = extra_totals.oliz_total
-        offer.company_discount_total = extra_totals.company_discount_total
-        offer.cost_total = extra_totals.cost_total
-        offer.note = _clean(data.note)
-        offer.updated_at = now
-        items = _build_items(
-            uow, offer, prepared, data, commission_percent, actor, now
-        )
-        uow.offers.add_items(items)
-        totals = _totals(prepared, data, commission_percent)
-        offer.cash_total = totals.cash_total
-        offer.card_total = totals.card_total
-        offer.selected_total = totals.selected_total
-        uow.offers.save(offer)
-        uow.commit()
-        return offer.id
+    uow.offers.delete_items(offer_id)
+    selected_bank_id = (
+        data.bank_id if data.payment_type is PaymentType.CARD else None
+    )
+    bank = (
+        uow.commissions.get_bank(selected_bank_id)
+        if selected_bank_id is not None
+        else None
+    )
+    if selected_bank_id is not None and bank is None:
+        raise ValidationError("Seçilen banka bulunamadı.")
+    offer.customer_name = _clean(data.customer_name)
+    offer.customer_phone = _clean(data.customer_phone)
+    offer.payment_type = data.payment_type.value
+    offer.channel = data.channel.value if data.channel else None
+    offer.bank_id = selected_bank_id
+    offer.bank_name_snapshot = bank.name if bank is not None else None
+    offer.card_network = _clean(data.card_network)
+    offer.installment_count = data.installment_count
+    offer.card_type = data.card_type.value if data.card_type else None
+    offer.dealer_discount_percent = data.dealer_discount_percent
+    offer.dealer_discount_cash_percent = data.dealer_discount_cash_percent
+    offer.cash_total_override = data.cash_total_override
+    offer.card_total_override = data.card_total_override
+    offer.commission_period_id = period.id if period else None
+    offer.commission_period_key_snapshot = period.period_key if period else None
+    offer.commission_percent_snapshot = (
+        commission_percent if data.payment_type is PaymentType.CARD else None
+    )
+    offer.commission_source = commission_source
+    offer.commission_options_snapshot = commission_options
+    offer.dealer_share_percent_snapshot = DEALER_SHARE_PERCENT
+    extra_totals = _offer_totals(prepared)
+    offer.pricing_version = "v2"
+    offer.regular_total = extra_totals.regular_total
+    offer.oliz_total = extra_totals.oliz_total
+    offer.company_discount_total = extra_totals.company_discount_total
+    offer.cost_total = extra_totals.cost_total
+    offer.note = _clean(data.note)
+    offer.updated_at = now
+    items = _build_items(
+        uow, offer, prepared, data, commission_percent, actor, now
+    )
+    uow.offers.add_items(items)
+    totals = _totals(prepared, data, commission_percent)
+    offer.cash_total = totals.cash_total
+    offer.card_total = totals.card_total
+    offer.selected_total = totals.selected_total
+    uow.offers.save(offer)
+    return offer.id
 
 
 def delete_offer(uow: UnitOfWork, offer_id: uuid.UUID) -> None:

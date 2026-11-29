@@ -291,74 +291,99 @@ def resolve_commission(
     as_of: datetime | None = None,
 ) -> CommissionResolution:
     with uow:
-        period = uow.commissions.get_active_period(as_of or datetime.now(UTC))
-        if period is None:
-            raise ValidationError("Aktif komisyon dönemi tanımlı değil.")
-        rates = _domain_rates(uow.commissions.get_rates(period.id))
-        limits = _domain_limits(uow.commissions.get_limits(period.id))
-        maximum = effective_max_installments(
-            rates,
-            limits,
+        return _resolve_commission_in_uow(
+            uow,
             channel=channel,
-            bank_id=str(bank_id) if bank_id else None,
+            bank_id=bank_id,
             product_group=product_group,
             card_type=card_type,
-            total=total,
-            category_ids=[str(category_id) for category_id in category_ids],
-        )
-        if maximum == 0:
-            tier = amount_tier_for(channel, product_group, total)
-            tier_text = (
-                f" ({ODERO_TIER_LABELS[tier]})" if tier is not None else ""
-            )
-            raise ValidationError(
-                "Seçilen kanal, banka ve ürün grubu"
-                f"{tier_text} için komisyon oranı tanımlı değil. "
-                "Komisyonlar ekranından ilgili banda oran ekleyin."
-            )
-        if installment_count > maximum:
-            raise ValidationError(
-                f"Seçilen taksit bu ödeme için geçersiz; en fazla {maximum} taksit olabilir."
-            )
-        matched_rate = matching_commission_rate(
-            rates,
-            channel=channel,
-            bank_id=str(bank_id) if bank_id else None,
-            product_group=product_group,
             installment_count=installment_count,
             total=total,
+            category_ids=category_ids,
+            as_of=as_of,
         )
-        if matched_rate is None:
-            raise ValidationError(
-                "Seçilen kanal, banka (varsa), ürün grubu ve taksit için "
-                "komisyon tanımlı değil."
+
+
+def _resolve_commission_in_uow(
+    uow: UnitOfWork,
+    *,
+    channel: PaymentChannel,
+    bank_id: uuid.UUID | None,
+    product_group: ProductCommissionGroup,
+    card_type: CardType,
+    installment_count: int,
+    total: Decimal,
+    category_ids: Sequence[uuid.UUID] = (),
+    as_of: datetime | None = None,
+) -> CommissionResolution:
+    period = uow.commissions.get_active_period(as_of or datetime.now(UTC))
+    if period is None:
+        raise ValidationError("Aktif komisyon dönemi tanımlı değil.")
+    rates = _domain_rates(uow.commissions.get_rates(period.id))
+    limits = _domain_limits(uow.commissions.get_limits(period.id))
+    maximum = effective_max_installments(
+        rates,
+        limits,
+        channel=channel,
+        bank_id=str(bank_id) if bank_id else None,
+        product_group=product_group,
+        card_type=card_type,
+        total=total,
+        category_ids=[str(category_id) for category_id in category_ids],
+    )
+    if maximum == 0:
+        tier = amount_tier_for(channel, product_group, total)
+        tier_text = (
+            f" ({ODERO_TIER_LABELS[tier]})" if tier is not None else ""
+        )
+        raise ValidationError(
+            "Seçilen kanal, banka ve ürün grubu"
+            f"{tier_text} için komisyon oranı tanımlı değil. "
+            "Komisyonlar ekranından ilgili banda oran ekleyin."
+        )
+    if installment_count > maximum:
+        raise ValidationError(
+            f"Seçilen taksit bu ödeme için geçersiz; en fazla {maximum} taksit olabilir."
+        )
+    matched_rate = matching_commission_rate(
+        rates,
+        channel=channel,
+        bank_id=str(bank_id) if bank_id else None,
+        product_group=product_group,
+        installment_count=installment_count,
+        total=total,
+    )
+    if matched_rate is None:
+        raise ValidationError(
+            "Seçilen kanal, banka (varsa), ürün grubu ve taksit için "
+            "komisyon tanımlı değil."
+        )
+    percent = matched_rate.commission_percent
+    commission_source = (
+        "bank_specific" if matched_rate.bank_id else "general"
+    )
+    options = tuple(
+        (installment, option_percent)
+        for installment in range(1, maximum + 1)
+        if (
+            option_percent := commission_percent_for(
+                rates,
+                channel=channel,
+                bank_id=str(bank_id) if bank_id else None,
+                product_group=product_group,
+                installment_count=installment,
+                total=total,
             )
-        percent = matched_rate.commission_percent
-        commission_source = (
-            "bank_specific" if matched_rate.bank_id else "general"
         )
-        options = tuple(
-            (installment, option_percent)
-            for installment in range(1, maximum + 1)
-            if (
-                option_percent := commission_percent_for(
-                    rates,
-                    channel=channel,
-                    bank_id=str(bank_id) if bank_id else None,
-                    product_group=product_group,
-                    installment_count=installment,
-                    total=total,
-                )
-            )
-            is not None
-        )
-        return CommissionResolution(
-            period=period,
-            commission_percent=percent,
-            max_installments=maximum,
-            options=options,
-            commission_source=commission_source,
-        )
+        is not None
+    )
+    return CommissionResolution(
+        period=period,
+        commission_percent=percent,
+        max_installments=maximum,
+        options=options,
+        commission_source=commission_source,
+    )
 
 
 def get_profit_target(
