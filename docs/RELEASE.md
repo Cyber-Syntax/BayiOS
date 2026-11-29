@@ -28,7 +28,7 @@ Kapsam: Milestone 0–5 (katalog+import, rezervasyon+A5, sayım, kampanya, tekli
    `--force-recreate` olmadan build sonrası eski container çalışmaya devam eder.
 4. **Sağlık:** `podman-compose ps` ve `/health` → `status=ok, database=ok, migrations=ok` (current=0020) ve `build.sha` güncel commit ile aynı.
 5. **Güvenlik (zorunlu):**
-   - Host firewall yalnızca bayi LAN subnet'inden `BAYIOS_PORT`'a izin.
+   - Host firewall yalnızca bayi LAN subnet'inden `BAYIOS_PORT`'a izin. Uygulama `BAYIOS_BIND_IP` ile loopback'e bağlıysa LAN erişimi için `BAYIOS_BIND_IP`'yi sunucunun LAN IP'sine ayarla.
    - Modemde port forwarding YOK; public URL bind YOK.
    - Guest Wi-Fi ağından izole; guest cihazlar erişemez.
    - `podman-compose config` çıktısında `postgres`'te `ports` olmadığını doğrula (DB LAN'a kapalı).

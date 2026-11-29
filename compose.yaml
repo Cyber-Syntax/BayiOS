@@ -20,8 +20,9 @@ services:
       # POSTGRES_PASSWORD comes from the project .env (single source of truth).
       DATABASE_URL: postgresql+psycopg://bayios:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/bayios
     ports:
-      # Only the app HTTP port is published on the LAN interface.
-      - "${BAYIOS_PORT:-8000}:8000"
+      # Host side binds to BAYIOS_BIND_IP: default loopback (safe for an
+      # unauthenticated app); set it to the server's LAN IP for LAN access.
+      - "${BAYIOS_BIND_IP:-127.0.0.1}:${BAYIOS_PORT:-8000}:8000"
     depends_on:
       postgres:
         condition: service_healthy
