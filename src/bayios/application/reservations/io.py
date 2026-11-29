@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from bayios.application.ports.unit_of_work import UnitOfWork
 from bayios.application.reservations import STATUS_LABELS, list_reservations
 from bayios.application.tabular import ColumnSpec, SheetSpec, write_xlsx
@@ -11,9 +13,17 @@ def export_reservations_xlsx(
     *,
     status: str | None = None,
     query: str | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
 ) -> bytes:
     rows, _total = list_reservations(
-        uow, status=status, query=query, limit=10_000, offset=0
+        uow,
+        status=status,
+        query=query,
+        limit=10_000,
+        offset=0,
+        date_from=date_from,
+        date_to=date_to,
     )
     with uow:
         items_by_reservation = uow.reservations.get_items_for_reservations(

@@ -142,8 +142,8 @@
           {{ icon("chevron-down", "icon icon-sm") }}
         </summary>
         <div class="menu-panel">
-          <a href="/products/export/csv">CSV Dışa Aktar</a>
-          <a href="/products/export/xlsx">Excel Dışa Aktar</a>
+          <a data-list-link="/products/export/csv" href="/products/export/csv{% if export_query %}?{{ export_query }}{% endif %}">CSV Dışa Aktar</a>
+          <a data-list-link="/products/export/xlsx" href="/products/export/xlsx{% if export_query %}?{{ export_query }}{% endif %}">Excel Dışa Aktar</a>
         </div>
       </details>
     </div>
@@ -151,8 +151,8 @@
       <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">{{ icon("more") }}</summary>
       <div class="menu-panel">
         <a href="/imports/products">İçe Aktar</a>
-        <a href="/products/export/csv">CSV Dışa Aktar</a>
-        <a href="/products/export/xlsx">Excel Dışa Aktar</a>
+        <a data-list-link="/products/export/csv" href="/products/export/csv{% if export_query %}?{{ export_query }}{% endif %}">CSV Dışa Aktar</a>
+        <a data-list-link="/products/export/xlsx" href="/products/export/xlsx{% if export_query %}?{{ export_query }}{% endif %}">Excel Dışa Aktar</a>
       </div>
     </details>
   </div>
@@ -163,7 +163,7 @@
     <div class="panel-body" style="padding: 12px;">
       <form id="search-form" method="get" action="/products"
             hx-get="/products"
-            hx-trigger="keyup changed delay:300ms from:#product-search-input, search from:#product-search-input, change from:#status-filter, change from:#category-filter, change from:#limit-filter"
+            hx-trigger="keyup changed delay:300ms from:#product-search-input, search from:#product-search-input, change from:#status-filter, change from:#category-filter, change from:#price-filter, change from:#stock-filter, change from:#limit-filter"
             hx-target="#products-table-container"
             hx-push-url="true">
         <div class="search-toolbar">
@@ -193,6 +193,17 @@
               <option value="{{ category.id }}" {% if selected_category == category.id %}selected{% endif %}>{{ category.name }}</option>
               {% endfor %}
             </select>
+            <select id="price-filter" name="price_changed" class="form-control search-filter" aria-label="Son fiyat değişimi filtresi">
+              {% for value, label in price_changed_options %}
+              <option value="{{ value }}" {% if price_changed == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <select id="stock-filter" name="stock_status" class="form-control search-filter" aria-label="Stok durumu filtresi">
+              {% for value, label in stock_status_options %}
+              <option value="{{ value }}" {% if stock_status == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
             <label class="page-size-field" for="limit-filter">
               <span class="page-size-label">Sayfa boyutu</span>
               <select id="limit-filter" name="limit" class="form-control" aria-label="Sayfa boyutu">
@@ -201,7 +212,7 @@
                 {% endfor %}
               </select>
             </label>
-            <a id="products-clear-filters" href="/products" class="btn search-clear"{% if not has_filters %} hidden{% endif %}>Temizle</a>
+            <a id="products-clear-filters" href="/products" class="btn search-clear" data-list-clear='{"status":"active"}'{% if not has_filters %} hidden{% endif %}>Temizle</a>
           </div>
         </div>
       </form>

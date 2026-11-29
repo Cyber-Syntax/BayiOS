@@ -108,6 +108,8 @@ def get_stock_overview(
     limit: int | None = None,
     offset: int = 0,
     only_in_stock: bool = False,
+    stock_status: str | None = None,
+    reservation_status: str | None = None,
 ) -> tuple[tuple[StockOverviewRow, ...], int]:
     reservations = open_reservations
     with uow:
@@ -117,6 +119,8 @@ def get_stock_overview(
             limit=limit or 10_000,
             offset=offset,
             in_stock_only=only_in_stock,
+            stock_status=stock_status,
+            reservation_status=reservation_status,
         )
         if reservations is None:
             reservations = uow.reservations.open_quantity_by_product(

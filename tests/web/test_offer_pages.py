@@ -459,6 +459,80 @@ def test_offer_list_products_column_and_json_export(
     assert payload["offers"][0]["cash_total_override"] == "15000.00"
 
 
+
+def test_offer_list_date_filter_and_exports(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from bayios.application.date_filters import ISTANBUL
+
+    product = next(iter(fake_uow.products.get_all()))
+    now = datetime.now(UTC)
+    for name, days_ago in (
+        ("Bugünkü Müşteri", 0),
+        ("Haftalık Müşteri", 5),
+        ("Eski Müşteri", 40),
+    ):
+        offer_id = create_offer(
+            fake_uow,
+            OfferInput(
+                customer_name=name,
+                customer_phone=None,
+                payment_type=PaymentType.CASH,
+                dealer_discount_percent=Decimal(10),
+                items=(OfferItemInput(product.id, 1),),
+            ),
+        )
+        offer = fake_uow.offers.get(offer_id)
+        assert offer is not None
+        offer.created_at = now - timedelta(days=days_ago)
+
+    today = client.get("/offers?date_filter=today")
+    assert today.status_code == 200
+    assert today.text.count('class="offer-row"') == 1
+    assert "Bugünkü Müşteri" in today.text
+    assert "Haftalık Müşteri" not in today.text
+    assert '<option value="today" selected>' in today.text
+
+    week = client.get("/offers?date_filter=7d&limit=1")
+    assert week.text.count('class="offer-row"') == 1
+    assert "Toplam 2 teklif" in week.text
+    assert "Bugünkü Müşteri" in week.text
+    assert "Eski Müşteri" not in week.text
+
+    second_page = client.get("/offers?date_filter=7d&limit=1&page=2")
+    assert second_page.text.count('class="offer-row"') == 1
+    assert "Haftalık Müşteri" in second_page.text
+    assert "Toplam 2 teklif" in second_page.text
+
+    month = client.get("/offers?date_filter=30d")
+    assert month.text.count('class="offer-row"') == 2
+
+    local_now = now.astimezone(ISTANBUL)
+    start = (local_now - timedelta(days=6)).date().isoformat()
+    end = (local_now - timedelta(days=4)).date().isoformat()
+    custom = client.get(
+        f"/offers?date_filter=custom&date_start={start}&date_end={end}"
+    )
+    assert custom.text.count('class="offer-row"') == 1
+    assert "Haftalık Müşteri" in custom.text
+    assert '<option value="custom" selected>' in custom.text
+
+    invalid_custom = client.get("/offers?date_filter=custom")
+    assert invalid_custom.text.count('class="offer-row"') == 3
+
+    exported = client.get("/offers/export/json?date_filter=7d")
+    payload = json.loads(exported.content)
+    assert {offer["customer_name"] for offer in payload["offers"]} == {
+        "Bugünkü Müşteri",
+        "Haftalık Müşteri",
+    }
+
+    xlsx = client.get("/offers/export/xlsx?date_filter=7d")
+    assert xlsx.status_code == 200
+    assert "export/xlsx?date_filter=7d" in week.text
+
 def test_offer_line_long_campaign_name_uses_wrapping_text_not_badge(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

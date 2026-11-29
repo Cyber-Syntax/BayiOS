@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Protocol
 
 from bayios.adapters.db.models.inventory import StockMovement
@@ -25,6 +26,9 @@ class ProductRepository(Protocol):
         offset: int = 0,
         include_archived: bool = False,
         only_archived: bool = False,
+        price_changed_since: datetime | None = None,
+        stock_status: str | None = None,
+        sort: str | None = None,
     ) -> tuple[Sequence[Product], int]: ...
 
     def get_by_id(self, product_id: uuid.UUID) -> Product | None: ...
@@ -83,6 +87,8 @@ class ProductRepository(Protocol):
         offset: int = 0,
         include_archived: bool = False,
         in_stock_only: bool = False,
+        stock_status: str | None = None,
+        reservation_status: str | None = None,
     ) -> tuple[Sequence[Product], int]: ...
 
     def get_categories(self) -> Sequence[ProductCategory]: ...

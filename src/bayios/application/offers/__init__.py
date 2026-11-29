@@ -1647,10 +1647,17 @@ def list_offers(
     query: str | None = None,
     limit: int = 50,
     offset: int = 0,
+    created_from: datetime | None = None,
+    created_to: datetime | None = None,
 ):
     with uow:
         offers, total = uow.offers.list(
-            status=status, query=query, limit=limit, offset=offset
+            status=status,
+            query=query,
+            limit=limit,
+            offset=offset,
+            created_from=created_from,
+            created_to=created_to,
         )
         items_by_offer = uow.offers.get_items_for_offers(
             [offer.id for offer in offers]

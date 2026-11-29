@@ -66,6 +66,9 @@ def search_products(
     offset: int = 0,
     include_archived: bool = False,
     only_archived: bool = False,
+    price_changed_since: datetime | None = None,
+    stock_status: str | None = None,
+    sort: str | None = None,
 ) -> tuple[Sequence[Product], int]:
     with uow:
         return uow.products.search(
@@ -75,6 +78,9 @@ def search_products(
             offset=offset,
             include_archived=include_archived,
             only_archived=only_archived,
+            price_changed_since=price_changed_since,
+            stock_status=stock_status,
+            sort=sort,
         )
 
 
@@ -511,8 +517,25 @@ PRODUCT_EXPORT_HEADERS = (
 )
 
 
-def export_products_csv(uow: UnitOfWork) -> bytes:
-    rows = _product_export_rows(uow)
+def export_products_csv(
+    uow: UnitOfWork,
+    *,
+    query: str | None = None,
+    category_id: uuid.UUID | None = None,
+    include_archived: bool = True,
+    only_archived: bool = False,
+    price_changed_since: datetime | None = None,
+    stock_status: str | None = None,
+) -> bytes:
+    rows = _product_export_rows(
+        uow,
+        query=query,
+        category_id=category_id,
+        include_archived=include_archived,
+        only_archived=only_archived,
+        price_changed_since=price_changed_since,
+        stock_status=stock_status,
+    )
     return write_csv(
         PRODUCT_EXPORT_HEADERS,
         [
@@ -535,8 +558,25 @@ def export_products_csv(uow: UnitOfWork) -> bytes:
     )
 
 
-def export_products_xlsx(uow: UnitOfWork) -> bytes:
-    rows = _product_export_rows(uow)
+def export_products_xlsx(
+    uow: UnitOfWork,
+    *,
+    query: str | None = None,
+    category_id: uuid.UUID | None = None,
+    include_archived: bool = True,
+    only_archived: bool = False,
+    price_changed_since: datetime | None = None,
+    stock_status: str | None = None,
+) -> bytes:
+    rows = _product_export_rows(
+        uow,
+        query=query,
+        category_id=category_id,
+        include_archived=include_archived,
+        only_archived=only_archived,
+        price_changed_since=price_changed_since,
+        stock_status=stock_status,
+    )
     sheet = SheetSpec(
         title="Ürünler",
         columns=(
@@ -570,10 +610,28 @@ def export_products_xlsx(uow: UnitOfWork) -> bytes:
     return write_xlsx((sheet,))
 
 
-def _product_export_rows(uow: UnitOfWork) -> list[dict[str, object]]:
+def _product_export_rows(
+    uow: UnitOfWork,
+    *,
+    query: str | None = None,
+    category_id: uuid.UUID | None = None,
+    include_archived: bool = True,
+    only_archived: bool = False,
+    price_changed_since: datetime | None = None,
+    stock_status: str | None = None,
+) -> list[dict[str, object]]:
     now = datetime.now(UTC)
     with uow:
-        products = uow.products.get_all()
+        products, _total = uow.products.search(
+            query=query,
+            category_id=category_id,
+            include_archived=include_archived,
+            only_archived=only_archived,
+            price_changed_since=price_changed_since,
+            stock_status=stock_status,
+            limit=10_000,
+            offset=0,
+        )
         category_names = {c.id: c.name for c in uow.products.get_categories()}
         pricing = uow.dealer_pricing.get_many([product.id for product in products])
         campaigns, _ = uow.campaigns.list(

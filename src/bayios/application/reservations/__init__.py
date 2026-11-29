@@ -327,6 +327,8 @@ def list_reservations(
     limit: int = 50,
     offset: int = 0,
     now: datetime | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
 ) -> tuple[tuple[ReservationListItem, ...], int]:
     reference = now or datetime.now(UTC)
     with uow:
@@ -336,6 +338,8 @@ def list_reservations(
             limit=limit,
             offset=offset,
             now=reference,
+            date_from=date_from,
+            date_to=date_to,
         )
         items_by_reservation = uow.reservations.get_items_for_reservations(
             [reservation.id for reservation in reservations]

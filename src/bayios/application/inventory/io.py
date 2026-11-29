@@ -5,7 +5,12 @@ import uuid
 from bayios.application.inventory import get_stock_overview, list_categories
 from bayios.application.ports.unit_of_work import UnitOfWork
 from bayios.application.tabular import ColumnSpec, SheetSpec, write_xlsx
-from bayios.domain.inventory import STOCK_STATUS_LABELS, stock_status
+from bayios.domain.inventory import (
+    STOCK_STATUS_LABELS,
+)
+from bayios.domain.inventory import (
+    stock_status as resolve_stock_status,
+)
 
 
 def export_stock_xlsx(
@@ -14,6 +19,8 @@ def export_stock_xlsx(
     category_id: uuid.UUID | None = None,
     query: str | None = None,
     only_in_stock: bool = False,
+    stock_status: str | None = None,
+    reservation_status: str | None = None,
 ) -> bytes:
     categories = {category.id: category.name for category in list_categories(uow)}
     rows, _total = get_stock_overview(
@@ -23,6 +30,8 @@ def export_stock_xlsx(
         limit=10_000,
         offset=0,
         only_in_stock=only_in_stock,
+        stock_status=stock_status,
+        reservation_status=reservation_status,
     )
     sheet = SheetSpec(
         title="Stok",
@@ -41,7 +50,9 @@ def export_stock_xlsx(
                 "physical": row.summary.physical,
                 "open_reservation": row.summary.open_reservation,
                 "available": row.summary.physical - row.summary.open_reservation,
-                "status": STOCK_STATUS_LABELS[stock_status(row.summary.physical)],
+                "status": STOCK_STATUS_LABELS[
+                    resolve_stock_status(row.summary.physical)
+                ],
             }
             for row in rows
         ),

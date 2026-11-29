@@ -48,6 +48,7 @@ class FakeProductRepository:
         self.stock_movements: list[StockMovement] = []
         self.import_batches: list[ProductImportBatch] = []
         self.external_id_history: list[ProductExternalIdHistory] = []
+        self.reservations: object | None = None
 
     def search(
         self,
@@ -57,6 +58,9 @@ class FakeProductRepository:
         offset: int = 0,
         include_archived: bool = False,
         only_archived: bool = False,
+        price_changed_since=None,
+        stock_status: str | None = None,
+        sort: str | None = None,
     ) -> tuple[Sequence[Product], int]:
         results = list(self.products.values())
         if only_archived:
@@ -79,7 +83,34 @@ class FakeProductRepository:
                     or (p.external_id and clean in p.external_id.lower())
                 )
             ]
-        results.sort(key=lambda p: p.name)
+        if price_changed_since is not None:
+            results = [
+                p
+                for p in results
+                if p.last_price_changed_at is not None
+                and p.last_price_changed_at >= price_changed_since
+            ]
+        if stock_status == "in_stock":
+            results = [p for p in results if p.physical_stock > 0]
+        elif stock_status == "out_of_stock":
+            results = [p for p in results if p.physical_stock == 0]
+        elif stock_status == "negative":
+            results = [p for p in results if p.physical_stock < 0]
+
+        if sort in {"price_changed_desc", "price_changed_asc"}:
+            known = [p for p in results if p.last_price_changed_at is not None]
+            unknown = sorted(
+                (p for p in results if p.last_price_changed_at is None),
+                key=lambda p: p.name,
+            )
+            known.sort(key=lambda p: p.name)
+            known.sort(
+                key=lambda p: p.last_price_changed_at,
+                reverse=sort == "price_changed_desc",
+            )
+            results = known + unknown
+        else:
+            results.sort(key=lambda p: p.name)
         total = len(results)
         return results[offset : offset + limit], total
 
@@ -220,6 +251,8 @@ class FakeProductRepository:
         offset: int = 0,
         include_archived: bool = False,
         in_stock_only: bool = False,
+        stock_status: str | None = None,
+        reservation_status: str | None = None,
     ) -> tuple[Sequence[Product], int]:
         results = [
             product
@@ -228,6 +261,20 @@ class FakeProductRepository:
             and (include_archived or not product.is_archived)
             and (not in_stock_only or product.physical_stock > 0)
         ]
+        if stock_status == "in_stock":
+            results = [p for p in results if p.physical_stock > 0]
+        elif stock_status == "out_of_stock":
+            results = [p for p in results if p.physical_stock == 0]
+        elif stock_status == "negative":
+            results = [p for p in results if p.physical_stock < 0]
+        if reservation_status in {"has", "none"} and self.reservations is not None:
+            open_by_product = self.reservations.open_quantity_by_product(
+                [p.id for p in results]
+            )
+            if reservation_status == "has":
+                results = [p for p in results if open_by_product.get(p.id, 0) > 0]
+            else:
+                results = [p for p in results if open_by_product.get(p.id, 0) == 0]
         if query and query.strip():
             normalized = normalize_product_name(query)
             clean = query.strip().lower()
@@ -454,6 +501,8 @@ class FakeReservationRepository:
         limit: int = 50,
         offset: int = 0,
         now=None,
+        date_from=None,
+        date_to=None,
     ) -> tuple[Sequence[Reservation], int]:
         from datetime import UTC, datetime
 
@@ -509,6 +558,20 @@ class FakeReservationRepository:
                 reservation
                 for reservation in results
                 if clean in reservation.customer_name.lower()
+            ]
+        if date_from is not None:
+            results = [
+                reservation
+                for reservation in results
+                if reservation.reservation_date is not None
+                and reservation.reservation_date >= date_from
+            ]
+        if date_to is not None:
+            results = [
+                reservation
+                for reservation in results
+                if reservation.reservation_date is not None
+                and reservation.reservation_date < date_to
             ]
         total = len(results)
         return results[offset : offset + limit], total
@@ -1200,7 +1263,16 @@ class FakeOfferRepository:
     def save(self, offer: object) -> None:
         self.offers[offer.id] = offer  # type: ignore[attr-defined]
 
-    def list(self, *, status=None, query=None, limit=50, offset=0):
+    def list(
+        self,
+        *,
+        status=None,
+        query=None,
+        limit=50,
+        offset=0,
+        created_from=None,
+        created_to=None,
+    ):
         rows = sorted(
             self.offers.values(),
             key=lambda offer: (offer.created_at, offer.offer_number),  # type: ignore[attr-defined]
@@ -1208,6 +1280,18 @@ class FakeOfferRepository:
         )
         if status:
             rows = [row for row in rows if row.status == status]  # type: ignore[attr-defined]
+        if created_from is not None:
+            rows = [
+                row
+                for row in rows
+                if row.created_at is not None and row.created_at >= created_from  # type: ignore[attr-defined]
+            ]
+        if created_to is not None:
+            rows = [
+                row
+                for row in rows
+                if row.created_at is not None and row.created_at < created_to  # type: ignore[attr-defined]
+            ]
         if query and query.strip():
             clean = query.strip().lower()
             rows = [
@@ -1266,6 +1350,7 @@ class FakeUnitOfWork:
         self.products = repo or FakeProductRepository()
         self.stock_counts = FakeStockCountRepository(self.products)
         self.reservations = FakeReservationRepository(self.products)
+        self.products.reservations = self.reservations
         self.campaigns = FakeCampaignRepository()
         self.dealer_pricing = FakeDealerPricingRepository()
         self.commissions = FakeCommissionRepository()

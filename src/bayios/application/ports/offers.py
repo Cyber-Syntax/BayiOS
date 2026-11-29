@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Protocol
 
 from bayios.adapters.db.models.offers import Offer, OfferHistory, OfferItem
@@ -35,6 +36,8 @@ class OfferRepository(Protocol):
         query: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        created_from: datetime | None = None,
+        created_to: datetime | None = None,
     ) -> tuple[Sequence[Offer], int]: ...
 
     def add_history(self, history: OfferHistory) -> None: ...

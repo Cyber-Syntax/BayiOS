@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
@@ -78,12 +79,18 @@ class SqlAlchemyOfferRepository:
         query: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        created_from: datetime | None = None,
+        created_to: datetime | None = None,
     ) -> tuple[Sequence[Offer], int]:
         stmt = sa.select(Offer)
         count_stmt = sa.select(sa.func.count(Offer.id))
         conditions = []
         if status:
             conditions.append(Offer.status == status)
+        if created_from is not None:
+            conditions.append(Offer.created_at >= created_from)
+        if created_to is not None:
+            conditions.append(Offer.created_at < created_to)
         if query and query.strip():
             clean = query.strip()
             conditions.append(

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
@@ -14,6 +15,7 @@ from bayios.adapters.db.models.products import (
     ProductImportBatch,
     ProductPriceHistory,
 )
+from bayios.adapters.db.models.reservations import ReservationItem
 from bayios.domain.products import normalize_product_name
 
 
@@ -29,6 +31,9 @@ class SqlAlchemyProductRepository:
         offset: int = 0,
         include_archived: bool = False,
         only_archived: bool = False,
+        price_changed_since: datetime | None = None,
+        stock_status: str | None = None,
+        sort: str | None = None,
     ) -> tuple[Sequence[Product], int]:
         stmt = sa.select(Product)
         count_stmt = sa.select(sa.func.count(Product.id))
@@ -56,9 +61,38 @@ class SqlAlchemyProductRepository:
             stmt = stmt.where(filter_clause)
             count_stmt = count_stmt.where(filter_clause)
 
+        if price_changed_since is not None:
+            stmt = stmt.where(Product.last_price_changed_at >= price_changed_since)
+            count_stmt = count_stmt.where(
+                Product.last_price_changed_at >= price_changed_since
+            )
+
+        if stock_status == "in_stock":
+            stmt = stmt.where(Product.physical_stock > 0)
+            count_stmt = count_stmt.where(Product.physical_stock > 0)
+        elif stock_status == "out_of_stock":
+            stmt = stmt.where(Product.physical_stock == 0)
+            count_stmt = count_stmt.where(Product.physical_stock == 0)
+        elif stock_status == "negative":
+            stmt = stmt.where(Product.physical_stock < 0)
+            count_stmt = count_stmt.where(Product.physical_stock < 0)
+
+        if sort == "price_changed_asc":
+            order_by = (
+                Product.last_price_changed_at.asc().nulls_last(),
+                Product.name,
+            )
+        elif sort == "price_changed_desc":
+            order_by = (
+                Product.last_price_changed_at.desc().nulls_last(),
+                Product.name,
+            )
+        else:
+            order_by = (Product.name,)
+
         total_count = self._session.scalar(count_stmt) or 0
         products = self._session.scalars(
-            stmt.order_by(Product.name).limit(limit).offset(offset)
+            stmt.order_by(*order_by).limit(limit).offset(offset)
         ).all()
         return products, total_count
 
@@ -211,6 +245,8 @@ class SqlAlchemyProductRepository:
         offset: int = 0,
         include_archived: bool = False,
         in_stock_only: bool = False,
+        stock_status: str | None = None,
+        reservation_status: str | None = None,
     ) -> tuple[Sequence[Product], int]:
         stmt = sa.select(Product)
         count_stmt = sa.select(sa.func.count(Product.id))
@@ -223,6 +259,32 @@ class SqlAlchemyProductRepository:
         if in_stock_only:
             stmt = stmt.where(Product.physical_stock > 0)
             count_stmt = count_stmt.where(Product.physical_stock > 0)
+        if stock_status == "in_stock":
+            stmt = stmt.where(Product.physical_stock > 0)
+            count_stmt = count_stmt.where(Product.physical_stock > 0)
+        elif stock_status == "out_of_stock":
+            stmt = stmt.where(Product.physical_stock == 0)
+            count_stmt = count_stmt.where(Product.physical_stock == 0)
+        elif stock_status == "negative":
+            stmt = stmt.where(Product.physical_stock < 0)
+            count_stmt = count_stmt.where(Product.physical_stock < 0)
+        if reservation_status in {"has", "none"}:
+            open_item_exists = sa.exists(
+                sa.select(ReservationItem.id).where(
+                    ReservationItem.product_id == Product.id,
+                    (
+                        ReservationItem.quantity
+                        - ReservationItem.delivered_quantity
+                        - ReservationItem.cancelled_quantity
+                    )
+                    > 0,
+                )
+            )
+            condition = (
+                open_item_exists if reservation_status == "has" else ~open_item_exists
+            )
+            stmt = stmt.where(condition)
+            count_stmt = count_stmt.where(condition)
         if query and query.strip():
             normalized = normalize_product_name(query)
             clean_query = query.strip()

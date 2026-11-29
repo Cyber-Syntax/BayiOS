@@ -12,6 +12,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from bayios.application.campaigns import list_campaigns
 from bayios.application.commissions import list_banks
+from bayios.application.date_filters import (
+    DATE_FILTER_OPTIONS,
+    DATE_FILTER_VALUES,
+    resolve_date_filter,
+)
 from bayios.application.dealer_pricing import get_default_dealer_discount
 from bayios.application.errors import NotFoundError, ValidationError
 from bayios.application.money_input import format_money_input, parse_money_input
@@ -68,18 +73,27 @@ def offers_page(
     uow: UnitOfWorkDep,
     status: Annotated[str, Query()] = "",
     q: Annotated[str | None, Query()] = None,
+    date_filter: Annotated[str, Query()] = "",
+    date_start: Annotated[str | None, Query()] = None,
+    date_end: Annotated[str | None, Query()] = None,
     page: Annotated[int, Query()] = 1,
     limit: Annotated[int, Query()] = 25,
 ) -> HTMLResponse:
     page = max(1, page)
     limit = max(1, limit)
     selected = status if status in {value for value, _ in STATUS_FILTERS} else ""
+    selected_date = date_filter if date_filter in DATE_FILTER_VALUES else ""
+    window = resolve_date_filter(selected_date, date_start, date_end)
+    created_from = window.start_at if window is not None else None
+    created_to = window.end_at if window is not None else None
     rows, total = list_offers(
         uow,
         status=selected or None,
         query=q,
         limit=limit,
         offset=(page - 1) * limit,
+        created_from=created_from,
+        created_to=created_to,
     )
     pages = max(1, math.ceil(total / limit))
     context = {
@@ -94,6 +108,24 @@ def offers_page(
         "limit": limit,
         "total_pages": pages,
         "total_count": total,
+        "date_filter": selected_date,
+        "date_start": date_start or "",
+        "date_end": date_end or "",
+        "date_filter_options": DATE_FILTER_OPTIONS,
+        "has_filters": bool(q) or bool(selected) or bool(selected_date),
+        "filter_query": urlencode(
+            {
+                key: value
+                for key, value in {
+                    "q": q or "",
+                    "status": selected,
+                    "date_filter": selected_date,
+                    "date_start": date_start or "",
+                    "date_end": date_end or "",
+                }.items()
+                if value
+            }
+        ),
     }
     if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
         return templates.TemplateResponse(
@@ -107,9 +139,20 @@ def export_offers_route(
     uow: UnitOfWorkDep,
     status: Annotated[str, Query()] = "",
     q: Annotated[str | None, Query()] = None,
+    date_filter: Annotated[str, Query()] = "",
+    date_start: Annotated[str | None, Query()] = None,
+    date_end: Annotated[str | None, Query()] = None,
 ) -> Response:
     selected = status if status in {value for value, _ in STATUS_FILTERS} else ""
-    content = export_offers_xlsx(uow, status=selected or None, query=q)
+    selected_date = date_filter if date_filter in DATE_FILTER_VALUES else ""
+    window = resolve_date_filter(selected_date, date_start, date_end)
+    content = export_offers_xlsx(
+        uow,
+        status=selected or None,
+        query=q,
+        created_from=window.start_at if window is not None else None,
+        created_to=window.end_at if window is not None else None,
+    )
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -122,9 +165,20 @@ def export_offers_json_route(
     uow: UnitOfWorkDep,
     status: Annotated[str, Query()] = "",
     q: Annotated[str | None, Query()] = None,
+    date_filter: Annotated[str, Query()] = "",
+    date_start: Annotated[str | None, Query()] = None,
+    date_end: Annotated[str | None, Query()] = None,
 ) -> Response:
     selected = status if status in {value for value, _ in STATUS_FILTERS} else ""
-    content = export_offers_json(uow, status=selected or None, query=q)
+    selected_date = date_filter if date_filter in DATE_FILTER_VALUES else ""
+    window = resolve_date_filter(selected_date, date_start, date_end)
+    content = export_offers_json(
+        uow,
+        status=selected or None,
+        query=q,
+        created_from=window.start_at if window is not None else None,
+        created_to=window.end_at if window is not None else None,
+    )
     return Response(
         content=content,
         media_type="application/json",

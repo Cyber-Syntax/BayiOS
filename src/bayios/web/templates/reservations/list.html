@@ -35,7 +35,7 @@
 <div class="page-header list-page-header">
   <div class="page-heading">
     <h1>Rezervasyonlar</h1>
-    <p class="page-subtitle">{{ total_count }} rezervasyon</p>
+    <p class="page-subtitle"><span data-list-total>{{ total_count }} rezervasyon</span></p>
   </div>
   <div class="page-actions">
     <a class="btn btn-primary" href="/reservations/new">
@@ -47,19 +47,19 @@
       <details class="menu">
         <summary class="btn">{{ icon("download") }} Dışa Aktar {{ icon("chevron-down", "icon icon-sm") }}</summary>
         <div class="menu-panel">
-          <a href="/reservations/export/xlsx?status={{ status | urlencode }}&q={{ q | urlencode }}">Excel Dışa Aktar</a>
-          <a href="/reservations/export/json?status={{ status | urlencode }}&q={{ q | urlencode }}">JSON Dışa Aktar</a>
+          <a data-list-link="/reservations/export/xlsx" href="/reservations/export/xlsx{% if filter_query %}?{{ filter_query }}{% endif %}">Excel Dışa Aktar</a>
+          <a data-list-link="/reservations/export/json" href="/reservations/export/json{% if filter_query %}?{{ filter_query }}{% endif %}">JSON Dışa Aktar</a>
         </div>
       </details>
-      <a class="btn" href="/reservations/print?status={{ status | urlencode }}&q={{ q | urlencode }}">{{ icon("print") }} A5 Liste</a>
+      <a class="btn" data-list-link="/reservations/print" href="/reservations/print{% if filter_query %}?{{ filter_query }}{% endif %}">{{ icon("print") }} A5 Liste</a>
     </div>
     <details class="menu mobile-actions">
       <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">{{ icon("more") }}</summary>
       <div class="menu-panel">
         <a href="/imports/reservations">İçe Aktar</a>
-        <a href="/reservations/export/xlsx?status={{ status | urlencode }}&q={{ q | urlencode }}">Excel Dışa Aktar</a>
-        <a href="/reservations/export/json?status={{ status | urlencode }}&q={{ q | urlencode }}">JSON Dışa Aktar</a>
-        <a href="/reservations/print?status={{ status | urlencode }}&q={{ q | urlencode }}">A5 Liste</a>
+        <a data-list-link="/reservations/export/xlsx" href="/reservations/export/xlsx{% if filter_query %}?{{ filter_query }}{% endif %}">Excel Dışa Aktar</a>
+        <a data-list-link="/reservations/export/json" href="/reservations/export/json{% if filter_query %}?{{ filter_query }}{% endif %}">JSON Dışa Aktar</a>
+        <a data-list-link="/reservations/print" href="/reservations/print{% if filter_query %}?{{ filter_query }}{% endif %}">A5 Liste</a>
       </div>
     </details>
   </div>
@@ -70,7 +70,7 @@
     <div class="panel-body" style="padding: 12px;">
       <form method="get" action="/reservations"
             hx-get="/reservations"
-            hx-trigger="keyup changed delay:300ms from:#reservation-search, search from:#reservation-search, change from:#reservation-status"
+            hx-trigger="keyup changed delay:300ms from:#reservation-search, search from:#reservation-search, change from:#reservation-status, change from:#reservation-date-filter, change from:#reservation-date-start, change from:#reservation-date-end"
             hx-target="#reservations-table-container"
             hx-push-url="true">
         <div class="search-toolbar">
@@ -81,15 +81,24 @@
             </div>
             <button type="submit" class="btn btn-primary search-submit">Ara</button>
           </div>
-          <div class="filter-row">
+          <div class="filter-row" x-data="{ customRange: {{ 'true' if date_filter == 'custom' else 'false' }} }">
             <select id="reservation-status" name="status" class="form-control search-filter" aria-label="Durum filtresi">
               {% for value, label in status_filters %}
               <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
               {% endfor %}
             </select>
-            {% if q or status != 'open' %}
-            <a href="/reservations" class="btn search-clear">Temizle</a>
-            {% endif %}
+            <select id="reservation-date-filter" name="date_filter" class="form-control search-filter" aria-label="Tarih filtresi" @change="customRange = $event.target.value === 'custom'">
+              {% for value, label in date_filter_options %}
+              <option value="{{ value }}" {% if date_filter == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="filter-date-field" x-show="customRange" x-cloak>
+              <input type="date" id="reservation-date-start" name="date_start" class="form-control search-filter" value="{{ date_start }}" data-date-picker aria-label="Başlangıç tarihi">
+            </span>
+            <span class="filter-date-field" x-show="customRange" x-cloak>
+              <input type="date" id="reservation-date-end" name="date_end" class="form-control search-filter" value="{{ date_end }}" data-date-picker aria-label="Bitiş tarihi">
+            </span>
+            <a href="/reservations" class="btn search-clear" data-list-clear='{"status":"open"}'{% if not has_filters %} hidden{% endif %}>Temizle</a>
           </div>
         </div>
       </form>

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -605,6 +605,85 @@ def test_reservation_detail_shows_current_product_external_id(
     assert "ID: 9000" in page.text
     assert "ID: 8000" not in page.text
 
+
+
+def test_reservation_list_date_filter_print_and_export(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    from bayios.application.date_filters import ISTANBUL
+
+    product = _product(fake_uow)
+    now = datetime.now(UTC)
+    for name, days_ago in (
+        ("Bugün Müşteri", 0),
+        ("Haftalık Müşteri", 5),
+        ("Eski Müşteri", 40),
+    ):
+        response = client.post(
+            "/reservations",
+            data={
+                "customer_name": name,
+                "reservation_date": TODAY,
+                "product_id": str(product.id),
+                "quantity": "1",
+            },
+            follow_redirects=False,
+        )
+        assert response.status_code == 303
+        reservation = next(
+            row
+            for row in fake_uow.reservations.reservations.values()
+            if row.customer_name == name
+        )
+        reservation.reservation_date = now - timedelta(days=days_ago)
+
+    today = client.get("/reservations?status=open&date_filter=today")
+    assert today.status_code == 200
+    assert today.text.count('class="reservation-row"') == 1
+    assert "Bugün Müşteri" in today.text
+    assert "Haftalık Müşteri" not in today.text
+    assert '<option value="today" selected>' in today.text
+
+    week = client.get("/reservations?status=open&date_filter=7d&limit=1")
+    assert week.text.count('class="reservation-row"') == 1
+    assert "Toplam 2 rezervasyon" in week.text
+    assert "Eski Müşteri" not in week.text
+
+    second_page = client.get(
+        "/reservations?status=open&date_filter=7d&limit=1&page=2"
+    )
+    assert second_page.text.count('class="reservation-row"') == 1
+    assert "Toplam 2 rezervasyon" in second_page.text
+
+    month = client.get("/reservations?status=open&date_filter=30d")
+    assert month.text.count('class="reservation-row"') == 2
+
+    local_now = now.astimezone(ISTANBUL)
+    start = (local_now - timedelta(days=6)).date().isoformat()
+    end = (local_now - timedelta(days=4)).date().isoformat()
+    custom = client.get(
+        "/reservations?status=open&date_filter=custom"
+        f"&date_start={start}&date_end={end}"
+    )
+    assert custom.text.count('class="reservation-row"') == 1
+    assert "Haftalık Müşteri" in custom.text
+
+    printed = client.get("/reservations/print?status=open&date_filter=7d")
+    assert printed.status_code == 200
+    assert "Bugün Müşteri" in printed.text
+    assert "Haftalık Müşteri" in printed.text
+    assert "Eski Müşteri" not in printed.text
+
+    exported = client.get("/reservations/export/json?status=open&date_filter=7d")
+    payload = json.loads(exported.content)
+    assert {
+        reservation["customer_name"] for reservation in payload["reservations"]
+    } == {"Bugün Müşteri", "Haftalık Müşteri"}
+
+    xlsx = client.get("/reservations/export/xlsx?status=open&date_filter=7d")
+    assert xlsx.status_code == 200
+    assert "export/xlsx?status=open" in week.text
+    assert "date_filter=7d" in week.text
 
 def test_reservation_list_products_column_and_json_export(
     client: TestClient, fake_uow: FakeUnitOfWork

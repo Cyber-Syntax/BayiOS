@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import uuid
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
@@ -10,6 +11,7 @@ from fastapi import APIRouter, Form, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from bayios.application.campaigns import list_active_campaigns_for_product
+from bayios.application.date_filters import resolve_date_filter
 from bayios.application.dealer_pricing import get_dealer_pricing
 from bayios.application.errors import (
     NotFoundError,
@@ -49,7 +51,52 @@ DEFAULT_PAGE_SIZE = PAGE_SIZE_OPTIONS[0]
 MAX_PAGE_SIZE = PAGE_SIZE_OPTIONS[-1]
 
 LIST_PATH = "/products"
-RETURN_TO_PARAMS: tuple[str, ...] = ("q", "status", "category_id", "page", "limit")
+RETURN_TO_PARAMS: tuple[str, ...] = (
+    "q",
+    "status",
+    "category_id",
+    "price_changed",
+    "stock_status",
+    "sort",
+    "page",
+    "limit",
+)
+
+PRICE_CHANGED_FILTERS: tuple[tuple[str, str], ...] = (
+    ("", "Son Fiyat: Tümü"),
+    ("7d", "Son 7 Gün"),
+    ("30d", "Son 30 Gün"),
+    ("latest", "En Son Değişenler"),
+)
+STOCK_STATUS_FILTERS: tuple[tuple[str, str], ...] = (
+    ("", "Stok: Tümü"),
+    ("in_stock", "Stokta"),
+    ("out_of_stock", "Stok yok"),
+    ("negative", "Negatif"),
+)
+PRICE_CHANGED_VALUES = frozenset(
+    value for value, _label in PRICE_CHANGED_FILTERS if value
+)
+STOCK_STATUS_VALUES = frozenset(
+    value for value, _label in STOCK_STATUS_FILTERS if value
+)
+SORT_VALUES = frozenset({"price_changed_desc", "price_changed_asc"})
+
+
+def _price_changed_since(preset: str) -> datetime | None:
+    if preset not in {"7d", "30d"}:
+        return None
+    window = resolve_date_filter(preset)
+    return window.start_at if window is not None else None
+
+
+def _archive_filters(status: str) -> tuple[bool, bool]:
+    """Map the list status filter to (include_archived, only_archived)."""
+    if status == "archived":
+        return False, True
+    if status == "all":
+        return True, False
+    return False, False
 
 
 def _parse_decimal_form(val: str | None) -> Decimal | None:
@@ -108,6 +155,9 @@ def _list_url(
     query: str | None,
     status: str,
     category_id: uuid.UUID | None,
+    price_changed: str = "",
+    stock_status: str = "",
+    sort: str = "",
     page: int,
     limit: int,
 ) -> str:
@@ -119,6 +169,12 @@ def _list_url(
         params.append(("status", status))
     if category_id is not None:
         params.append(("category_id", str(category_id)))
+    if price_changed:
+        params.append(("price_changed", price_changed))
+    if stock_status:
+        params.append(("stock_status", stock_status))
+    if sort:
+        params.append(("sort", sort))
     if page > 1:
         params.append(("page", str(page)))
     if limit != DEFAULT_PAGE_SIZE:
@@ -137,6 +193,12 @@ def _positive_int(value: str) -> int | None:
 def _clean_return_param(key: str, value: str) -> str | None:
     if key == "status":
         return value if value in {"active", "archived", "all"} else None
+    if key == "price_changed":
+        return value if value in PRICE_CHANGED_VALUES else None
+    if key == "stock_status":
+        return value if value in STOCK_STATUS_VALUES else None
+    if key == "sort":
+        return value if value in SORT_VALUES else None
     if key == "category_id":
         try:
             uuid.UUID(value)
@@ -204,6 +266,9 @@ def list_products(
     q: Annotated[str | None, Query()] = None,
     status: Annotated[str, Query()] = "active",
     category_id: Annotated[str | None, Query()] = None,
+    price_changed: Annotated[str, Query()] = "",
+    stock_status: Annotated[str, Query()] = "",
+    sort: Annotated[str, Query()] = "",
     page: int = 1,
     limit: Annotated[str | None, Query()] = None,
 ) -> HTMLResponse:
@@ -212,6 +277,12 @@ def list_products(
     offset = (page - 1) * limit
     if status not in {"active", "archived", "all"}:
         status = "active"
+    selected_price = price_changed if price_changed in PRICE_CHANGED_VALUES else ""
+    selected_stock = stock_status if stock_status in STOCK_STATUS_VALUES else ""
+    selected_sort = sort if sort in SORT_VALUES else ""
+    if not selected_sort and selected_price == "latest":
+        selected_sort = "price_changed_desc"
+    price_since = _price_changed_since(selected_price)
     # The status filter is exclusive: active hides archived, archived shows only
     # archived, and "all" is the only view that mixes both.
     only_archived = status == "archived"
@@ -226,6 +297,9 @@ def list_products(
         offset=offset,
         include_archived=include_archived,
         only_archived=only_archived,
+        price_changed_since=price_since,
+        stock_status=selected_stock or None,
+        sort=selected_sort or None,
     )
 
     total_pages = max(1, math.ceil(total_count / limit))
@@ -240,6 +314,9 @@ def list_products(
             offset=offset,
             include_archived=include_archived,
             only_archived=only_archived,
+            price_changed_since=price_since,
+            stock_status=selected_stock or None,
+            sort=selected_sort or None,
         )
 
     categories = list_categories(uow)
@@ -247,10 +324,49 @@ def list_products(
         query=q,
         status=status,
         category_id=selected_category,
+        price_changed=selected_price,
+        stock_status=selected_stock,
+        sort=selected_sort,
         page=page,
         limit=limit,
     )
-    has_filters = bool(q) or status != "active" or selected_category is not None
+    next_sort = (
+        "price_changed_asc"
+        if selected_sort != "price_changed_asc"
+        else "price_changed_desc"
+    )
+    sort_url = _list_url(
+        query=q,
+        status=status,
+        category_id=selected_category,
+        price_changed=selected_price,
+        stock_status=selected_stock,
+        sort=next_sort,
+        page=page,
+        limit=limit,
+    )
+    has_filters = (
+        bool(q)
+        or status != "active"
+        or selected_category is not None
+        or bool(selected_price)
+        or bool(selected_stock)
+    )
+    export_query = urlencode(
+        {
+            key: value
+            for key, value in {
+                "q": q or "",
+                "status": status,
+                "category_id": (
+                    str(selected_category) if selected_category is not None else ""
+                ),
+                "price_changed": selected_price,
+                "stock_status": selected_stock,
+            }.items()
+            if value
+        }
+    )
     context = {
         "active_nav": "products",
         "products": products,
@@ -266,6 +382,13 @@ def list_products(
         "total_pages": total_pages,
         "list_url": list_url,
         "has_filters": has_filters,
+        "price_changed": selected_price,
+        "stock_status": selected_stock,
+        "sort": selected_sort,
+        "sort_url": sort_url,
+        "price_changed_options": PRICE_CHANGED_FILTERS,
+        "stock_status_options": STOCK_STATUS_FILTERS,
+        "export_query": export_query,
     }
 
     # If requested by HTMX search input, render only the table fragment
@@ -495,8 +618,26 @@ def delete_single_product_route(
 
 
 @router.get("/export/csv")
-def export_csv(uow: UnitOfWorkDep) -> Response:
-    csv_bytes = export_products_csv(uow)
+def export_csv(
+    uow: UnitOfWorkDep,
+    q: Annotated[str | None, Query()] = None,
+    status: Annotated[str, Query()] = "all",
+    category_id: Annotated[str | None, Query()] = None,
+    price_changed: Annotated[str, Query()] = "",
+    stock_status: Annotated[str, Query()] = "",
+) -> Response:
+    include_archived, only_archived = _archive_filters(status)
+    selected_price = price_changed if price_changed in PRICE_CHANGED_VALUES else ""
+    selected_stock = stock_status if stock_status in STOCK_STATUS_VALUES else ""
+    csv_bytes = export_products_csv(
+        uow,
+        query=q,
+        category_id=_parse_uuid_query(category_id),
+        include_archived=include_archived,
+        only_archived=only_archived,
+        price_changed_since=_price_changed_since(selected_price),
+        stock_status=selected_stock or None,
+    )
     return Response(
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
@@ -505,8 +646,26 @@ def export_csv(uow: UnitOfWorkDep) -> Response:
 
 
 @router.get("/export/xlsx")
-def export_xlsx(uow: UnitOfWorkDep) -> Response:
-    xlsx_bytes = export_products_xlsx(uow)
+def export_xlsx(
+    uow: UnitOfWorkDep,
+    q: Annotated[str | None, Query()] = None,
+    status: Annotated[str, Query()] = "all",
+    category_id: Annotated[str | None, Query()] = None,
+    price_changed: Annotated[str, Query()] = "",
+    stock_status: Annotated[str, Query()] = "",
+) -> Response:
+    include_archived, only_archived = _archive_filters(status)
+    selected_price = price_changed if price_changed in PRICE_CHANGED_VALUES else ""
+    selected_stock = stock_status if stock_status in STOCK_STATUS_VALUES else ""
+    xlsx_bytes = export_products_xlsx(
+        uow,
+        query=q,
+        category_id=_parse_uuid_query(category_id),
+        include_archived=include_archived,
+        only_archived=only_archived,
+        price_changed_since=_price_changed_since(selected_price),
+        stock_status=selected_stock or None,
+    )
     return Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

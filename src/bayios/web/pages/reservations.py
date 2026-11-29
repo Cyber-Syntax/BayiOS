@@ -9,6 +9,11 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Form, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from bayios.application.date_filters import (
+    DATE_FILTER_OPTIONS,
+    DATE_FILTER_VALUES,
+    resolve_date_filter,
+)
 from bayios.application.errors import NotFoundError, ValidationError
 from bayios.application.products import get_product, search_products
 from bayios.application.reservations import (
@@ -113,6 +118,9 @@ def list_reservations_route(
     uow: UnitOfWorkDep,
     q: Annotated[str | None, Query()] = None,
     status: Annotated[str, Query()] = "open",
+    date_filter: Annotated[str, Query()] = "",
+    date_start: Annotated[str | None, Query()] = None,
+    date_end: Annotated[str | None, Query()] = None,
     page: Annotated[int, Query()] = 1,
     limit: Annotated[int, Query()] = 25,
 ) -> HTMLResponse:
@@ -120,6 +128,10 @@ def list_reservations_route(
     limit = max(1, limit)
     offset = (page - 1) * limit
     selected_status = status if status in {value for value, _ in STATUS_FILTERS} else "open"
+    selected_date = date_filter if date_filter in DATE_FILTER_VALUES else ""
+    window = resolve_date_filter(selected_date, date_start, date_end)
+    date_from = window.start_at if window is not None else None
+    date_to = window.end_at if window is not None else None
 
     rows, total_count = list_reservations(
         uow,
@@ -127,6 +139,8 @@ def list_reservations_route(
         query=q,
         limit=limit,
         offset=offset,
+        date_from=date_from,
+        date_to=date_to,
     )
     total_pages = max(1, math.ceil(total_count / limit))
     if page > total_pages:
@@ -138,6 +152,8 @@ def list_reservations_route(
             query=q,
             limit=limit,
             offset=offset,
+            date_from=date_from,
+            date_to=date_to,
         )
 
     context = {
@@ -150,6 +166,24 @@ def list_reservations_route(
         "limit": limit,
         "total_pages": total_pages,
         "total_count": total_count,
+        "date_filter": selected_date,
+        "date_start": date_start or "",
+        "date_end": date_end or "",
+        "date_filter_options": DATE_FILTER_OPTIONS,
+        "has_filters": bool(q) or selected_status != "open" or bool(selected_date),
+        "filter_query": urlencode(
+            {
+                key: value
+                for key, value in {
+                    "q": q or "",
+                    "status": selected_status,
+                    "date_filter": selected_date,
+                    "date_start": date_start or "",
+                    "date_end": date_end or "",
+                }.items()
+                if value
+            }
+        ),
     }
     if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
         return templates.TemplateResponse(request, "reservations/_results.html", context)
@@ -162,13 +196,20 @@ def print_list_route(
     uow: UnitOfWorkDep,
     q: Annotated[str | None, Query()] = None,
     status: Annotated[str, Query()] = "open",
+    date_filter: Annotated[str, Query()] = "",
+    date_start: Annotated[str | None, Query()] = None,
+    date_end: Annotated[str | None, Query()] = None,
 ) -> HTMLResponse:
+    selected_date = date_filter if date_filter in DATE_FILTER_VALUES else ""
+    window = resolve_date_filter(selected_date, date_start, date_end)
     rows, _ = list_reservations(
         uow,
         status=status or None,
         query=q,
         limit=10_000,
         offset=0,
+        date_from=window.start_at if window is not None else None,
+        date_to=window.end_at if window is not None else None,
     )
     return templates.TemplateResponse(
         request,
@@ -188,12 +229,21 @@ def export_reservations_json_route(
     uow: UnitOfWorkDep,
     q: Annotated[str | None, Query()] = None,
     status: Annotated[str, Query()] = "open",
+    date_filter: Annotated[str, Query()] = "",
+    date_start: Annotated[str | None, Query()] = None,
+    date_end: Annotated[str | None, Query()] = None,
 ) -> Response:
     selected_status = (
         status if status in {value for value, _ in STATUS_FILTERS} else "open"
     )
+    selected_date = date_filter if date_filter in DATE_FILTER_VALUES else ""
+    window = resolve_date_filter(selected_date, date_start, date_end)
     content = export_reservations_json(
-        uow, status=selected_status or None, query=q
+        uow,
+        status=selected_status or None,
+        query=q,
+        date_from=window.start_at if window is not None else None,
+        date_to=window.end_at if window is not None else None,
     )
     return Response(
         content=content,
@@ -209,12 +259,21 @@ def export_reservations_route(
     uow: UnitOfWorkDep,
     q: Annotated[str | None, Query()] = None,
     status: Annotated[str, Query()] = "open",
+    date_filter: Annotated[str, Query()] = "",
+    date_start: Annotated[str | None, Query()] = None,
+    date_end: Annotated[str | None, Query()] = None,
 ) -> Response:
     selected_status = (
         status if status in {value for value, _ in STATUS_FILTERS} else "open"
     )
+    selected_date = date_filter if date_filter in DATE_FILTER_VALUES else ""
+    window = resolve_date_filter(selected_date, date_start, date_end)
     content = export_reservations_xlsx(
-        uow, status=selected_status or None, query=q
+        uow,
+        status=selected_status or None,
+        query=q,
+        date_from=window.start_at if window is not None else None,
+        date_to=window.end_at if window is not None else None,
     )
     return Response(
         content=content,

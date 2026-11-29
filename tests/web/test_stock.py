@@ -352,6 +352,115 @@ def test_export_in_stock_only_filters_zero_and_negative(
     assert "Negatif Ürün" not in values
 
 
+
+def _reserve_product(fake_uow: FakeUnitOfWork, product: Product) -> None:
+    reservation = Reservation(
+        id=uuid.uuid4(),
+        customer_name="Filtre Müşteri",
+        reservation_date=datetime.now(UTC),
+        reminder_due_at=datetime.now(UTC),
+        reminder_status="pending",
+    )
+    fake_uow.reservations.add(reservation)
+    fake_uow.reservations.add_item(
+        ReservationItem(
+            id=uuid.uuid4(),
+            reservation_id=reservation.id,
+            product_id=product.id,
+            product_name_snapshot=product.name,
+            quantity=2,
+            delivered_quantity=0,
+            cancelled_quantity=0,
+            status="reserved",
+        )
+    )
+
+
+def test_stock_page_stock_and_reservation_quick_filters(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    category = next(iter(fake_uow.products.categories.values()))
+    reserved = next(iter(fake_uow.products.get_all()))
+    zero = _add_product(fake_uow, "Sıfır Ürün", stock=0, category_id=category.id)
+    negative = _add_product(
+        fake_uow, "Negatif Ürün", stock=-2, category_id=category.id
+    )
+    _reserve_product(fake_uow, reserved)
+
+    out_of_stock = client.get("/stock?stock_status=out_of_stock")
+    assert out_of_stock.status_code == 200
+    assert zero.name in out_of_stock.text
+    assert negative.name not in out_of_stock.text
+    assert reserved.name not in out_of_stock.text
+    assert "Toplam 1 ürün" in out_of_stock.text
+    assert '<option value="out_of_stock" selected>' in out_of_stock.text
+
+    negative_page = client.get("/stock?stock_status=negative")
+    assert negative.name in negative_page.text
+    assert zero.name not in negative_page.text
+    assert "Toplam 1 ürün" in negative_page.text
+
+    reserved_only = client.get("/stock?reservation=has")
+    assert reserved.name in reserved_only.text
+    assert zero.name not in reserved_only.text
+    assert negative.name not in reserved_only.text
+    assert "Toplam 1 ürün" in reserved_only.text
+    assert '<option value="has" selected>' in reserved_only.text
+
+    unreserved = client.get("/stock?reservation=none")
+    assert zero.name in unreserved.text
+    assert negative.name in unreserved.text
+    assert "Toplam 2 ürün" in unreserved.text
+
+
+def test_stock_quick_filters_stay_consistent_with_pagination(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    category = next(iter(fake_uow.products.categories.values()))
+    for index in range(3):
+        _add_product(
+            fake_uow, f"Boş {index}", stock=0, category_id=category.id
+        )
+
+    first = client.get("/stock?stock_status=out_of_stock&limit=2")
+    second = client.get("/stock?stock_status=out_of_stock&limit=2&page=2")
+
+    assert "Toplam 3 ürün" in first.text
+    assert first.text.count('class="stock-row"') == 2
+    assert second.text.count('class="stock-row"') == 1
+    assert "Toplam 3 ürün" in second.text
+
+
+def test_stock_export_and_print_use_quick_filters(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    category = next(iter(fake_uow.products.categories.values()))
+    reserved = next(iter(fake_uow.products.get_all()))
+    _add_product(fake_uow, "Sıfır Ürün", stock=0, category_id=category.id)
+    _reserve_product(fake_uow, reserved)
+
+    export = client.get("/stock/export/xlsx?stock_status=out_of_stock")
+    assert export.status_code == 200
+    workbook = load_workbook(BytesIO(export.content))
+    values = [
+        cell
+        for row in workbook["Stok"].iter_rows(min_row=2, values_only=True)
+        for cell in row
+        if cell is not None
+    ]
+    assert "Sıfır Ürün" in values
+    assert "07325 A" not in values
+
+    print_reserved = client.get("/stock/print?reservation=has")
+    assert print_reserved.status_code == 200
+    assert "Rezervasyonlu Ürünler" in print_reserved.text
+    assert "07325 A" in print_reserved.text
+    assert "Sıfır Ürün" not in print_reserved.text
+
+    print_out = client.get("/stock/print?stock_status=out_of_stock")
+    assert "Sıfır Ürün" in print_out.text
+    assert "07325 A" not in print_out.text
+
 def test_stock_page_paginates_product_list(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

@@ -31,6 +31,34 @@ from bayios.web.templating import templates
 
 router = APIRouter(prefix="/stock", tags=["stock"])
 
+STOCK_STATUS_FILTERS: tuple[tuple[str, str], ...] = (
+    ("", "Stok: Tümü"),
+    ("in_stock", "Stokta"),
+    ("out_of_stock", "Stok yok"),
+    ("negative", "Negatif"),
+)
+RESERVATION_FILTERS: tuple[tuple[str, str], ...] = (
+    ("", "Rezervasyon: Tümü"),
+    ("has", "Var"),
+    ("none", "Yok"),
+)
+STOCK_STATUS_VALUES = frozenset(
+    value for value, _label in STOCK_STATUS_FILTERS if value
+)
+RESERVATION_VALUES = frozenset(value for value, _label in RESERVATION_FILTERS if value)
+
+
+def _selected_stock_filters(stock_status: str, reservation: str) -> tuple[str, str]:
+    selected_stock = stock_status if stock_status in STOCK_STATUS_VALUES else ""
+    selected_reservation = reservation if reservation in RESERVATION_VALUES else ""
+    return selected_stock, selected_reservation
+
+
+def _filter_query(**values: str) -> str:
+    from urllib.parse import urlencode
+
+    return urlencode({key: value for key, value in values.items() if value})
+
 
 def _optional_uuid(value: str | None) -> uuid.UUID | None:
     if not value or not value.strip():
@@ -76,24 +104,41 @@ def stock_index(
     uow: UnitOfWorkDep,
     category_id: Annotated[str | None, Query()] = None,
     q: Annotated[str | None, Query()] = None,
+    stock_status: Annotated[str, Query()] = "",
+    reservation: Annotated[str, Query()] = "",
     page: Annotated[int, Query()] = 1,
     limit: Annotated[int, Query()] = 50,
 ) -> HTMLResponse:
     selected_category = _optional_uuid(category_id)
+    selected_stock, selected_reservation = _selected_stock_filters(
+        stock_status, reservation
+    )
     page = max(1, page)
     limit = max(1, limit)
     offset = (page - 1) * limit
 
     categories = list_categories(uow)
     rows, total_count = get_stock_overview(
-        uow, category_id=selected_category, query=q, limit=limit, offset=offset
+        uow,
+        category_id=selected_category,
+        query=q,
+        limit=limit,
+        offset=offset,
+        stock_status=selected_stock or None,
+        reservation_status=selected_reservation or None,
     )
     total_pages = max(1, math.ceil(total_count / limit))
     if page > total_pages:
         page = total_pages
         offset = (page - 1) * limit
         rows, total_count = get_stock_overview(
-            uow, category_id=selected_category, query=q, limit=limit, offset=offset
+            uow,
+            category_id=selected_category,
+            query=q,
+            limit=limit,
+            offset=offset,
+            stock_status=selected_stock or None,
+            reservation_status=selected_reservation or None,
         )
 
     sessions = list_recent_stock_count_sessions(uow)
@@ -123,6 +168,35 @@ def stock_index(
         "limit": limit,
         "total_pages": total_pages,
         "total_count": total_count,
+        "stock_status": selected_stock,
+        "reservation": selected_reservation,
+        "stock_status_options": STOCK_STATUS_FILTERS,
+        "reservation_options": RESERVATION_FILTERS,
+        "has_filters": bool(q)
+        or selected_category is not None
+        or bool(selected_stock)
+        or bool(selected_reservation),
+        "filter_query": _filter_query(
+            category_id=str(selected_category) if selected_category else "",
+            q=q or "",
+            stock_status=selected_stock,
+            reservation=selected_reservation,
+        ),
+        "export_in_stock_query": _filter_query(
+            category_id=str(selected_category) if selected_category else "",
+            q=q or "",
+            stock_status="in_stock",
+        ),
+        "print_in_stock_query": _filter_query(
+            category_id=str(selected_category) if selected_category else "",
+            q=q or "",
+            stock_status="in_stock",
+        ),
+        "print_reserved_query": _filter_query(
+            category_id=str(selected_category) if selected_category else "",
+            q=q or "",
+            reservation="has",
+        ),
     }
 
     if _is_htmx(request):
@@ -332,15 +406,28 @@ def export_stock_route(
     uow: UnitOfWorkDep,
     category_id: Annotated[str | None, Query()] = None,
     q: Annotated[str | None, Query()] = None,
+    stock_status: Annotated[str, Query()] = "",
+    reservation: Annotated[str, Query()] = "",
     in_stock: Annotated[bool, Query()] = False,
 ) -> Response:
+    selected_stock, selected_reservation = _selected_stock_filters(
+        stock_status, reservation
+    )
+    if not selected_stock and in_stock:
+        selected_stock = "in_stock"
     content = export_stock_xlsx(
         uow,
         category_id=_optional_uuid(category_id),
         query=q,
         only_in_stock=in_stock,
+        stock_status=selected_stock or None,
+        reservation_status=selected_reservation or None,
     )
-    filename = "bayios-stok-stokta.xlsx" if in_stock else "bayios-stok.xlsx"
+    filename = (
+        "bayios-stok-stokta.xlsx"
+        if selected_stock == "in_stock"
+        else "bayios-stok.xlsx"
+    )
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -353,20 +440,31 @@ def print_count_list(
     request: Request,
     uow: UnitOfWorkDep,
     category_id: Annotated[str | None, Query()] = None,
+    q: Annotated[str | None, Query()] = None,
+    stock_status: Annotated[str, Query()] = "",
+    reservation: Annotated[str, Query()] = "",
     reserved_only: Annotated[bool, Query()] = False,
     in_stock: Annotated[bool, Query()] = False,
 ) -> HTMLResponse:
     selected_category = _optional_uuid(category_id)
+    selected_stock, selected_reservation = _selected_stock_filters(
+        stock_status, reservation
+    )
+    if not selected_stock and in_stock:
+        selected_stock = "in_stock"
+    if not selected_reservation and reserved_only:
+        selected_reservation = "has"
     categories = list_categories(uow)
     category_names = _category_index(categories)
     rows, _ = get_stock_overview(
         uow,
         category_id=selected_category,
+        query=q,
         limit=10_000,
         only_in_stock=in_stock,
+        stock_status=selected_stock or None,
+        reservation_status=selected_reservation or None,
     )
-    if reserved_only:
-        rows = tuple(row for row in rows if row.summary.open_reservation > 0)
 
     grouped: dict[str, list] = {}
     for row in rows:
@@ -382,6 +480,10 @@ def print_count_list(
         if selected_category
         else "Tüm Kategoriler"
     )
+    base = {
+        "category_id": str(selected_category) if selected_category else "",
+        "q": q or "",
+    }
     return templates.TemplateResponse(
         request,
         "stock/print.html",
@@ -390,8 +492,16 @@ def print_count_list(
             "groups": groups,
             "selected_category": selected_category,
             "category_name": category_name,
-            "reserved_only": reserved_only,
-            "in_stock": in_stock,
+            "stock_status": selected_stock,
+            "reservation_status": selected_reservation,
+            "print_query": _filter_query(
+                **base,
+                stock_status=selected_stock,
+                reservation=selected_reservation,
+            ),
+            "print_all_query": _filter_query(**base),
+            "print_in_stock_query": _filter_query(**base, stock_status="in_stock"),
+            "print_reserved_query": _filter_query(**base, reservation="has"),
             "generated_at": datetime.now(UTC),
         },
     )

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from bayios.application.offers import (
     OfferDetail,
     build_offer_line_analyses,
@@ -16,10 +18,17 @@ def export_offers_xlsx(
     *,
     status: str | None = None,
     query: str | None = None,
+    created_from: datetime | None = None,
+    created_to: datetime | None = None,
 ) -> bytes:
     with uow:
         offers, _total = uow.offers.list(
-            status=status, query=query, limit=10_000, offset=0
+            status=status,
+            query=query,
+            limit=10_000,
+            offset=0,
+            created_from=created_from,
+            created_to=created_to,
         )
         items_by_offer = uow.offers.get_items_for_offers(
             [offer.id for offer in offers]

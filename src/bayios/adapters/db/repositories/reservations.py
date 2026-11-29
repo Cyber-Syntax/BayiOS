@@ -98,6 +98,8 @@ class SqlAlchemyReservationRepository:
         limit: int = 50,
         offset: int = 0,
         now: datetime | None = None,
+        date_from: datetime | None = None,
+        date_to: datetime | None = None,
     ) -> tuple[Sequence[Reservation], int]:
         stmt = sa.select(Reservation)
         count_stmt = sa.select(sa.func.count(Reservation.id))
@@ -129,6 +131,11 @@ class SqlAlchemyReservationRepository:
         if query and query.strip():
             clean = query.strip()
             conditions.append(Reservation.customer_name.ilike(f"%{clean}%"))
+
+        if date_from is not None:
+            conditions.append(Reservation.reservation_date >= date_from)
+        if date_to is not None:
+            conditions.append(Reservation.reservation_date < date_to)
 
         if conditions:
             stmt = stmt.where(*conditions)

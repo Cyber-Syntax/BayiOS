@@ -4,6 +4,7 @@ import base64
 import json
 import re
 import uuid
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from html import unescape
 from urllib.parse import parse_qs, urlsplit
@@ -128,6 +129,146 @@ def _selected_page_size(html: str) -> int:
     assert match is not None, "sayfa boyutu seçicisinde seçili seçenek yok"
     return int(match.group(1))
 
+
+
+def _product_with_stock(
+    uow: FakeUnitOfWork,
+    name: str,
+    stock: int,
+    price_changed_at: datetime | None = None,
+) -> Product:
+    product = Product(
+        id=uuid.uuid4(),
+        name=name,
+        name_normalized=name.lower(),
+        regular_price=Decimal(1000),
+        physical_stock=stock,
+        last_price_changed_at=price_changed_at,
+    )
+    uow.products.add(product)
+    return product
+
+
+def test_product_stock_status_quick_filter(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    _product_with_stock(fake_uow, "Stokta Ürün", 5)
+    _product_with_stock(fake_uow, "Stok Yok Ürün", 0)
+    _product_with_stock(fake_uow, "Negatif Ürün", -2)
+
+    in_stock = client.get("/products?status=all&stock_status=in_stock")
+    assert in_stock.text.count('class="product-checkbox"') == 2  # fixture + Stokta
+    assert "Stokta Ürün" in in_stock.text
+    assert "Stok Yok Ürün" not in in_stock.text
+    assert "Negatif Ürün" not in in_stock.text
+    assert '<option value="in_stock" selected>' in in_stock.text
+
+    out_of_stock = client.get("/products?status=all&stock_status=out_of_stock")
+    assert out_of_stock.text.count('class="product-checkbox"') == 1
+    assert "Stok Yok Ürün" in out_of_stock.text
+
+    negative = client.get("/products?status=all&stock_status=negative")
+    assert negative.text.count('class="product-checkbox"') == 1
+    assert "Negatif Ürün" in negative.text
+
+    invalid = client.get("/products?status=all&stock_status=bogus")
+    assert invalid.text.count('class="product-checkbox"') == 4
+
+
+def test_product_price_changed_quick_filter_and_latest_sort(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    now = datetime.now(UTC)
+    recent = _product_with_stock(fake_uow, "Yeni Fiyatlı", 1, now - timedelta(days=2))
+    mid = _product_with_stock(fake_uow, "Orta Fiyatlı", 1, now - timedelta(days=20))
+    old = _product_with_stock(fake_uow, "Eski Fiyatlı", 1, now - timedelta(days=40))
+    _product_with_stock(fake_uow, "Hiç Değişmeyen", 1)  # no last change
+
+    week = client.get("/products?status=all&price_changed=7d")
+    assert week.text.count('class="product-checkbox"') == 1
+    assert recent.name in week.text
+    assert mid.name not in week.text
+
+    month = client.get("/products?status=all&price_changed=30d")
+    assert month.text.count('class="product-checkbox"') == 2
+    assert recent.name in month.text and mid.name in month.text
+    assert old.name not in month.text
+
+    latest = client.get("/products?status=all&price_changed=latest")
+    first_row = latest.text.split('class="product-checkbox"', 1)[1]
+    assert first_row.index(recent.name) < first_row.index(mid.name)
+    assert first_row.index(mid.name) < first_row.index(old.name)
+    assert first_row.index(old.name) < first_row.index("Hiç Değişmeyen")
+    assert '<input type="hidden" name="sort" value="price_changed_desc">' in latest.text
+
+
+def test_product_sort_header_toggles_and_keeps_filters(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    now = datetime.now(UTC)
+    old = _product_with_stock(fake_uow, "Eski Fiyatlı", 1, now - timedelta(days=40))
+    recent = _product_with_stock(fake_uow, "Yeni Fiyatlı", 1, now - timedelta(days=1))
+
+    ascending = client.get("/products?status=all&sort=price_changed_asc&stock_status=in_stock")
+
+    assert ascending.status_code == 200
+    assert 'aria-sort="ascending"' in ascending.text
+    first_row = ascending.text.split('class="product-checkbox"', 1)[1]
+    assert first_row.index(old.name) < first_row.index(recent.name)
+    # Header toggles to descending while keeping the stock filter.
+    assert "stock_status=in_stock" in ascending.text
+    assert "sort=price_changed_desc" in ascending.text
+
+    descending = client.get("/products?status=all&sort=price_changed_desc&stock_status=in_stock")
+    assert 'aria-sort="descending"' in descending.text
+    first_row = descending.text.split('class="product-checkbox"', 1)[1]
+    assert first_row.index(recent.name) < first_row.index(old.name)
+
+
+def test_product_quick_filters_survive_detail_links_and_exports(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    now = datetime.now(UTC)
+    _product_with_stock(fake_uow, "Filtre Ürünü", 5, now - timedelta(days=1))
+
+    response = client.get(
+        "/products?q=Filtre&price_changed=7d&stock_status=in_stock&limit=50"
+    )
+    expected_return_to = (
+        "/products?q=Filtre&price_changed=7d&stock_status=in_stock&limit=50"
+    )
+
+    links = re.findall(r'href="([^"]*return_to=[^"]*)"', response.text)
+    assert links
+    for href in links:
+        values = parse_qs(urlsplit(unescape(href)).query)["return_to"]
+        assert values == [expected_return_to]
+
+    export_links = [
+        unescape(href)
+        for href in re.findall(r'href="(/products/export/[^"]*)"', response.text)
+    ]
+    assert export_links
+    assert all("q=Filtre" in href for href in export_links)
+    assert all("price_changed=7d" in href for href in export_links)
+    assert all("stock_status=in_stock" in href for href in export_links)
+
+
+def test_product_exports_use_quick_filters(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    now = datetime.now(UTC)
+    _product_with_stock(fake_uow, "Stokta Olan", 4, now - timedelta(days=1))
+    _product_with_stock(fake_uow, "Stokta Olmayan", 0, now - timedelta(days=40))
+
+    stock_export = client.get("/products/export/csv?status=all&stock_status=in_stock")
+    assert stock_export.status_code == 200
+    assert "Stokta Olan" in stock_export.text
+    assert "Stokta Olmayan" not in stock_export.text
+
+    price_export = client.get("/products/export/csv?status=all&price_changed=7d")
+    assert "Stokta Olan" in price_export.text
+    assert "Stokta Olmayan" not in price_export.text
 
 def test_product_list_page_size_selector_defaults_to_25(client: TestClient) -> None:
     html = client.get("/products").text
@@ -718,16 +859,14 @@ def test_product_list_header_count_and_clear_link_track_htmx_filters(
 ) -> None:
     page = client.get("/products")
     assert 'id="products-total-count"' in page.text
-    assert (
-        '<a id="products-clear-filters" href="/products" class="btn search-clear" hidden>'
-        in page.text
-    )
+    clear = re.search(r'<a id="products-clear-filters"[^>]*>', page.text)
+    assert clear is not None
+    assert "hidden" in clear.group(0)
 
     filtered = client.get("/products?q=07325")
-    assert (
-        '<a id="products-clear-filters" href="/products" class="btn search-clear">'
-        in filtered.text
-    )
+    clear = re.search(r'<a id="products-clear-filters"[^>]*>', filtered.text)
+    assert clear is not None
+    assert "hidden" not in clear.group(0)
 
     partial = client.get("/products?q=07325", headers={"HX-Request": "true"})
     assert (

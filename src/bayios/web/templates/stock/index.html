@@ -7,7 +7,7 @@
   <div class="page-header list-page-header">
     <div class="page-heading">
       <h1>Stok / Sayım</h1>
-      <p class="page-subtitle">{{ total_count }} ürün</p>
+      <p class="page-subtitle"><span data-list-total>{{ total_count }} ürün</span></p>
     </div>
     <div class="page-actions">
       <button type="button" class="btn btn-primary" @click="showSessionModal = true">{{ icon("plus") }} Yeni Sayım Oturumu</button>
@@ -16,11 +16,11 @@
         <details class="menu">
           <summary class="btn">{{ icon("download") }} Dışa Aktar {{ icon("chevron-down", "icon icon-sm") }}</summary>
           <div class="menu-panel">
-            <a href="/stock/export/xlsx?category_id={{ selected_category or '' }}&q={{ q | urlencode }}">Excel (Tümü)</a>
-            <a href="/stock/export/xlsx?category_id={{ selected_category or '' }}&q={{ q | urlencode }}&in_stock=1">Excel (Sadece Stokta)</a>
-            <a href="/stock/print{% if selected_category %}?category_id={{ selected_category }}{% endif %}" target="_blank">A5 Sayım Listesi</a>
-            <a href="/stock/print?{% if selected_category %}category_id={{ selected_category }}&{% endif %}in_stock=1" target="_blank">A5 Sayım Listesi (Sadece Stokta)</a>
-            <a href="/stock/print{% if selected_category %}?category_id={{ selected_category }}&{% else %}?{% endif %}reserved_only=1" target="_blank">Rezervasyonlu Ürünler (A5)</a>
+            <a data-list-link="/stock/export/xlsx" href="/stock/export/xlsx{% if filter_query %}?{{ filter_query }}{% endif %}">Excel (Mevcut Filtre)</a>
+            <a data-list-link="/stock/export/xlsx" data-list-params="stock_status=in_stock" href="/stock/export/xlsx{% if export_in_stock_query %}?{{ export_in_stock_query }}{% endif %}">Excel (Sadece Stokta)</a>
+            <a data-list-link="/stock/print" href="/stock/print{% if filter_query %}?{{ filter_query }}{% endif %}" target="_blank">A5 Sayım Listesi</a>
+            <a data-list-link="/stock/print" data-list-params="stock_status=in_stock" href="/stock/print{% if print_in_stock_query %}?{{ print_in_stock_query }}{% endif %}" target="_blank">A5 Sayım Listesi (Sadece Stokta)</a>
+            <a data-list-link="/stock/print" data-list-params="reservation=has" href="/stock/print{% if print_reserved_query %}?{{ print_reserved_query }}{% endif %}" target="_blank">Rezervasyonlu Ürünler (A5)</a>
           </div>
         </details>
       </div>
@@ -28,11 +28,11 @@
         <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">{{ icon("more") }}</summary>
         <div class="menu-panel">
           <a href="/imports/products">Excel İçe Aktar</a>
-          <a href="/stock/export/xlsx?category_id={{ selected_category or '' }}&q={{ q | urlencode }}">Excel (Tümü)</a>
-          <a href="/stock/export/xlsx?category_id={{ selected_category or '' }}&q={{ q | urlencode }}&in_stock=1">Excel (Sadece Stokta)</a>
-          <a href="/stock/print{% if selected_category %}?category_id={{ selected_category }}{% endif %}" target="_blank">A5 Sayım Listesi</a>
-          <a href="/stock/print?{% if selected_category %}category_id={{ selected_category }}&{% endif %}in_stock=1" target="_blank">A5 Sayım Listesi (Sadece Stokta)</a>
-          <a href="/stock/print{% if selected_category %}?category_id={{ selected_category }}&{% else %}?{% endif %}reserved_only=1" target="_blank">Rezervasyonlu Ürünler (A5)</a>
+          <a data-list-link="/stock/export/xlsx" href="/stock/export/xlsx{% if filter_query %}?{{ filter_query }}{% endif %}">Excel (Mevcut Filtre)</a>
+          <a data-list-link="/stock/export/xlsx" data-list-params="stock_status=in_stock" href="/stock/export/xlsx{% if export_in_stock_query %}?{{ export_in_stock_query }}{% endif %}">Excel (Sadece Stokta)</a>
+          <a data-list-link="/stock/print" href="/stock/print{% if filter_query %}?{{ filter_query }}{% endif %}" target="_blank">A5 Sayım Listesi</a>
+          <a data-list-link="/stock/print" data-list-params="stock_status=in_stock" href="/stock/print{% if print_in_stock_query %}?{{ print_in_stock_query }}{% endif %}" target="_blank">A5 Sayım Listesi (Sadece Stokta)</a>
+          <a data-list-link="/stock/print" data-list-params="reservation=has" href="/stock/print{% if print_reserved_query %}?{{ print_reserved_query }}{% endif %}" target="_blank">Rezervasyonlu Ürünler (A5)</a>
         </div>
       </details>
     </div>
@@ -46,7 +46,7 @@
               hx-target="#stock-results"
               hx-swap="innerHTML"
               hx-push-url="true"
-              hx-trigger="keyup changed delay:300ms from:#stock-search-input, search from:#stock-search-input, change from:#stock-category-filter, submit">
+              hx-trigger="keyup changed delay:300ms from:#stock-search-input, search from:#stock-search-input, change from:#stock-category-filter, change from:#stock-stock-status, change from:#stock-reservation, submit">
           <div class="search-toolbar">
             <div class="search-row">
               <div class="search-field">
@@ -62,9 +62,17 @@
                 <option value="{{ category.id }}" {% if selected_category == category.id %}selected{% endif %}>{{ category.name }}</option>
                 {% endfor %}
               </select>
-              {% if q or selected_category %}
-              <a href="/stock" class="btn search-clear">Temizle</a>
-              {% endif %}
+              <select id="stock-stock-status" name="stock_status" class="form-control search-filter" aria-label="Fiziksel stok filtresi">
+                {% for value, label in stock_status_options %}
+                <option value="{{ value }}" {% if stock_status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <select id="stock-reservation" name="reservation" class="form-control search-filter" aria-label="Açık rezervasyon filtresi">
+                {% for value, label in reservation_options %}
+                <option value="{{ value }}" {% if reservation == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <a id="stock-clear-filters" href="/stock" class="btn search-clear" data-list-clear='{}'{% if not has_filters %} hidden{% endif %}>Temizle</a>
             </div>
           </div>
         </form>

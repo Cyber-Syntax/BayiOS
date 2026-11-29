@@ -269,7 +269,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Mobilde birincil eylem (Yeni Ürün/Teklif/Rezervasyon/Kampanya/Sayım) başlığın sağında durur; içe/dışa aktarma ve A5 gibi ikincil eylemler üç noktalı menüye taşınır. Masaüstünde ikincil eylemler görünür kalır.
 - Filtre paneli tek ve incedir: birinci satır arama + “Ara”; ikinci satır filtreler yan yana. Mobilde filtreler ikişerli satırlara sarar, alt alta büyük kontroller oluşmaz.
 - Filtre çubuğu yatay kaymaz; “Temizle” aynı filtre satırında sağda kalır.
-- Tablo altındaki “Toplam N …” satırı her listede korunur.
+- Tablo altındaki “Toplam N …” satırı her listede korunur. HTMX ile liste yenilendiğinde başlıktaki toplam, “Temizle” görünürlüğü ve dışa aktarma/A5 bağlantıları geçerli filtrelerle eşitlenir.
 - Bu desen ürünler, teklifler, rezervasyonlar, kampanyalar, komisyonlar, stok/sayım ve ayarlar listelerinde aynıdır.
 
 ## 6. Ekranlar
@@ -292,6 +292,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Başlık: “Ürünler” ve altında yalnız ürün sayısı; uzun açıklama yok.
 - Eylemler: Yeni Ürün (birincil), İçe Aktar, Dışa Aktar (CSV/Excel).
 - Arama/filtre çubuğu sticky: arama kutusu + Ara, durum filtresi, kategori filtresi, hızlı fiyat/stok filtreleri, sayfa boyutu (25–350) ve Temizle.
+- Hızlı fiyat filtresi “Son Fiyat: Tümü / Son 7 Gün / Son 30 Gün / En Son Değişenler”; stok filtresi “Stok: Tümü / Stokta / Stok yok / Negatif”. “Son Fiyat Değişimi” sütun başlığı sıralamayı artan/azalan döndürür (aria-sort); sıralama ve filtreler arama, sayfalama, detay bağlantıları ve dışa aktarmada korunur.
 - Sayfa boyutu seçicisi filtre satırının sonunda, görünür “Sayfa boyutu” etiketiyle durur; varsayılan 25, seçenekler 25/50/100/150/200/250/350'dir. Seçim değişince liste 1. sayfaya döner; arama, durum ve kategori korunur. 1000 satır 300 ms arama hedefini aştığı için üst sınır 350'dir; 350 üzeri istekler 350'ye kırpılır. 761–1359 px'te ürün araç çubuğu iki satıra iner: arama üstte, filtreler ve sayfa boyutu altta; tek satır yalnız ≥1360 px'te kullanılır.
 - Arama HTMX ile tabloyu yeniler ve URL'yi korur.
 - HTMX aramasında başlıktaki ürün sayısı ve "Temizle" bağlantısı da güncellenir; toplu işlem çubuğu güncel filtreleri taşır (eski filtreye dönmez).
@@ -337,6 +338,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 ### 6.5 Teklifler
 
 - Liste: arama, durum/tarih filtresi, tablo (laptop) / kart (telefon); Ürünler tek sütun.
+- Tarih filtresi “Tüm Tarihler / Bugün / Son 7 Gün / Son 30 Gün / Bu Ay / Özel Aralık” seçenekleridir. “Özel Aralık” seçilince iki tarih girişi görünür (Flatpickr, YYYY-MM-DD sunulur); diğer seçeneklerde gizlidir. Seçilen tarih aralığı sayfalama, Excel/JSON dışa aktarma ve A5 liste bağlantısına taşınır.
 - Mobil teklif kartı: 1. satır teklif no + müşteri + durum; 2. satır ürün özeti (tek satır, ellipsis); 3. satır tarih · ödeme · toplam; altta aksiyonlar. Gereksiz sütun etiketleri gösterilmez.
 - Form tek akış: **Müşteri → Sepet (ürün ekleme en üstte) → Ödeme ve İndirimler → Toplamlar → Senaryo Özeti → Taksit Seçenekleri**. Masaüstünde de tek sütun, azami 1080px.
 - Müşteri bölümünde yalnız ad ve not; telefon alanı gösterilmez, düzenlemede mevcut değer gizli alanla korunur. Müşteri açıklama metni yoktur.
@@ -356,6 +358,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 ### 6.6 Rezervasyonlar
 
 - Liste: müşteri araması, durum filtresi, tarih filtresi (Bugün / son 7 gün / son 30 gün / bu ay / özel aralık), sayfalama; masaüstü tablo, telefon kart.
+- Tarih filtresi “Tüm Tarihler / Bugün / Son 7 Gün / Son 30 Gün / Bu Ay / Özel Aralık” seçenekleridir; “Özel Aralık” iki Flatpickr tarih girişi açar. Seçilen aralık sayfalama, Excel/JSON dışa aktarma ve A5 liste çıktısında uygulanır; mevcut durum filtresi korunur.
 - Kart/satır: no, müşteri, tarih, hatırlatma, özet durum, açık/toplam miktar, ürünler.
 - Mobil rezervasyon kartı: 1. satır no + müşteri + durum; 2. satır ürün özeti; 3. satır tarih + hatırlatma + açık/toplam; altta eylem.
 - Yeni: müşteri adı (zorunlu), tarih, not; ardından **“Rezerve Ürünler”** bölümü. Ürün arama bu bölümün içindedir, en fazla 3 sonuç gösterir; sepet/ödeme/indirim alanı yoktur.
@@ -378,7 +381,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 ### 6.8 Stok / Sayım
 
 - Üstte açık oturumlar ve sayım geçmişi iki iç sekme; açık oturumlar en üstte. Geçmişte tamamlanan ve iptal edilen oturumlar “Tamamlandı / İptal · Geri Alındı” rozetiyle görünür.
-- Kategori filtresi ve arama otomatik; “Ara” gerekmez. Fiziksel stok (stokta / stok yok / negatif) ve açık rezervasyon (var / yok) hızlı filtreleri bulunur.
+- Kategori filtresi ve arama otomatik; “Ara” gerekmez. Fiziksel stok (stokta / stok yok / negatif) ve açık rezervasyon (var / yok) hızlı filtreleri bulunur; seçim değişince sonuçlar otomatik yenilenir ve sayfa 1'e döner.
 - Stok özeti: ürün, kategori, fiziksel stok, açık rezervasyon, fark. 0 stok “Stok yok”, negatif stok “Stok düzeltmesi gerekli” olarak gösterilir.
 - Mobil stok kartı: ürün adı + stok rozeti; kategori + açık rezervasyon; altta tek “Detay” eylemi. Etiketler gizlenir.
 - Açık/geçmiş sayım oturumu kartı: no + kategori + durum; başlangıç/kapanma + eylem. Geçmişte başlangıç ve kapatan mobilde gizlenir.

@@ -13,10 +13,18 @@ def export_reservations_json(
     *,
     status: str | None = None,
     query: str | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
 ) -> bytes:
     now = datetime.now(UTC)
     rows, _total = list_reservations(
-        uow, status=status, query=query, limit=10_000, offset=0
+        uow,
+        status=status,
+        query=query,
+        limit=10_000,
+        offset=0,
+        date_from=date_from,
+        date_to=date_to,
     )
     with uow:
         items_by_reservation = uow.reservations.get_items_for_reservations(

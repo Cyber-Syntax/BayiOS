@@ -12,7 +12,7 @@
         <th class="col-price">Normal Fiyat</th>
         <th class="col-price">Oliz / Web</th>
         <th class="col-stock">Fiziksel Stok</th>
-        <th class="col-date">Son Fiyat Değişimi</th>
+        <th class="col-date" aria-sort="{% if sort == 'price_changed_asc' %}ascending{% elif sort == 'price_changed_desc' %}descending{% else %}none{% endif %}"><a class="sort-link" href="{{ sort_url }}">Son Fiyat Değişimi{% if sort == 'price_changed_desc' %} <span aria-hidden="true">↓</span>{% elif sort == 'price_changed_asc' %} <span aria-hidden="true">↑</span>{% endif %}</a></th>
         <th class="col-actions">İşlem</th>
       </tr>
     </thead>

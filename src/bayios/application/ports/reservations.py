@@ -51,6 +51,8 @@ class ReservationRepository(Protocol):
         limit: int = 50,
         offset: int = 0,
         now: datetime | None = None,
+        date_from: datetime | None = None,
+        date_to: datetime | None = None,
     ) -> tuple[Sequence[Reservation], int]: ...
 
     def list_reminders(
