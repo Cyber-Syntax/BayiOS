@@ -232,6 +232,18 @@ their review threads and tracked separately.
   tier collapse picks an arbitrary rate; define a deterministic policy or fail on
   ambiguity.
 
+## Known issues discovered during remediation (follow-up)
+
+- **Pre-existing integration test failure** (not one of the 58 findings):
+  `tests/integration/test_reservations_postgres.py::test_delete_cascades_items_events_and_reminders`
+  fails. `SqlAlchemyReservationRepository.delete` relies on the DB-level
+  `ON DELETE CASCADE`, but the test session uses `expire_on_commit=False`, so
+  `session.get(ReservationItem, ...)` returns a stale identity-map object after the
+  parent delete. Fix later: either delete items/events/reminders explicitly in the
+  repository (ORM cascade) or correct the test/session-expiry contract. Confirmed
+  unrelated to the remediation commits via `git log` (no reservation model/repo/migration
+  file was touched) and `git stash` rerun.
+
 ## Consequences and verification
 
 - Money, stock and concurrency fixes need PostgreSQL integration coverage under
