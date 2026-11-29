@@ -142,6 +142,7 @@ class OfferBasketLinePreview:
     product_name: str
     quantity: int
     regular_price: Decimal | None
+    base_price: Decimal | None
     oliz_price: Decimal | None
     source: str
     campaign_name: str | None
@@ -160,6 +161,7 @@ class OfferBasketPreview:
     lines: tuple[OfferBasketLinePreview, ...]
     total_discount: Decimal
     total_regular: Decimal
+    total_base: Decimal
     cash_total: Decimal
     card_total: Decimal
     warnings: tuple[str, ...]
@@ -1203,6 +1205,7 @@ def preview_offer_basket(
     lines: list[OfferBasketLinePreview] = []
     total_discount = Decimal(0)
     total_regular = Decimal(0)
+    total_base = Decimal(0)
     warnings: list[str] = []
     for item, quote in zip(prepared, quotes, strict=True):
         company = item.company
@@ -1213,6 +1216,10 @@ def preview_offer_basket(
         if item.regular_price is not None:
             total_regular += quantize_money(
                 item.regular_price * item.input.quantity
+            )
+        if quote.base_price is not None:
+            total_base += quantize_money(
+                quote.base_price * item.input.quantity
             )
         if item.is_gift:
             line_warnings = []
@@ -1241,6 +1248,7 @@ def preview_offer_basket(
                 product_name=getattr(item.product, "name", ""),
                 quantity=item.input.quantity,
                 regular_price=item.regular_price,
+                base_price=quote.base_price,
                 oliz_price=item.oliz_price,
                 source=(
                     company.source.value if company is not None else "none"
@@ -1270,6 +1278,7 @@ def preview_offer_basket(
         lines=tuple(lines),
         total_discount=quantize_money(total_discount),
         total_regular=quantize_money(total_regular),
+        total_base=quantize_money(total_base),
         cash_total=quantize_money(cash_total),
         card_total=quantize_money(card_total),
         warnings=tuple(dict.fromkeys(warnings)),

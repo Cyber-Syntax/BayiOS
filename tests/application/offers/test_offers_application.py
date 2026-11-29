@@ -23,6 +23,7 @@ from bayios.application.offers import (
     convert_offer_to_reservation,
     create_offer,
     get_offer_detail,
+    preview_offer_basket,
     preview_offer_comparison,
     preview_offer_line,
     set_offer_status,
@@ -684,6 +685,28 @@ def test_preview_offer_line_exposes_auto_campaign_preview() -> None:
     assert preview.previews["auto"].campaign_name == "Düğün"
     assert preview.previews["auto"].price == Decimal("45000.00")
     assert preview.previews["auto"].discount_amount == Decimal("5000.00")
+
+
+def test_preview_offer_basket_exposes_campaign_base_price() -> None:
+    uow, product = _campaign_fixture(
+        Decimal("50000.00"), Decimal("46000.00"), Decimal(10)
+    )
+    preview = preview_offer_basket(
+        uow,
+        OfferInput(
+            customer_name="Önizleme",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 2, auto_campaign=True),),
+        ),
+    )
+
+    line = preview.lines[0]
+    assert line.base_price == Decimal("45000.00")
+    assert line.discount_amount == Decimal("5000.00")
+    assert preview.total_regular == Decimal("100000.00")
+    assert preview.total_base == Decimal("90000.00")
 
 
 def test_manual_totals_override_selected_total_and_profit() -> None:

@@ -96,6 +96,34 @@ def test_offer_comparison_includes_cash_and_banks(
     assert "36.800,00 TL" in response.text
 
 
+def test_basket_preview_shows_campaign_base_price(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+
+    response = client.post(
+        "/offers/basket-preview",
+        data={
+            "payment_type": "cash",
+            "dealer_discount_percent": "10",
+            "dealer_discount_cash_percent": "10",
+            "product_id": str(product.id),
+            "quantity": "1",
+            "campaign_id": "",
+            "gift_present": "",
+            "unit_price_cash": "",
+            "unit_price_card": "",
+        },
+        headers={"HX-Request": "true"},
+    )
+
+    assert response.status_code == 200
+    assert "Taban" in response.text
+    assert "Taban Toplam" in response.text
+    assert "46.000,00 TL" in response.text
+    assert "4.000,00 TL" in response.text
+
+
 def test_cash_and_card_discounts_are_independent(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

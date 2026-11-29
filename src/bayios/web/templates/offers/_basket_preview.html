@@ -18,6 +18,7 @@
           <th>Adet</th>
           <th>Normal</th>
           <th>Kampanya / Kaynak</th>
+          <th>Taban</th>
           <th>İndirim</th>
           <th>Birim Nakit</th>
           <th>Birim Kart</th>
@@ -34,18 +35,20 @@
             {% elif line.source == 'oliz' %}Oliz
             {% else %}Normal{% endif %}
           </td>
+          <td class="mono" data-label="Taban">{{ line.base_price | tr_money }} TL</td>
           <td class="mono" data-label="İndirim">{{ line.discount_amount | tr_money }} TL</td>
           <td class="mono" data-label="Birim Nakit">{{ line.unit_price_cash | tr_money }} TL</td>
           <td class="mono" data-label="Birim Kart">{{ line.unit_price_card | tr_money }} TL</td>
         </tr>
         {% if line.warning %}
-        <tr><td colspan="7" class="muted" style="font-size: .8rem;">{{ line.warning }}</td></tr>
+        <tr><td colspan="8" class="muted" style="font-size: .8rem;">{{ line.warning }}</td></tr>
         {% endif %}
         {% endfor %}
       </tbody>
       <tfoot>
         <tr>
           <th colspan="4">Toplam</th>
+          <th class="mono">{{ preview.total_base | tr_money }} TL</th>
           <th class="mono">{{ preview.total_discount | tr_money }} TL</th>
           <th class="mono">{{ preview.cash_total | tr_money }} TL</th>
           <th class="mono">{{ preview.card_total | tr_money }} TL</th>
@@ -54,6 +57,7 @@
     </table>
   </div>
   <div class="basket-preview-totals">
+    <span><small>Taban Toplam</small><strong class="mono">{{ preview.total_base | tr_money }} TL</strong></span>
     <span><small>Toplam İndirim</small><strong class="mono">{{ preview.total_discount | tr_money }} TL</strong></span>
     <span><small>Nakit Toplam</small><strong class="mono">{{ preview.cash_total | tr_money }} TL</strong></span>
     <span><small>Kart Toplam</small><strong class="mono">{{ preview.card_total | tr_money }} TL</strong></span>
