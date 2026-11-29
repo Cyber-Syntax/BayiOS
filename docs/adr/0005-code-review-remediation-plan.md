@@ -135,9 +135,10 @@ code > `docs/plan.md` > `docs/prd.md`.
   `current_version_id` validates only the version id, not campaign ownership. *Fix:*
   follow-up migration with `UNIQUE(version.id, campaign_id)` + composite FK; ownership
   check in `set_current_version`.
-- **M2** — `alembic/versions/0006_commissions_and_offers.py:568`. Seeds the general
-  Chippin limit as 6, but the documented rule is 1. *Fix:* follow-up migration
-  `UPDATE ... max_installments=1 WHERE channel='chippin' AND bank_id IS NULL`.
+- **M2** — `alembic/versions/0006_commissions_and_offers.py:568`. ~~Seeds the general
+  Chippin limit as 6, but the documented rule is 1.~~ **Superseded (won't fix):** Chippin
+  has no fixed installment limit; limits are operator-configured per period, and when
+  no limit row is defined no code-level cap is applied. No migration.
 - **M3** — `alembic/versions/0008_chippin_optional_product_group.py:37`. The check
   constraint permits NULL product group for POS/Ödero. *Fix:* follow-up migration
   requiring `(channel='chippin') OR product_group IS NOT NULL`.

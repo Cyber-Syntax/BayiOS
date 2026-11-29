@@ -360,10 +360,10 @@ Bu hesap, POS komisyonu kesintisi sonrasında maliyet + seçilen hedef kârı ka
 - Hesaplanan fiyat ile patronun girdiği bayi minimum fiyatı ayrı gösterilir. MVP'de otomatik fiyat engeli uygulanmaz; uyarı ve karşılaştırma gösterilir.
 - Nakit fiyatında POS komisyonu yoktur; bayi nakit alt sınırı ayrıca saklanır.
 - Komisyon kanalları POS, Ödero (mail order) ve Chippin'dir. Her üç kanalda oran bankasız genel veya bankaya özel olabilir. Bankasız satır tüm bankalar için geçerlidir; bankaya özel satır o bankada geneli geçersiz kılar.
-- Chippin'de genel 1 taksit (tek çekim) oranı tüm bankalarda geçerlidir; taksitli kullanım banka ve kart tipi bazlı limitlerle açılır (örn. Akbank business 3 taksit). Bankaya özel Chippin oranı yalnız o bankada geçerlidir.
+- Chippin'de sabit bir taksit limiti yoktur; bankasız genel oran tüm bankalarda geçerlidir, taksitli kullanım banka ve kart tipi bazlı limitlerle açılır (örn. Akbank business 3 taksit). Bankaya özel Chippin oranı yalnız o bankada geçerlidir. Limit satırı tanımlanmamışsa kod bazında üst sınır uygulanmaz.
 - Ürün komisyon grupları yalnızca **Klima** ve **Diğer**'dir. Klima ayrı oran grubudur. **TV ayrı bir komisyon grubu değildir; TV ürünleri Diğer oranlarını kullanır.** TV'nin tek farkı taksit üst sınırıdır.
 - Kategori taksit üst sınırı (örneğin TV) kodda sabit değildir; dönem verisi olarak tutulur ve her ay değiştirilebilir (bu ay 4, gelecek ay 3, 2 veya 9 olabilir). İlk dönemde yalnızca örnek başlangıç değeri girilir; değişiklik için kod değişikliği veya dağıtım gerekmez.
-- Örnek başlangıç taksit üst sınırları (yalnız örnektir, dönem verisidir): Ödero genel 5, Chippin genel 1 (tek çekim), Chippin/Akbank business 3, business kart 2, Klima 10, TV kategorisi 4, telefon kategorisi 3. Bu değerler sabit iş kuralı değildir; dönem içinde düzenlenebilir.
+- Örnek başlangıç taksit üst sınırları (yalnız örnektir, dönem verisidir): Ödero genel 5, Chippin/Akbank business 3, business kart 2, Klima 10, TV kategorisi 4, telefon kategorisi 3. Chippin için zorunlu bir genel limit yoktur; yalnızca operatör bir limit satırı tanımlarsa uygulanır. Bu değerler sabit iş kuralı değildir; dönem içinde düzenlenebilir.
 - Taksit üst sınırı kategori bazlıdır: her kategoriye ayrı sınır tanımlanabilir (TV 4, telefon 3 gibi) ve sınır aylık değişebilir.
 - Ödero komisyonu Diğer ürünler için 20.000 TL altı ve üstü olarak ayrılır; eşik sepet toplamına uygulanır. **Klima için tutar bandı kullanılmaz**; Klima'nın Ödero oranı tek satırdır (boş bant).
 - Taksit üst sınırı çözümlemesi: seçilen banka için tanımlı bir limit satırı varsa, aynı kanal/ürün grubu/kart tipi kapsamındaki bankasız genel limitin yerine o satır geçer; banka özel limit genel limiti yükseltebilir veya düşürebilir (örn. Ödero genel 5 iken Ödero/Akbank 8 ise Akbank'ta 8; Ödero/Yapı Kredi 2 ise Yapı Kredi'de 2). Banka özel satır diğer bankaları etkilemez; bu sayede yalnız farklı bankanın limiti girilir, diğerleri genel limiti kullanır.
@@ -601,7 +601,7 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 
 **FR-FIN-12 (P2):** Birden fazla banka/taksit seçeneğini yan yana karşılaştırma eklenebilir.
 
-**FR-FIN-13 (P0):** Komisyonlar POS, Ödero ve Chippin kanalları için ayrı tutulabilmelidir; her kanalda oran bankasız genel veya bankaya özel olabilir. Chippin'de banka isteğe bağlıdır: bankasız genel oran (özellikle 1 taksit) tüm bankalarda, bankaya özel oran yalnız o bankada geçerlidir.
+**FR-FIN-13 (P0):** Komisyonlar POS, Ödero ve Chippin kanalları için ayrı tutulabilmelidir; her kanalda oran bankasız genel veya bankaya özel olabilir. Chippin'de banka isteğe bağlıdır: bankasız genel oran tüm bankalarda, bankaya özel oran yalnız o bankada geçerlidir. Chippin için sabit bir taksit limiti yoktur; limit operatör tarafından dönem bazında ayarlanır.
 
 **FR-FIN-14 (P0):** Klima ayrı komisyon grubu olmalıdır; TV ayrı oran grubu olmamalı, Diğer oranlarını kullanmalıdır. TV'nin taksit üst sınırı diğerlerinden farklı olabilir ve dönem verisi olarak düzenlenebilmelidir; kodda sabit 4 değeri bulunmamalıdır.
 
@@ -1597,7 +1597,7 @@ Başlangıç: Fiziksel stok 5, açık rezervasyon 0.
 17. Komisyon formundan hızlı banka eklenir; eklenen banka oran satırında seçili kalır ve formdaki diğer değerler kaybolmaz.
 18. Banka seçilmemiş kart teklifi genel oranla hesaplanır; A5 çıktısında banka alanı boş basılır ve eski teklifin snapshot'ı değişmez.
 19. Klima Ödero oranı tutar bandı olmadan tanımlanır; 20.000 TL altı ve üstü sepetlerde aynı oran kullanılır. Diğer grupta bant zorunludur.
-20. Chippin'de genel 1 taksit tüm bankalarda geçerlidir; Akbank business 3 limiti business kartta 3, diğer kartlarda 1 taksit verir. Limit 2'ye düşürüldüğünde kod değişmeden uygulanır.
+20. Chippin'de sabit bir taksit limiti yoktur; Akbank business 3 limiti business kartta 3 verir, diğer kartlar için ayrı bir limit tanımlanmamışsa kod bazında üst sınır uygulanmaz. Limit 2'ye düşürüldüğünde kod değişmeden uygulanır.
 21. Kart ve nakit bayi indirimi ayrı ayrı değiştirilir; %10 kart ve %15 nakit farklı nihai fiyatlar üretir ve ikisi de snapshot'ta saklanır.
 22. Ödero 20.000 TL bandı `card_total` üzerinden seçilir; taban fiyat 21.000, kart indirimi %10 ise 18.900 TL alt bant oranını kullanır.
 23. Karşılaştırma tablosu nakit satırını komisyonsuz, bankasız genel ve bankaya özel kart satırlarını komisyonlu kâr/zararla gösterir; aylık taksit doğru hesaplanır.
@@ -1803,7 +1803,7 @@ Bu PRD aşağıdaki kullanıcı kararlarını temel alır:
 - Kampanya rehberi MVP'de bilgilendirme ve tekil ürün senaryosu gösterir; POS sepet algoritması değildir.
 - Genel bayi indirimi %10 varsayılan gösterilir; çalışan patronun yönlendirmesiyle değiştirebilir, uygulamada sabit %10 tavanı yoktur.
 - Ürüne özel nakit/kart minimum satış fiyatı doğrudan TL olarak girilir.
-- Banka komisyonları banka ve taksit bazında elle güncellenir; tüm kanallarda banka isteğe bağlıdır ve bankasız genel oran tanımlanabilir. Chippin'de genel 1 taksit tüm bankalara açıktır; taksit limitleri banka/kart tipi bazında değişir. Klima'nın Ödero oranında tutar bandı kullanılmaz.
+- Banka komisyonları banka ve taksit bazında elle güncellenir; tüm kanallarda banka isteğe bağlıdır ve bankasız genel oran tanımlanabilir. Chippin'de sabit bir taksit limiti yoktur; taksit limitleri dönem bazında operatör tarafından banka/kart tipi bazında ayarlanır. Klima'nın Ödero oranında tutar bandı kullanılmaz.
 - Bankaya özel oran genel oranı yalnız o bankada geçersiz kılar; çözümleme banka özel -> genel sırasıyla yapılır.
 - Banka özel taksit limiti, aynı kanal/ürün grubu/kart tipi kapsamındaki bankasız genel limitin yerine geçer; genel limiti yükseltebilir veya düşürebilir, diğer bankaları etkilemez. Kategori sınırı bankadan bağımsızdır ve yükseltilemez.
 - TV ayrı komisyon oranı grubu değildir; Diğer oranlarını kullanır. Taksit üst sınırı kategori bazlı dönem verisidir (TV 4, telefon 3 gibi) ve aylık değiştirilebilir.

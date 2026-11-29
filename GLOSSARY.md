@@ -55,7 +55,7 @@ A monthly, effective-dated set of card commission rates and installment limits. 
 _Avoid_: Live commission table, editable history
 
 **Payment channel**:
-The route used for a card payment: physical POS, Ödero mail order, or Chippin. Every channel may define a bankless general rate or a bank-specific override; Chippin typically keeps a general 1-installment rate and per-bank/card installment limits.
+The route used for a card payment: physical POS, Ödero mail order, or Chippin. Every channel may define a bankless general rate or a bank-specific override. Chippin has no fixed installment limit: limits are set per period by the operator (per bank/card if desired); when no limit row is defined, no code-level cap is applied.
 _Avoid_: Payment method, bank
 
 **Product commission group**:
