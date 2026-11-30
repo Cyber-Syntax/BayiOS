@@ -63,7 +63,7 @@ Bu, Docker Desktop compose provider'ının devrede olduğunu gösterir. **Çöz�
 
 - `app` ve `postgres` ayrı servislerdir (`compose.yaml`).
 - **PostgreSQL yalnızca Compose internal network'ünde dinler; host/LAN portu publish edilmez.**
-- Yalnızca `app` HTTP portu (`BAYIOS_PORT`, varsayılan 8000) publish edilir; host tarafı `BAYIOS_BIND_IP` adresine bind edilir (varsayılan `127.0.0.1` = yalnızca loopback; LAN erişimi için sunucunun LAN IP'sine ayarla).
+- Yalnızca `app` HTTP portu (`BAYIOS_PORT`, varsayılan 8000) host'a publish edilir; erişim host firewall ile sınırlandırılır (bkz. §4).
 - DB verisi named volume'da (`bayios_pgdata`); backup çıktısı host dizininde ayrı diskte tutulur.
 - Production secret'ları image veya repository içine girmez; `.env` dosyasından gelir.
 
@@ -92,7 +92,7 @@ Bu, Docker Desktop compose provider'ının devrede olduğunu gösterir. **Çöz�
 
 MVP'de kullanıcı girişi/rol yoktur (bkz. PRD §2.2). Bu yüzden uygulama **internete açılmamalıdır**:
 
-- Host firewall'da yalnızca bayi LAN subnet'inden `BAYIOS_PORT`'a izin ver. Uygulama `BAYIOS_BIND_IP` ile yalnızca loopback'e bağlıysa LAN erişimi kapalıdır; LAN erişimi için `BAYIOS_BIND_IP`'yi sunucunun LAN IP'sine ayarla.
+- Host firewall'da yalnızca bayi LAN subnet'inden `BAYIOS_PORT`'a izin ver.
 - Modemde **port forwarding yapılmamalı**; uygulama public URL'e bind edilmemelidir.
 - Misafir (guest) Wi-Fi ağından ayrılmalı; misafir ağ cihazları uygulamaya erişememelidir.
 - PostgreSQL portu doğrudan istemcilere açılmaz (compose'da publish yok).

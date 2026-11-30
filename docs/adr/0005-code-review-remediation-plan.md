@@ -149,13 +149,16 @@ code > `docs/plan.md` > `docs/prd.md`.
   auth block the app does not implement. *Fix:* remove the auth block until auth is
   implemented.
 - **S3** — `.env.production.example:21`. The LAN-only claim is not enforced; the port
-  is published on every interface. *Fix:* bind the published port to an explicit LAN
-  address (`BAYIOS_BIND_IP`).
+  is published on every interface. ~~*Fix: bind the published port to an explicit LAN
+  address.*~~ **Superseded (won't fix):** binding a specific host IP breaks Podman-on-
+  Windows (the Podman VM has no Windows LAN IP). Enforced instead by the host firewall
+  (docs/OPERATIONS.md §4); `BAYIOS_BIND_IP` was reverted.
 - **S4** — `compose.yaml:21`. `POSTGRES_PASSWORD` is interpolated verbatim into the
   URI; reserved characters break the connection. *Fix:* require a URL-safe password or
   componentize the DB URL from separate `DB_*` variables.
 - **S5** — `compose.yaml:24`. The port mapping has no host IP and binds every
-  interface. *Fix:* bind to an explicit LAN address (same as S3).
+  interface. ~~*Fix: bind to an explicit LAN address (same as S3).*~~ **Superseded
+  (won't fix):** same reason as S3; rely on the host firewall.
 - **S6** — `scripts/shutdown-bayios.ps1:28`. An unreachable Podman machine is treated
   as a clean stop. *Fix:* surface the condition in `Invoke-BayiosStop` and abort unless
   `-ForceShutdown`.
