@@ -25,6 +25,12 @@
       122.195,00 TL" bunda oliz toplam 125'bin üzeri olursa çaycı kazanılabiliyor. Hatta şirket indirim yaparsa, yapılan indirimin 125 üzeri olması gerekiyor. Basitçe söylemek gerekirse, oliz toplam 125 üzeri olsa da olmuyor. Örneğin, bir ürünü bayi 124 bin'e sattı, o zaman çaycı kazanılamıyor. 125.000,1 tl olmak zorunda, yoksa çaycı hediyesi alamaz. Bayi indirimi de genel olarak oliz üzerinden %10, oliz yoksa normal fiyattan yapılıyor, ürünlerde hem normal hem oliz varsa, toplam olizden yapılıyor ama sadece normal fiyatı olan oliz toplamına ekleniyor. Örneğin normal 5bin, olizli 5 bin, olizli 5 bin üç ürün olsun, 15bin olizli sepet oluyor. (→ plan §2; karar: 125.000,00 ve üzeri, uygulandı)
 - [x] "4.914,98" gibi Türkçe para girişi teklifte nakit/kart birim fiyatı ve manuel toplam alanlarında hata veriyor; binlik `.` ve kuruş `,` kabul edilmeli. (→ plan §3, uygulandı)
 
+## basit range hatası
+
+- [ ] bir ara çöz:
+
+Hatanın gerçek kökü: ne form ne de import, fiyatı 9.999.999.999,99 sınırına karşı doğrulamıyor. Aşan değer uygulama katmanından geçip PostgreSQL'e gidiyor ve orada ham DataError / 500 olarak patlıyor.
+
 ## in-progress
 
 ## faz 3'te bulunan, ilgili işte düzeltilecekler
