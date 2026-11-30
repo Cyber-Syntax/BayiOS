@@ -200,6 +200,38 @@ def test_delete_cascades_items_events_and_reminders(session: Session) -> None:
     )
 
 
+def test_delete_item_removes_its_events_from_session(session: Session) -> None:
+    product = _product("Delete Line")
+    session.add(product)
+    session.flush()
+    reservation, lines = _reservation([(product.id, product.name, 1)])
+    repository = _persist(session, reservation, lines)
+    event = ReservationItemEvent(
+        reservation_item_id=lines[0].id,
+        old_status=None,
+        new_status="reserved",
+        note="created",
+    )
+    session.add(event)
+    session.commit()
+    item_id = lines[0].id
+    event_id = event.id
+
+    repository.delete_item(lines[0])
+    session.commit()
+
+    assert session.get(ReservationItem, item_id) is None
+    assert session.get(ReservationItemEvent, event_id) is None
+    assert (
+        session.scalar(
+            sa.select(sa.func.count())
+            .select_from(ReservationItemEvent)
+            .where(ReservationItemEvent.reservation_item_id == item_id)
+        )
+        == 0
+    )
+
+
 def test_reservation_settings_singleton_round_trip(session: Session) -> None:
     repository = SqlAlchemyReservationRepository(session)
     assert repository.get_setting() is None

@@ -83,10 +83,51 @@ class SqlAlchemyReservationRepository:
         )
 
     def delete_item(self, item: ReservationItem) -> None:
+        # The FK cascade removes the item's events in PostgreSQL. Delete them
+        # through the session as well so the identity map does not keep holding
+        # rows that no longer exist.
+        self._session.execute(
+            sa.delete(ReservationItemEvent).where(
+                ReservationItemEvent.reservation_item_id == item.id
+            ),
+            execution_options={"synchronize_session": "fetch"},
+        )
         self._session.delete(item)
         self._session.flush()
 
     def delete(self, reservation: Reservation) -> None:
+        """Remove the reservation with its lines, item events and reminders.
+
+        PostgreSQL cascades the children, but a database-only cascade leaves the
+        ORM identity map treating the removed rows as still persistent, and any
+        later access in the same transaction fails with ObjectDeletedError.
+        The children are therefore deleted through the session first; the FK
+        cascade remains the backstop for rows this session never loaded.
+        """
+        item_ids = list(
+            self._session.scalars(
+                sa.select(ReservationItem.id).where(
+                    ReservationItem.reservation_id == reservation.id
+                )
+            )
+        )
+        if item_ids:
+            self._session.execute(
+                sa.delete(ReservationItemEvent).where(
+                    ReservationItemEvent.reservation_item_id.in_(item_ids)
+                ),
+                execution_options={"synchronize_session": "fetch"},
+            )
+            self._session.execute(
+                sa.delete(ReservationItem).where(ReservationItem.id.in_(item_ids)),
+                execution_options={"synchronize_session": "fetch"},
+            )
+        self._session.execute(
+            sa.delete(ReservationReminder).where(
+                ReservationReminder.reservation_id == reservation.id
+            ),
+            execution_options={"synchronize_session": "fetch"},
+        )
         self._session.delete(reservation)
         self._session.flush()
 
