@@ -249,4 +249,4 @@ def test_commission_preview_marks_new_rate_in_existing_period_as_create() -> Non
         "Komisyon Oranları",
     )
     preview = preview_commission_rates(uow, second)
-    assert [row.decision for row in preview.rows] == ["skip", "create"]
+    assert [row.decision for row in preview.rows] == ["create", "skip"]

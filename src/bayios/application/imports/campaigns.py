@@ -18,6 +18,7 @@ from bayios.application.imports.common import (
     ImportResult,
     PreviewRow,
     ProductLookup,
+    preview_group,
     record_batch,
     replay_result,
 )
@@ -765,7 +766,15 @@ def _parse_campaigns(
         raise ImportFormatError(
             "Detay içe aktarması tek kampanya içermelidir."
         )
-    entities.sort(key=lambda entity: (0 if entity.errors else 1, entity.row_number))
+    entities.sort(
+        key=lambda entity: (
+            preview_group(
+                bool(entity.errors or entity.warnings or entity.decision == "error"),
+                entity.decision,
+            ),
+            entity.row_number,
+        )
+    )
     return entities, warnings
 
 

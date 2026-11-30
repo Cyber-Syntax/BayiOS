@@ -370,6 +370,19 @@ class FakeProductRepository:
                 return b
         return None
 
+    def get_import_batch(self, batch_id: uuid.UUID) -> ProductImportBatch | None:
+        for b in self.import_batches:
+            if b.id == batch_id:
+                return b
+        return None
+
+    def get_price_history_by_batch(
+        self, batch_id: uuid.UUID
+    ) -> Sequence[ProductPriceHistory]:
+        return [
+            h for h in self.price_history if h.import_batch_id == batch_id
+        ]
+
 
 class FakeStockCountRepository:
     def __init__(self, products: FakeProductRepository) -> None:

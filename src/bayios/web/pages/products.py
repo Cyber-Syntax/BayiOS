@@ -65,6 +65,7 @@ RETURN_TO_PARAMS: tuple[str, ...] = (
 
 PRICE_CHANGED_FILTERS: tuple[tuple[str, str], ...] = (
     ("", "Son Fiyat: Tümü"),
+    ("today", "Bugün"),
     ("7d", "Son 7 Gün"),
     ("30d", "Son 30 Gün"),
     ("latest", "En Son Değişenler"),
@@ -85,7 +86,7 @@ SORT_VALUES = frozenset({"price_changed_desc", "price_changed_asc"})
 
 
 def _price_changed_since(preset: str) -> datetime | None:
-    if preset not in {"7d", "30d"}:
+    if preset not in {"today", "7d", "30d"}:
         return None
     window = resolve_date_filter(preset)
     return window.start_at if window is not None else None

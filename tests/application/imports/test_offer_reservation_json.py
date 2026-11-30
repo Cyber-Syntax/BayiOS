@@ -276,3 +276,70 @@ def test_offer_json_import_rejects_unknown_product() -> None:
     )
     assert result.error_count == 1
     assert not uow.offers.offers
+
+
+def test_offer_json_preview_orders_problematic_update_create_skip() -> None:
+    uow, product = _product_uow()
+    skip_id = create_offer(
+        uow,
+        OfferInput(
+            customer_name="Skip Müşteri",
+            customer_phone="555",
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+        ),
+    )
+    update_id = create_offer(
+        uow,
+        OfferInput(
+            customer_name="Update Müşteri",
+            customer_phone="555",
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+        ),
+    )
+    skip_no = uow.offers.get(skip_id).offer_number
+    update_no = uow.offers.get(update_id).offer_number
+
+    # Scrambled order: create, error, skip, update.
+    payload = {
+        "schema_version": "1.0",
+        "offers": [
+            {
+                "customer_name": "Yeni Teklif",
+                "payment_type": "cash",
+                "items": [{"product_id": "9000", "quantity": 1}],
+            },
+            {
+                "customer_name": "Hatalı Teklif",
+                "payment_type": "cash",
+                "items": [{"product_id": "999999", "quantity": 1}],
+            },
+            {
+                "offer_number": skip_no,
+                "customer_name": "Skip Müşteri",
+                "customer_phone": "555",
+                "payment_type": "cash",
+                "items": [{"product_id": "9000", "quantity": 1}],
+            },
+            {
+                "offer_number": update_no,
+                "customer_name": "Update Müşteri Yeni",
+                "customer_phone": "555",
+                "payment_type": "cash",
+                "items": [{"product_id": "9000", "quantity": 1}],
+            },
+        ],
+    }
+    source = json.dumps(payload, ensure_ascii=False).encode()
+
+    preview = preview_offer_json(uow, source)
+
+    assert [row.decision for row in preview.rows] == [
+        "error",
+        "update",
+        "create",
+        "skip",
+    ]

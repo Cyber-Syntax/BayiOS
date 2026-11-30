@@ -248,3 +248,59 @@ def test_offer_import_resolves_product_by_external_id_before_name() -> None:
     workbook.save(stream)
     missing = preview_offer_import(uow, stream.getvalue())
     assert any("Ürün ID bulunamadı" in error for error in missing.rows[0].errors)
+
+
+def test_offer_import_preview_orders_problematic_update_create_skip() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="Buzdolabı",
+        name_normalized="buzdolabı",
+        regular_price=Decimal(50000),
+        website_discounted_price=Decimal(46000),
+        cost_price=Decimal(36000),
+        physical_stock=1,
+    )
+    uow.products.add(product)
+
+    skip_id = create_offer(
+        uow,
+        OfferInput(
+            customer_name="Skip Müşteri",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+        ),
+    )
+    update_id = create_offer(
+        uow,
+        OfferInput(
+            customer_name="Update Müşteri",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+        ),
+    )
+    skip_no = uow.offers.get(skip_id).offer_number
+    update_no = uow.offers.get(update_id).offer_number
+
+    # Scrambled source order: create, error, skip, update.
+    csv_bytes = (
+        "Teklif No,Teklif Anahtarı,Müşteri Adı,Ödeme Türü,Ürün Adı,Adet,"
+        "Kart Bayi İndirimi %,Nakit Bayi İndirimi %\n"
+        ",CK-1,Yeni Teklif,Nakit,Buzdolabı,1,10,10\n"
+        "888,,Hatalı Teklif,Nakit,Buzdolabı,1,10,10\n"
+        f"{skip_no},,Skip Müşteri,Nakit,Buzdolabı,1,10,10\n"
+        f"{update_no},,Update Müşteri Yeni,Nakit,Buzdolabı,1,10,10\n"
+    ).encode()
+
+    preview = preview_offer_import(uow, csv_bytes)
+
+    assert [row.decision for row in preview.rows] == [
+        "error",
+        "update",
+        "create",
+        "skip",
+    ]

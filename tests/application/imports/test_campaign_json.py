@@ -306,8 +306,9 @@ def test_campaign_json_duplicate_external_id_is_skipped() -> None:
     preview = preview_campaign_json(uow, source)
 
     assert len(preview.rows) == 2
-    assert preview.rows[0].decision == "create"
-    assert preview.rows[1].errors
+    assert preview.rows[0].decision == "error"
+    assert preview.rows[1].decision == "create"
+    assert preview.rows[0].errors
     result = commit_campaign_json(
         uow,
         file_name="kampanyalar.json",

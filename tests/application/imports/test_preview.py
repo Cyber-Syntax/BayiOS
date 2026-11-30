@@ -13,15 +13,16 @@ def test_preview_product_import_classifies_new_and_invalid_rows() -> None:
         b"product_name,regular_price,quantity\nNew Product,1200,3\n,not-a-price,abc\n"
     )
 
-    # Problematic rows are sorted to the top
-    assert [row.decision for row in result.rows] == ["error", "create"]
-    assert result.rows[0].errors == (
+    # Rows with warnings/errors are problematic and sort to the top,
+    # ordered by row number within the problematic group.
+    assert [row.decision for row in result.rows] == ["create", "error"]
+    assert result.rows[0].product_name == "New Product"
+    assert result.rows[0].regular_price == "1200"
+    assert result.rows[1].errors == (
         "Ürün adı zorunludur.",
         "Perakende fiyat sayısal olmalıdır.",
         "Fiziksel stok negatif olmayan tam sayı olmalıdır.",
     )
-    assert result.rows[1].product_name == "New Product"
-    assert result.rows[1].regular_price == "1200"
 
 
 def test_preview_product_import_accepts_cp1254_semicolon_and_bom() -> None:
@@ -238,3 +239,49 @@ def test_preview_marks_real_catalog_change_as_update() -> None:
     assert row.decision == "update"
     assert row.changes == ("Perakende fiyat",)
     assert row.status_label == "Güncellenecek"
+
+
+def test_preview_product_import_orders_problematic_update_create_skip() -> None:
+    uow = FakeUnitOfWork()
+    uow.products.add(
+        Product(
+            id=uuid.uuid4(),
+            external_id="100",
+            name="07325 A",
+            name_normalized="07325 a",
+            kind="product",
+            regular_price=Decimal(38099),
+            website_discounted_price=None,
+            physical_stock=0,
+        )
+    )
+    uow.products.add(
+        Product(
+            id=uuid.uuid4(),
+            external_id="200",
+            name="09470 HP",
+            name_normalized="09470 hp",
+            kind="product",
+            regular_price=Decimal(50000),
+            website_discounted_price=None,
+            physical_stock=0,
+        )
+    )
+    index = ProductIndex.load(uow)
+    source = (
+        b"external_id,product_name,regular_price\n"
+        b"100,07325 A,38099\n"
+        b"200,09470 HP,60000\n"
+        b"300,Yeni Urun,1000\n"
+        b",bad row,not-a-price\n"
+    )
+
+    preview = preview_product_import(source, index=index)
+
+    assert [row.decision for row in preview.rows] == [
+        "error",
+        "update",
+        "create",
+        "skip",
+    ]
+    assert [row.row_number for row in preview.rows] == [5, 3, 4, 2]

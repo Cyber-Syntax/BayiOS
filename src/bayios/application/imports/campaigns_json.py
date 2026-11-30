@@ -21,6 +21,7 @@ from bayios.application.imports.common import (
     PreviewRow,
     ProductLookup,
     normalize_source_url,
+    preview_group,
     record_batch,
     replay_result,
 )
@@ -276,6 +277,15 @@ def _parse_json(
                 auto_create_products=auto_create_products,
             )
         )
+    parsed.sort(
+        key=lambda e: (
+            preview_group(
+                bool(e.errors or e.warnings or e.decision == "error"),
+                e.decision,
+            ),
+            e.row_number,
+        )
+    )
     return parsed
 
 

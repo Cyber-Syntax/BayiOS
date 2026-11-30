@@ -16,6 +16,17 @@ from bayios.domain.products import ActorContext, normalize_product_name
 _ALLOWED_URL_SCHEMES = frozenset({"http", "https"})
 
 
+def preview_group(problematic: bool, decision: str) -> int:
+    """Order preview rows: problematic -> update -> create -> skip/unchanged."""
+    if problematic:
+        return 0
+    if decision in ("update", "clear_discount"):
+        return 1
+    if decision == "create":
+        return 2
+    return 3
+
+
 def normalize_source_url(value: str | None) -> str | None:
     """Return value only when it is an absolute http/https URL; else None."""
     if not value:

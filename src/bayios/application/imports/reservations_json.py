@@ -17,6 +17,7 @@ from bayios.application.imports.common import (
     ImportResult,
     PreviewRow,
     ProductLookup,
+    preview_group,
     record_batch,
     replay_result,
 )
@@ -241,6 +242,15 @@ def _parse_json(uow: UnitOfWork, source: bytes) -> list[_ReservationJson]:
                 reminder_months=reminder_months,
             )
         )
+    parsed.sort(
+        key=lambda e: (
+            preview_group(
+                bool(e.errors or e.warnings or e.decision == "error"),
+                e.decision,
+            ),
+            e.row_number,
+        )
+    )
     return parsed
 
 

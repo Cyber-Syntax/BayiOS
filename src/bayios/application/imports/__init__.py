@@ -22,12 +22,13 @@ from bayios.adapters.db.models.products import (
 )
 from bayios.application.dealer_pricing import apply_dealer_pricing_values
 from bayios.application.errors import ImportFormatError
-from bayios.application.imports.common import normalize_source_url
+from bayios.application.imports.common import normalize_source_url, preview_group
 from bayios.application.ports.unit_of_work import UnitOfWork
 from bayios.application.tabular import (
     ColumnSpec,
     SheetSpec,
     normalize_header,
+    write_csv,
     write_xlsx,
 )
 from bayios.domain.commissions import commission_group_for_category_name
@@ -444,14 +445,7 @@ def preview_product_import(
         )
 
     rows.sort(
-        key=lambda r: (
-            0
-            if r.errors or r.decision == "error"
-            else 1
-            if r.warnings
-            else 2,
-            r.row_number,
-        )
+        key=lambda r: (preview_group(r.is_problematic, r.decision), r.row_number)
     )
     return ProductImportPreview(
         rows=tuple(rows),
@@ -678,6 +672,28 @@ def commit_product_import(
         )
         raw_preview = preview_product_import(source, index=index)
 
+        # Create the batch row before writing any price history: the history
+        # rows reference this batch via import_batch_id, and SQLAlchemy can
+        # autoflush them mid-loop before the function would otherwise add the
+        # batch, violating the foreign key.
+        batch = ProductImportBatch(
+            id=batch_id,
+            file_name=file_name,
+            file_type=raw_preview.source_type,
+            source_checksum=commit_token or source_checksum,
+            status="committed",
+            row_count=len(raw_preview.rows),
+            created_count=0,
+            updated_count=0,
+            error_count=0,
+            summary=None,
+            started_at=now,
+            completed_at=now,
+            created_by_name=actor.worker_name,
+            created_by_device=actor.device_name,
+        )
+        uow.products.create_import_batch(batch)
+
         def resolve_category(category_name: str | None) -> ProductCategory | None:
             if not category_name:
                 return None
@@ -762,6 +778,7 @@ def commit_product_import(
                     changed_at=now,
                     changed_by_name=actor.worker_name,
                     changed_by_device=actor.device_name,
+                    import_batch_id=batch_id,
                 )
             )
 
@@ -1093,29 +1110,18 @@ def commit_product_import(
             product.last_seen_at = now
             updated_count += 1
 
-        batch = ProductImportBatch(
-            id=batch_id,
-            file_name=file_name,
-            file_type=raw_preview.source_type,
-            source_checksum=commit_token or source_checksum,
-            status="committed",
-            row_count=len(raw_preview.rows),
-            created_count=created_count,
-            updated_count=updated_count,
-            error_count=error_count,
-            summary={
-                "skipped_count": skipped_count,
-                "source_sha256": source_checksum,
-                "details_error_count": details_error_count,
-                "source_type": raw_preview.source_type,
-                "schema_version": raw_preview.schema_version,
-            },
-            started_at=now,
-            completed_at=now,
-            created_by_name=actor.worker_name,
-            created_by_device=actor.device_name,
-        )
-        uow.products.create_import_batch(batch)
+        batch.row_count = len(raw_preview.rows)
+        batch.created_count = created_count
+        batch.updated_count = updated_count
+        batch.error_count = error_count
+        batch.summary = {
+            "skipped_count": skipped_count,
+            "source_sha256": source_checksum,
+            "details_error_count": details_error_count,
+            "source_type": raw_preview.source_type,
+            "schema_version": raw_preview.schema_version,
+        }
+        batch.completed_at = now
         uow.commit()
 
     return ProductImportCommitResult(
@@ -1126,6 +1132,119 @@ def commit_product_import(
         error_count=error_count,
         total_count=len(raw_preview.rows),
     )
+
+
+@dataclass(frozen=True)
+class ProductImportChange:
+    external_id: str | None
+    product_name: str
+    field_name: str
+    field_label: str
+    old_value: Decimal | None
+    new_value: Decimal | None
+    changed_at: datetime
+
+
+@dataclass(frozen=True)
+class ProductImportChangeReport:
+    file_name: str
+    changes: tuple[ProductImportChange, ...]
+
+
+FIELD_LABELS = {
+    "regular_price": "Perakende Fiyat",
+    "website_discounted_price": "Oliz Fiyatı",
+    "cost_price": "Alış Fiyatı",
+}
+
+
+def product_import_change_report(
+    uow: UnitOfWork, batch_id: uuid.UUID
+) -> ProductImportChangeReport | None:
+    with uow:
+        batch = uow.products.get_import_batch(batch_id)
+        if batch is None or batch.status != "committed":
+            return None
+        history = uow.products.get_price_history_by_batch(batch_id)
+        products = {
+            product.id: product
+            for product in uow.products.get_by_ids(
+                [entry.product_id for entry in history]
+            )
+        }
+        changes = tuple(
+            ProductImportChange(
+                external_id=(
+                    products[entry.product_id].external_id
+                    if entry.product_id in products
+                    else None
+                ),
+                product_name=(
+                    products[entry.product_id].name
+                    if entry.product_id in products
+                    else "—"
+                ),
+                field_name=entry.field_name,
+                field_label=FIELD_LABELS.get(entry.field_name, entry.field_name),
+                old_value=entry.old_value,
+                new_value=entry.new_value,
+                changed_at=entry.changed_at,
+            )
+            for entry in history
+        )
+    return ProductImportChangeReport(
+        file_name=batch.file_name,
+        changes=tuple(
+            sorted(
+                changes,
+                key=lambda change: (change.product_name, change.field_name),
+            )
+        ),
+    )
+
+
+def export_import_changes_csv(report: ProductImportChangeReport) -> bytes:
+    return write_csv(
+        ("Madde Kodu", "Ürün Adı", "Alan", "Eski Fiyat", "Yeni Fiyat", "Değişim Zamanı"),
+        [
+            (
+                change.external_id or "",
+                change.product_name,
+                change.field_label,
+                change.old_value,
+                change.new_value,
+                change.changed_at,
+            )
+            for change in report.changes
+        ],
+    )
+
+
+def export_import_changes_xlsx(report: ProductImportChangeReport) -> bytes:
+    sheet = SheetSpec(
+        title="Fiyat Değişiklikleri",
+        columns=(
+            ColumnSpec("Madde Kodu", "external_id", "text", 18),
+            ColumnSpec("Ürün Adı", "product_name", "text", 32),
+            ColumnSpec("Alan", "field_label", "text", 18),
+            ColumnSpec("Eski Fiyat", "old_value", "money", 14),
+            ColumnSpec("Yeni Fiyat", "new_value", "money", 14),
+            ColumnSpec("Değişim Zamanı", "changed_at", "datetime", 18),
+        ),
+        rows=[
+            {
+                "external_id": change.external_id,
+                "product_name": change.product_name,
+                "field_label": change.field_label,
+                "old_value": change.old_value,
+                "new_value": change.new_value,
+                "changed_at": change.changed_at,
+            }
+            for change in report.changes
+        ],
+        instructions=(),
+    )
+    return write_xlsx((sheet,), include_instructions=True)
 
 
 def _detect_source_type(source: bytes) -> str:

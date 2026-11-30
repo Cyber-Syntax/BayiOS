@@ -1571,3 +1571,56 @@ def test_post_imports_commit_accepts_large_catalog_field(
     product = fake_uow.products.get_by_external_id("LARGE-1")
     assert product is not None
     assert product.details["features"][0]["text"] == large_text
+
+
+def test_import_changes_endpoints(client: TestClient, fake_uow: FakeUnitOfWork) -> None:
+    from bayios.adapters.db.models.products import (
+        ProductImportBatch,
+        ProductPriceHistory,
+    )
+
+    batch_id = uuid.uuid4()
+    now = datetime(2026, 11, 24, 10, 0, tzinfo=UTC)
+    product = fake_uow.products.get_by_normalized_name("07325 a")
+    assert product is not None
+    fake_uow.products.create_import_batch(
+        ProductImportBatch(
+            id=batch_id,
+            file_name="fiyatlar.csv",
+            file_type="csv",
+            source_checksum="abc123",
+            status="committed",
+            row_count=1,
+            created_count=0,
+            updated_count=1,
+            error_count=0,
+            started_at=now,
+            completed_at=now,
+        )
+    )
+    fake_uow.products.add_price_history(
+        ProductPriceHistory(
+            id=uuid.uuid4(),
+            product_id=product.id,
+            field_name="regular_price",
+            old_value=Decimal("38099.00"),
+            new_value=Decimal("40000.00"),
+            source="scraper_import",
+            changed_at=now,
+            import_batch_id=batch_id,
+        )
+    )
+
+    response = client.get(f"/imports/products/{batch_id}/changes.xlsx")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    assert response.content.startswith(b"PK")
+
+    csv_response = client.get(f"/imports/products/{batch_id}/changes.csv")
+    assert csv_response.status_code == 200
+    assert csv_response.headers["content-type"].startswith("text/csv")
+
+    missing = client.get(f"/imports/products/{uuid.uuid4()}/changes.xlsx")
+    assert missing.status_code == 404

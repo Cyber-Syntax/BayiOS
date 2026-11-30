@@ -14,6 +14,7 @@ from bayios.application.imports.common import (
     ImportResult,
     PreviewRow,
     ProductLookup,
+    preview_group,
     record_batch,
     replay_result,
 )
@@ -236,6 +237,15 @@ def _parse_json(
     if pending_banks:
         for bank in pending_banks.values():
             uow.commissions.add_bank(bank)
+    parsed.sort(
+        key=lambda e: (
+            preview_group(
+                bool(e.errors or e.warnings or e.decision == "error"),
+                e.decision,
+            ),
+            e.row_number,
+        )
+    )
     return parsed
 
 

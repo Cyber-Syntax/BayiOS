@@ -19,6 +19,7 @@ from bayios.application.imports.common import (
     ImportPreview,
     ImportResult,
     PreviewRow,
+    preview_group,
     record_batch,
     replay_result,
 )
@@ -466,7 +467,15 @@ def _parse_rates(
             )
             if pending_bank and bank is not None and not errors:
                 used_pending[bank.name_normalized] = bank
-    rows.sort(key=lambda row: (0 if row.errors else 1, row.row_number))
+    rows.sort(
+        key=lambda row: (
+            preview_group(
+                bool(row.errors or row.warnings or row.decision == "error"),
+                row.decision,
+            ),
+            row.row_number,
+        )
+    )
     return rows, warnings, used_pending
 
 
@@ -641,7 +650,15 @@ def _parse_limits(
             )
             if pending_bank and bank is not None and not errors:
                 used_pending[bank.name_normalized] = bank
-    rows.sort(key=lambda row: (0 if row.errors else 1, row.row_number))
+    rows.sort(
+        key=lambda row: (
+            preview_group(
+                bool(row.errors or row.warnings or row.decision == "error"),
+                row.decision,
+            ),
+            row.row_number,
+        )
+    )
     return rows, warnings, used_pending
 
 

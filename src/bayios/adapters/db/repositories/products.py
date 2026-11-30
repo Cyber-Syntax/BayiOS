@@ -413,3 +413,15 @@ class SqlAlchemyProductRepository:
             .where(ProductImportBatch.source_checksum == checksum)
             .order_by(ProductImportBatch.started_at.desc())
         )
+
+    def get_import_batch(self, batch_id: uuid.UUID) -> ProductImportBatch | None:
+        return self._session.get(ProductImportBatch, batch_id)
+
+    def get_price_history_by_batch(
+        self, batch_id: uuid.UUID
+    ) -> Sequence[ProductPriceHistory]:
+        return self._session.scalars(
+            sa.select(ProductPriceHistory)
+            .where(ProductPriceHistory.import_batch_id == batch_id)
+            .order_by(ProductPriceHistory.changed_at)
+        ).all()

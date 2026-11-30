@@ -14,7 +14,10 @@ from bayios.application.errors import ImportFormatError
 from bayios.application.imports import (
     ProductIndex,
     commit_product_import,
+    export_import_changes_csv,
+    export_import_changes_xlsx,
     preview_product_import,
+    product_import_change_report,
     product_import_template,
 )
 from bayios.web.deps import ActorDep, UnitOfWorkDep
@@ -198,6 +201,30 @@ async def commit_import(
 
     # Redirect back to products with feedback
     return RedirectResponse(
-        url=f"/products?msg=import_success&created={result.created_count}&updated={result.updated_count}&skipped={result.skipped_count}",
+        url=f"/products?msg=import_success&created={result.created_count}&updated={result.updated_count}&skipped={result.skipped_count}&batch_id={result.batch_id}",
         status_code=303,
+    )
+
+
+@router.get("/{batch_id}/changes.xlsx")
+def import_changes_xlsx(batch_id: uuid.UUID, uow: UnitOfWorkDep) -> Response:
+    report = product_import_change_report(uow, batch_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="İçe aktarma bulunamadı.")
+    return Response(
+        content=export_import_changes_xlsx(report),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers=attachment_headers("bayios-fiyat-degisiklikleri", "xlsx"),
+    )
+
+
+@router.get("/{batch_id}/changes.csv")
+def import_changes_csv(batch_id: uuid.UUID, uow: UnitOfWorkDep) -> Response:
+    report = product_import_change_report(uow, batch_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="İçe aktarma bulunamadı.")
+    return Response(
+        content=export_import_changes_csv(report),
+        media_type="text/csv; charset=utf-8",
+        headers=attachment_headers("bayios-fiyat-degisiklikleri", "csv"),
     )

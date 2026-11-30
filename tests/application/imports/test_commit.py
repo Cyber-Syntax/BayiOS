@@ -627,3 +627,110 @@ def test_commit_skips_unchanged_catalog_row_and_reports_zero_updated() -> None:
     assert product.last_seen_at > old_seen
     assert product.scraped_at is not None
     assert product.scraped_at > old_scraped
+
+
+def test_product_import_change_report_and_exports() -> None:
+    import uuid as _uuid
+
+    from bayios.adapters.db.models.products import (
+        Product,
+        ProductImportBatch,
+        ProductPriceHistory,
+    )
+    from bayios.application.imports import (
+        export_import_changes_csv,
+        export_import_changes_xlsx,
+        product_import_change_report,
+    )
+
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=_uuid.uuid4(),
+        external_id="9000",
+        name="Buzdolabı",
+        name_normalized="buzdolabı",
+        regular_price=Decimal("40000.00"),
+    )
+    uow.products.add(product)
+
+    batch_id = _uuid.uuid4()
+    now = datetime(2026, 11, 24, 10, 0, tzinfo=UTC)
+    uow.products.create_import_batch(
+        ProductImportBatch(
+            id=batch_id,
+            file_name="fiyatlar.csv",
+            file_type="csv",
+            source_checksum="abc123",
+            status="committed",
+            row_count=1,
+            created_count=0,
+            updated_count=1,
+            error_count=0,
+            started_at=now,
+            completed_at=now,
+        )
+    )
+    uow.products.add_price_history(
+        ProductPriceHistory(
+            id=_uuid.uuid4(),
+            product_id=product.id,
+            field_name="regular_price",
+            old_value=Decimal("38099.00"),
+            new_value=Decimal("40000.00"),
+            source="scraper_import",
+            changed_at=now,
+            import_batch_id=batch_id,
+        )
+    )
+
+    report = product_import_change_report(uow, batch_id)
+    assert report is not None
+    assert report.file_name == "fiyatlar.csv"
+    assert len(report.changes) == 1
+    change = report.changes[0]
+    assert change.external_id == "9000"
+    assert change.product_name == "Buzdolabı"
+    assert change.field_name == "regular_price"
+    assert change.field_label == "Perakende Fiyat"
+    assert change.old_value == Decimal("38099.00")
+    assert change.new_value == Decimal("40000.00")
+
+    csv_bytes = export_import_changes_csv(report)
+    csv_text = csv_bytes.decode("utf-8-sig")
+    assert "Madde Kodu" in csv_text
+    assert "9000" in csv_text
+    assert "38099.00" in csv_text
+    assert "40000.00" in csv_text
+
+    xlsx_bytes = export_import_changes_xlsx(report)
+    assert xlsx_bytes.startswith(b"PK")
+
+    # Fake repository methods behave as expected.
+    assert uow.products.get_import_batch(batch_id) is not None
+    assert len(uow.products.get_price_history_by_batch(batch_id)) == 1
+    assert uow.products.get_import_batch(_uuid.uuid4()) is None
+    assert uow.products.get_price_history_by_batch(_uuid.uuid4()) == []
+
+
+def test_product_import_change_report_ignores_uncommitted_batch() -> None:
+    import uuid as _uuid
+
+    from bayios.adapters.db.models.products import ProductImportBatch
+    from bayios.application.imports import product_import_change_report
+
+    uow = FakeUnitOfWork()
+    batch_id = _uuid.uuid4()
+    uow.products.create_import_batch(
+        ProductImportBatch(
+            id=batch_id,
+            file_name="taslak.csv",
+            file_type="csv",
+            source_checksum="preview-token",
+            status="previewed",
+            row_count=0,
+            started_at=datetime(2026, 11, 24, 10, 0, tzinfo=UTC),
+        )
+    )
+
+    assert product_import_change_report(uow, batch_id) is None
+    assert product_import_change_report(uow, _uuid.uuid4()) is None

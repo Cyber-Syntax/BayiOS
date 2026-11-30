@@ -330,7 +330,7 @@ def test_update_product_records_price_history_and_normalized_name() -> None:
 def test_export_products_includes_active_campaign_names() -> None:
     import io
     import uuid
-    from datetime import UTC, datetime
+    from datetime import UTC, datetime, timedelta
 
     from openpyxl import load_workbook
 
@@ -354,13 +354,14 @@ def test_export_products_includes_active_campaign_names() -> None:
         physical_stock=1,
     )
     uow.products.add(product)
+    now = datetime.now(UTC)
     create_campaign(
         uow,
         CampaignInput(
             name="Kasım İndirimi",
             campaign_type=CampaignType.PRODUCT_DISCOUNT,
-            starts_at=datetime(2026, 11, 1, tzinfo=UTC),
-            ends_at=datetime(2026, 11, 30, tzinfo=UTC),
+            starts_at=now - timedelta(days=1),
+            ends_at=now + timedelta(days=30),
             discount_type=DiscountType.PERCENT,
             discount_value=Decimal(10),
             products=(
