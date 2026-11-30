@@ -9,7 +9,7 @@ param(
     [string]$RepoPath = '',
     [string]$ProjectName = 'bayios',
     [int]$TimeoutSeconds = 30,
-    [int]$DelaySeconds = 10,
+    [int]$DelaySeconds = 0,
     [switch]$Restart,
     [switch]$StopMachine,
     [switch]$ForceShutdown,
