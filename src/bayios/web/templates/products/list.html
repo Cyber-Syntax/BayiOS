@@ -1,0 +1,344 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Ürünler{% endblock %}
+{% block content %}
+<div x-data="{
+  showNewModal: {{ 'true' if request.query_params.get('new') == '1' else 'false' }},
+  showDeleteModal: false,
+  deleteStep: 1,
+  selectedIds: [],
+  selectAll: false,
+  bulkOpen: false,
+  filtersOpen: false,
+  init() {
+    const container = document.getElementById('products-table-container');
+    if (container) {
+      document.addEventListener('change', (e) => {
+        const all = e.target.closest('.product-checkbox-all');
+        if (all) {
+          this.toggleSelectAll(all.checked);
+          return;
+        }
+        const cb = e.target.closest('.product-checkbox');
+        if (cb) this.toggleProduct(cb.value, cb.checked);
+      });
+      container.addEventListener('click', (e) => {
+        if (e.target.closest('a, button, input, select, textarea, form, label')) return;
+        const tr = e.target.closest('tr[data-product-id]');
+        if (!tr) return;
+        const cb = tr.querySelector('.product-checkbox');
+        if (!cb) return;
+        cb.checked = !cb.checked;
+        this.toggleProduct(cb.value, cb.checked);
+      });
+    }
+    window.addEventListener('htmx:afterSwap', (e) => {
+      if (e.target && e.target.id === 'products-table-container') {
+        // A filter, search or page size change swaps in a new result set; the
+        // previous row selection must not leak into the new one.
+        this.clearSelection();
+      }
+    });
+    this.syncVisibleCheckboxes();
+  },
+  setSelected(id, checked) {
+    const index = this.selectedIds.indexOf(id);
+    if (checked && index === -1) this.selectedIds.push(id);
+    else if (!checked && index !== -1) this.selectedIds.splice(index, 1);
+  },
+  toggleProduct(id, checked) {
+    this.setSelected(id, checked);
+    this.syncVisibleCheckboxes();
+  },
+  toggleSelectAll(checked) {
+    document.querySelectorAll('.product-checkbox').forEach(cb => {
+      this.setSelected(cb.value, checked);
+    });
+    this.syncVisibleCheckboxes();
+  },
+  syncSelectAllState() {
+    const all = document.querySelectorAll('.product-checkbox');
+    const checked = document.querySelectorAll('.product-checkbox:checked');
+    this.selectAll = all.length > 0 && checked.length === all.length;
+    document.querySelectorAll('.product-checkbox-all').forEach(allCb => {
+      allCb.checked = this.selectAll;
+    });
+  },
+  syncVisibleCheckboxes() {
+    document.querySelectorAll('.product-checkbox').forEach(cb => {
+      cb.checked = this.selectedIds.includes(cb.value);
+    });
+    document.querySelectorAll('tr[data-product-id]').forEach(tr => {
+      const id = tr.getAttribute('data-product-id');
+      tr.classList.toggle('row-selected', this.selectedIds.includes(id));
+    });
+    if (this.selectedIds.length === 0) {
+      this.bulkOpen = false;
+    }
+    this.syncSelectAllState();
+  },
+  selectedHasArchived() {
+    return this.selectedIds.some(id => {
+      const row = document.querySelector(`tr[data-product-id='${id}']`);
+      return row && row.dataset.archived === 'true';
+    });
+  },
+  selectedHasActive() {
+    return this.selectedIds.some(id => {
+      const row = document.querySelector(`tr[data-product-id='${id}']`);
+      return row && row.dataset.archived !== 'true';
+    });
+  },
+  clearSelection() {
+    this.selectedIds = [];
+    this.bulkOpen = false;
+    this.syncVisibleCheckboxes();
+  },
+  openDeleteModal() {
+    this.deleteStep = 1;
+    this.showDeleteModal = true;
+  }
+}">
+
+{% set msg = request.query_params.get('msg') %}
+{% set batch_id = request.query_params.get('batch_id') %}
+{% if msg == 'import_success' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Ürün kataloğu içe aktarıldı. ({{ request.query_params.get('created', 0) }} yeni ürün eklendi, {{ request.query_params.get('updated', 0) }} ürün güncellendi{% if request.query_params.get('skipped') %}, {{ request.query_params.get('skipped') }} satır atlandı{% endif %}{% if request.query_params.get('cleared') and request.query_params.get('cleared') != '0' %}, {{ request.query_params.get('cleared') }} Oliz fiyatı temizlendi{% endif %})</span>
+  {% if batch_id %}
+  <span style="display:inline-flex; gap:.5rem; margin-left:.75rem;">
+    <a href="/imports/products/{{ batch_id }}/changes.xlsx">Fiyat Değişiklikleri (Excel)</a>
+    <a href="/imports/products/{{ batch_id }}/changes.csv">CSV</a>
+  </span>
+  {% endif %}
+</div>
+{% elif msg == 'product_created' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Yeni ürün kataloğa eklendi.</span></div>
+{% elif msg == 'archived' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Seçilen ürün(ler) arşivlendi.</span></div>
+{% elif msg == 'unarchived' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Seçilen ürün(ler) arşivden çıkarıldı.</span></div>
+{% elif msg == 'deleted' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Seçilen ürün(ler) veritabanından kalıcı olarak silindi.</span></div>
+{% elif msg == 'category_assigned' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> {{ request.query_params.get('count', 0) }} ürünün kategorisi güncellendi.</span></div>
+{% elif msg == 'stock_updated' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Ürün stoku güncellendi.</span></div>
+{% elif msg == 'delete_blocked' %}
+<div class="alert alert-danger"><span><strong>Silinemedi:</strong> Seçilen ürünlerden en az biri açık rezervasyonda. Önce ilgili rezervasyon satırlarını teslim edin veya iptal edin.</span></div>
+{% elif msg and msg.startswith('error:') %}
+<div class="alert alert-danger"><span><strong>İşlem yapılamadı:</strong> {{ msg[6:] }}</span></div>
+{% endif %}
+
+<div class="page-header catalog-page-header">
+  <div class="page-heading">
+    <h1>Ürünler</h1>
+    <p class="page-subtitle"><span id="products-total-count">{{ total_count }} ürün</span></p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-primary" @click="showNewModal = true">
+      {{ icon("plus") }}
+      Yeni Ürün
+    </button>
+    <div class="desktop-actions">
+      <a class="btn" href="/imports/products">
+        {{ icon("upload") }}
+        İçe Aktar
+      </a>
+      <details class="menu">
+        <summary class="btn">
+          {{ icon("download") }}
+          Dışa Aktar
+          {{ icon("chevron-down", "icon icon-sm") }}
+        </summary>
+        <div class="menu-panel">
+          <a data-list-link="/products/export/csv" href="/products/export/csv{% if export_query %}?{{ export_query }}{% endif %}">CSV Dışa Aktar</a>
+          <a data-list-link="/products/export/xlsx" href="/products/export/xlsx{% if export_query %}?{{ export_query }}{% endif %}">Excel Dışa Aktar</a>
+        </div>
+      </details>
+    </div>
+    <details class="menu mobile-actions">
+      <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">
+        {{ icon("more") }}
+        <span class="filter-active-dot" data-list-filter-dot='{"status":"active"}' aria-hidden="true"{% if not has_filters %} hidden{% endif %}></span>
+      </summary>
+      <div class="menu-panel">
+        <button type="button" class="mobile-filter-toggle" @click="filtersOpen = !filtersOpen; $el.closest('details').removeAttribute('open')">
+          {{ icon("filter", "icon icon-sm") }}
+          Filtreler
+        </button>
+        <a href="/imports/products">İçe Aktar</a>
+        <a data-list-link="/products/export/csv" href="/products/export/csv{% if export_query %}?{{ export_query }}{% endif %}">CSV Dışa Aktar</a>
+        <a data-list-link="/products/export/xlsx" href="/products/export/xlsx{% if export_query %}?{{ export_query }}{% endif %}">Excel Dışa Aktar</a>
+      </div>
+    </details>
+  </div>
+</div>
+
+<div class="catalog-toolbar products-toolbar" :class="{ 'filters-open': filtersOpen }">
+  <div class="panel">
+    <div class="panel-body" style="padding: 12px;">
+      <form id="search-form" method="get" action="/products"
+            hx-get="/products"
+            hx-trigger="keyup changed delay:300ms from:#product-search-input, search from:#product-search-input, change from:#status-filter, change from:#category-filter, change from:#price-filter, change from:#stock-filter, change from:#limit-filter"
+            hx-target="#products-table-container"
+            hx-push-url="true">
+        <div class="search-toolbar">
+          <div class="search-row">
+            <div class="search-field">
+              {{ icon("search") }}
+              <input type="search"
+                     id="product-search-input"
+                     name="q"
+                     class="form-control search-input"
+                     placeholder="Ürün adı veya ID ile ara"
+                     value="{{ q or '' }}"
+                     autocomplete="off"
+                     aria-label="Ürün adı veya ID ile ara">
+            </div>
+            <button type="submit" class="btn btn-primary search-submit">Ara</button>
+          </div>
+          <div class="filter-row">
+            <select id="status-filter" name="status" class="form-control search-filter" aria-label="Durum filtresi">
+              <option value="active" {% if status == 'active' %}selected{% endif %}>Aktif Ürünler</option>
+              <option value="archived" {% if status == 'archived' %}selected{% endif %}>Arşivdekiler</option>
+              <option value="all" {% if status == 'all' %}selected{% endif %}>Tümü (Arşiv Dahil)</option>
+            </select>
+            <select id="category-filter" name="category_id" class="form-control search-filter" aria-label="Kategori filtresi">
+              <option value="">Tüm Kategoriler</option>
+              {% for category in categories %}
+              <option value="{{ category.id }}" {% if selected_category == category.id %}selected{% endif %}>{{ category.name }}</option>
+              {% endfor %}
+            </select>
+            <select id="price-filter" name="price_changed" class="form-control search-filter" aria-label="Son fiyat değişimi filtresi">
+              {% for value, label in price_changed_options %}
+              <option value="{{ value }}" {% if price_changed == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <select id="stock-filter" name="stock_status" class="form-control search-filter" aria-label="Stok durumu filtresi">
+              {% for value, label in stock_status_options %}
+              <option value="{{ value }}" {% if stock_status == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+            <label class="page-size-field" for="limit-filter">
+              <span class="page-size-label">Sayfa boyutu</span>
+              <select id="limit-filter" name="limit" class="form-control" aria-label="Sayfa boyutu">
+                {% for option in page_size_options %}
+                <option value="{{ option }}" {% if limit == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <a id="products-clear-filters" href="/products" class="btn search-clear" data-list-clear='{"status":"active"}'{% if not has_filters %} hidden{% endif %}>Temizle</a>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div id="products-table-container"
+     :class="{ 'bulk-space': selectedIds.length > 0, 'bulk-space-open': selectedIds.length > 0 && bulkOpen }">
+  {% include "products/_results.html" %}
+</div>
+
+
+<!-- New Product Modal -->
+<div x-show="showNewModal" class="modal-backdrop" x-cloak @click.self="showNewModal = false">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="new-product-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="new-product-title">Yeni Ürün Ekle</h2>
+        <p>Manuel ürün kaydı; fiyat ve stok geçmişi otomatik oluşturulur.</p>
+      </div>
+      <button type="button" class="modal-close" @click="showNewModal = false" aria-label="Kapat">
+        {{ icon("close") }}
+      </button>
+    </div>
+    <form method="post" action="/products">
+      <div class="form-group">
+        <label for="new-product-name">Ürün Adı *</label>
+        <input type="text" id="new-product-name" name="name" class="form-control" required placeholder="örn: 07325 A veya MD 20 Buzdolabı" autofocus>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="new-product-regular">Normal Fiyat (TL)</label>
+          <input type="text" id="new-product-regular" name="regular_price" class="form-control" placeholder="örn: 38.099" inputmode="decimal">
+        </div>
+        <div class="form-group">
+          <label for="new-product-oliz">Oliz / İndirimli Fiyat</label>
+          <input type="text" id="new-product-oliz" name="website_discounted_price" class="form-control" placeholder="örn: 34.099" inputmode="decimal">
+        </div>
+        <div class="form-group">
+          <label for="new-product-cost">Alış Maliyeti (TL)</label>
+          <input type="text" id="new-product-cost" name="cost_price" class="form-control" placeholder="örn: 25.000" inputmode="decimal">
+        </div>
+        <div class="form-group">
+          <label for="new-product-stock">Başlangıç Fiziksel Stok</label>
+          <input type="number" id="new-product-stock" name="physical_stock" class="form-control" value="0" min="0" inputmode="numeric">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="new-product-category">Kategori</label>
+        <select id="new-product-category" name="category_id" class="form-control">
+          <option value="">Kategorisiz</option>
+          {% for category in categories %}
+          <option value="{{ category.id }}">{{ category.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" @click="showNewModal = false">Vazgeç</button>
+        <button type="submit" class="btn btn-primary">Ürünü Kaydet</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Two-Step Delete Modal -->
+<div x-show="showDeleteModal" class="modal-backdrop" x-cloak @click.self="showDeleteModal = false">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="delete-products-title">
+    <div x-show="deleteStep === 1">
+      <div class="modal-header">
+        <div>
+          <h2 id="delete-products-title">Ürünleri Silme Onayı (1/2)</h2>
+          <p>Seçilen <strong><span x-text="selectedIds.length"></span> ürün</strong> kalıcı olarak silinecek.</p>
+        </div>
+        <button type="button" class="modal-close" @click="showDeleteModal = false" aria-label="Kapat">{{ icon("close") }}</button>
+      </div>
+      <div class="alert alert-danger" style="margin-bottom: 0;">
+        <span><strong>Bu işlem geri alınamaz.</strong> Ürünlere ait fiyat ve stok hareket geçmişi de veritabanından kaldırılır. Açık rezervasyonu olan ürünler silinemez.</span>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" @click="showDeleteModal = false">Vazgeç</button>
+        <button type="button" class="btn btn-danger" @click="deleteStep = 2">Devam Et (2. Onay) {{ icon("arrow-right") }}</button>
+      </div>
+    </div>
+
+    <div x-show="deleteStep === 2">
+      <div class="modal-header">
+        <div>
+          <h2>Son Doğrulama (2/2)</h2>
+          <p>Yanlışlıkla silinmeyi önlemek için son onayınızı verin.</p>
+        </div>
+        <button type="button" class="modal-close" @click="showDeleteModal = false" aria-label="Kapat">{{ icon("close") }}</button>
+      </div>
+      <div class="alert alert-danger" style="margin-bottom: 0;">
+        <span><strong><span x-text="selectedIds.length"></span> ürün</strong> veritabanından tamamen silinecek.</span>
+      </div>
+      <form method="post" action="/products/bulk-delete">
+        <input type="hidden" name="return_to" value="{{ list_url }}">
+        <template x-for="id in selectedIds" :key="id">
+          <input type="hidden" name="product_ids" :value="id">
+        </template>
+        <input type="hidden" name="confirmed" value="yes_delete_permanently">
+        <div class="modal-actions">
+          <button type="button" class="btn" @click="showDeleteModal = false">Vazgeç</button>
+          <button type="submit" class="btn btn-danger">Evet, Kalıcı Olarak Sil</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+</div>
+{% endblock %}

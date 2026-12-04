@@ -1,0 +1,3 @@
+{% include "products/_results.html" %}
+<span id="products-total-count" hx-swap-oob="true">{{ total_count }} ürün</span>
+<a id="products-clear-filters" href="/products" class="btn search-clear"{% if not has_filters %} hidden{% endif %} hx-swap-oob="true">Temizle</a>
