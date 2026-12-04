@@ -99,6 +99,43 @@ def test_offer_json_export_and_import_round_trip() -> None:
     assert imported_items[0].quantity == 2
 
 
+def test_offer_json_rejects_malformed_numeric_fields() -> None:
+    uow, _product = _product_uow()
+    payload = {
+        "schema_version": "1.0",
+        "offers": [
+            {
+                "customer_name": "Hatalı Teklif",
+                "payment_type": "cash",
+                "dealer_discount_percent": "not-a-number",
+                "cash_total_override": "NaN",
+                "items": [
+                    {
+                        "product_id": "9000",
+                        "quantity": 0,
+                    },
+                    {
+                        "product_id": "9000",
+                        "quantity": 1,
+                        "unit_price_cash": "invalid",
+                    }
+                ],
+            }
+        ],
+    }
+
+    preview = preview_offer_json(
+        uow, json.dumps(payload, ensure_ascii=False).encode()
+    )
+
+    assert len(preview.rows) == 1
+    assert preview.rows[0].errors
+    assert any("miktarı" in error for error in preview.rows[0].errors)
+    assert any("dealer_discount_percent" in error for error in preview.rows[0].errors)
+    assert any("cash_total_override" in error for error in preview.rows[0].errors)
+    assert any("unit_price_cash" in error for error in preview.rows[0].errors)
+
+
 def test_offer_json_reimport_of_same_draft_is_unchanged() -> None:
     uow, product = _product_uow()
     create_offer(

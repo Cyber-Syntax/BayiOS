@@ -164,6 +164,17 @@ def test_active_campaigns_for_product_use_floor_prices_separately(
     assert views[0].relation_label == "Fayda ürünü"
 
 
+def test_active_campaigns_for_product_omit_unrelated_campaigns(
+    setup: tuple[FakeUnitOfWork, Product],
+) -> None:
+    uow, product = setup
+    other_product = _product()
+    uow.products.add(other_product)
+    create_campaign(uow, _input(other_product.id))
+
+    assert list_active_campaigns_for_product(uow, product.id, now=NOW) == ()
+
+
 def test_missing_product_is_rejected(
     setup: tuple[FakeUnitOfWork, Product],
 ) -> None:

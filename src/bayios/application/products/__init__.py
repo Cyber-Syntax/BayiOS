@@ -626,16 +626,24 @@ def _product_export_rows(
 ) -> list[dict[str, object]]:
     now = datetime.now(UTC)
     with uow:
-        products, _total = uow.products.search(
-            query=query,
-            category_id=category_id,
-            include_archived=include_archived,
-            only_archived=only_archived,
-            price_changed_since=price_changed_since,
-            stock_status=stock_status,
-            limit=10_000,
-            offset=0,
-        )
+        products = []
+        page_size = 1_000
+        offset = 0
+        while True:
+            page, total = uow.products.search(
+                query=query,
+                category_id=category_id,
+                include_archived=include_archived,
+                only_archived=only_archived,
+                price_changed_since=price_changed_since,
+                stock_status=stock_status,
+                limit=page_size,
+                offset=offset,
+            )
+            products.extend(page)
+            offset += len(page)
+            if offset >= total or not page:
+                break
         category_names = {c.id: c.name for c in uow.products.get_categories()}
         pricing = uow.dealer_pricing.get_many([product.id for product in products])
         campaigns, _ = uow.campaigns.list(

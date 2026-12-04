@@ -73,6 +73,7 @@
         <div class="form-group" style="margin-bottom: 0;" x-show="['percent', 'fixed_amount', 'special_price'].includes(discountType)">
           <label for="campaign-discount-value">İndirim Değeri</label>
           <input type="text" id="campaign-discount-value" name="discount_value" class="form-control"
+                 x-bind:disabled="!['percent', 'fixed_amount', 'special_price'].includes(discountType)"
                  value="{{ values.discount_value }}" placeholder="örn: 10 veya 500">
           <small class="muted">Yüzde için %0–100 arası bir değer girin.</small>
         </div>

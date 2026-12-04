@@ -185,6 +185,30 @@ def test_export_products_csv_and_xlsx() -> None:
     wb.close()
 
 
+def test_export_products_fetches_all_search_pages() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="Ürün",
+        name_normalized="ürün",
+        regular_price=Decimal("100.00"),
+        physical_stock=1,
+    )
+    uow.products.add(product)
+    all_products = [product] * 10_001
+
+    def paged_search(**kwargs: object) -> tuple[list[Product], int]:
+        limit = int(kwargs["limit"])
+        offset = int(kwargs["offset"])
+        return all_products[offset : offset + limit], len(all_products)
+
+    uow.products.search = paged_search  # type: ignore[method-assign]
+
+    exported = export_products_csv(uow).decode("utf-8-sig")
+
+    assert len(exported.splitlines()) == 10_002
+
+
 def test_create_manual_product_creates_history_and_movements() -> None:
     from bayios.application.products import create_manual_product
     from bayios.domain.products import ActorContext

@@ -166,6 +166,11 @@ def test_offer_export_has_three_sheets_and_profit_rows() -> None:
     assert "Buzdolabı" in str(main_sheet.cell(row=2, column=main_sheet.max_column).value)
     assert workbook["Kâr Detayı"]["J1"].value == "Maliyet"
     assert workbook["Kâr Detayı"].max_row == 2
+    item_headers = [
+        cell.value for cell in workbook["Teklif Satırları"][1]
+    ]
+    assert "Nakit Birim Fiyat" in item_headers
+    assert "Kart Birim Fiyat" in item_headers
 
 
 def test_offer_round_trip_skips_unchanged_draft() -> None:
@@ -187,6 +192,30 @@ def test_offer_round_trip_skips_unchanged_draft() -> None:
     assert result.skipped_count == 1
     assert len(uow.offers.offers) == 1
     assert offer_id in uow.offers.offers
+
+
+def test_offer_import_replay_does_not_parse_retried_upload() -> None:
+    uow, _offer_id = _fixture()
+    source = export_offers_xlsx(uow)
+    first = commit_offer_import(
+        uow,
+        file_name="teklif.xlsx",
+        file_type="xlsx",
+        source=source,
+        decisions={},
+        commit_token="offers-replay",
+    )
+
+    replay = commit_offer_import(
+        uow,
+        file_name="teklif.xlsx",
+        file_type="xlsx",
+        source=b"invalid workbook",
+        decisions={},
+        commit_token="offers-replay",
+    )
+
+    assert replay == first
 
 
 def test_offer_import_template_round_trip_reads_gift_column() -> None:

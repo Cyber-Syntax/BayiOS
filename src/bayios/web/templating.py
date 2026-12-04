@@ -164,8 +164,16 @@ def safe_external_url(value: str | None) -> str | None:
     url = value.strip()
     if not url:
         return None
-    parts = urlsplit(url)
-    if parts.scheme.casefold() in _ALLOWED_EXTERNAL_URL_SCHEMES and parts.netloc:
+    try:
+        parts = urlsplit(url)
+        hostname = parts.hostname
+    except (TypeError, ValueError):
+        return None
+    if (
+        parts.scheme.casefold() in _ALLOWED_EXTERNAL_URL_SCHEMES
+        and parts.netloc
+        and hostname
+    ):
         return url
     return None
 

@@ -195,7 +195,7 @@ def _parse_reservations(
             required=("product_name",),
             sheet_label=item_sheet.name,
         )
-    warnings = tuple(
+    file_warnings = tuple(
         f"Tanınmayan kolon: {header}" for header in reservation_layout.unknown_headers
     )
     grouped: dict[str, dict[str, object]] = {}
@@ -277,6 +277,7 @@ def _parse_reservations(
             customer_name = str(
                 row_value(raw, reservation_layout, "customer_name") or ""
             ).strip()
+            row_warnings = file_warnings
             if not customer_name:
                 errors.append("Müşteri adı zorunludur.")
             reservation_date = None
@@ -339,7 +340,10 @@ def _parse_reservations(
                     continue
                 items.append(NewReservationItem(product.id, quantity))
             if existing is not None:
-                warnings = (*warnings, "Mevcut rezervasyon numarası atlanacak.")
+                row_warnings = (
+                    *row_warnings,
+                    "Mevcut rezervasyon numarası atlanacak.",
+                )
             decision = "skip" if existing is not None else (
                 "error" if errors else "create"
             )
@@ -359,7 +363,7 @@ def _parse_reservations(
                     or None,
                     reminder_due_at=reminder_due_at,
                     errors=tuple(errors),
-                    warnings=warnings,
+                    warnings=row_warnings,
                     decision=decision,
                 )
             )
@@ -372,4 +376,4 @@ def _parse_reservations(
             entity.row_number,
         )
     )
-    return entities, warnings
+    return entities, file_warnings

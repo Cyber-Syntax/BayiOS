@@ -519,7 +519,7 @@ def list_active_campaigns_for_product(
                 )
             ]
             if not matching_links:
-                matching_links = list(version_links)
+                continue
             contract = _contract_from_row(version, version_links)
             scenarios: tuple[CampaignScenario, ...] = ()
             if not contract.explicit_benefit_links:

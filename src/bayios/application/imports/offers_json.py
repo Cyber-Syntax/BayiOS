@@ -206,8 +206,8 @@ def _parse_json(
     lookup = ProductLookup.load(uow)
     campaigns, _campaign_total = uow.campaigns.list(limit=10_000)
     campaigns_by_name = {
-        normalize_name(version.name): version
-        for _campaign, version in campaigns
+        normalize_name(version.name): campaign
+        for campaign, version in campaigns
     }
     banks = {
         normalize_name(bank.name): bank
@@ -330,7 +330,19 @@ def _parse_one(
         if product is None:
             errors.append(f"Ürün bulunamadı: {product_name or product_id or '—'}")
             continue
-        quantity = _positive_int(raw_item.get("quantity"), 1)
+        if "quantity" in raw_item:
+            quantity = _positive_int_or_none(raw_item.get("quantity"))
+            if quantity is None:
+                errors.append("Ürün miktarı pozitif tam sayı olmalıdır.")
+                continue
+        else:
+            quantity = 1
+        unit_price_cash = _optional_decimal(
+            raw_item, "unit_price_cash", errors
+        )
+        unit_price_card = _optional_decimal(
+            raw_item, "unit_price_card", errors
+        )
         campaign_name = _text(raw_item.get("campaign_name"))
         campaign = None
         campaign_id_raw = _text(raw_item.get("campaign_id"))
@@ -354,12 +366,30 @@ def _parse_one(
                 quantity=quantity,
                 campaign_id=campaign.id if campaign is not None else None,
                 gift_present=_optional_bool(raw_item.get("gift_present")),
-                unit_price_cash=_decimal(raw_item.get("unit_price_cash")),
-                unit_price_card=_decimal(raw_item.get("unit_price_card")),
+                unit_price_cash=unit_price_cash,
+                unit_price_card=unit_price_card,
             )
         )
     if not items:
         errors.append("Eşleşen ürün satırı yok; teklif aktarılamaz.")
+    cash_total_override = _optional_decimal(
+        raw, "cash_total_override", errors
+    )
+    card_total_override = _optional_decimal(
+        raw, "card_total_override", errors
+    )
+    dealer_discount_percent = _optional_decimal(
+        raw, "dealer_discount_percent", errors
+    )
+    dealer_discount_cash_percent = _optional_decimal(
+        raw, "dealer_discount_cash_percent", errors
+    )
+    installment_count = _positive_int_or_none(raw.get("installment_count"))
+    if (
+        raw.get("installment_count") not in (None, "")
+        and installment_count is None
+    ):
+        errors.append("Taksit sayısı pozitif tam sayı olmalıdır.")
 
     created_at = _datetime(raw.get("created_at"), warnings)
     data = None
@@ -371,17 +401,21 @@ def _parse_one(
             channel=channel,
             bank_id=bank_id,
             card_network=card_network,
-            installment_count=_positive_int_or_none(raw.get("installment_count")),
+            installment_count=installment_count,
             card_type=card_type,
-            dealer_discount_percent=_decimal_or_default(
-                raw.get("dealer_discount_percent"), Decimal(10)
+            dealer_discount_percent=(
+                dealer_discount_percent
+                if dealer_discount_percent is not None
+                else Decimal(10)
             ),
-            dealer_discount_cash_percent=_decimal_or_default(
-                raw.get("dealer_discount_cash_percent"), Decimal(10)
+            dealer_discount_cash_percent=(
+                dealer_discount_cash_percent
+                if dealer_discount_cash_percent is not None
+                else Decimal(10)
             ),
             note=_text(raw.get("note")) or None,
-            cash_total_override=_decimal(raw.get("cash_total_override")),
-            card_total_override=_decimal(raw.get("card_total_override")),
+            cash_total_override=cash_total_override,
+            card_total_override=card_total_override,
             created_at=created_at,
             items=tuple(items),
         )
@@ -507,11 +541,6 @@ def _int_or_none(value: object) -> int | None:
     return parsed if parsed >= 0 else None
 
 
-def _positive_int(value: object, default: int) -> int:
-    parsed = _int_or_none(value)
-    return parsed if parsed and parsed > 0 else default
-
-
 def _positive_int_or_none(value: object) -> int | None:
     parsed = _int_or_none(value)
     return parsed if parsed and parsed > 0 else None
@@ -521,14 +550,24 @@ def _decimal(value: object) -> Decimal | None:
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
     try:
-        return Decimal(str(value).replace(",", "."))
+        parsed = Decimal(str(value).replace(",", "."))
     except (InvalidOperation, ValueError):
         return None
+    return parsed if parsed.is_finite() else None
 
 
-def _decimal_or_default(value: object, default: Decimal) -> Decimal:
+def _optional_decimal(
+    values: dict[str, Any], field: str, errors: list[str]
+) -> Decimal | None:
+    value = values.get(field)
+    if field not in values or value is None or (
+        isinstance(value, str) and not value.strip()
+    ):
+        return None
     parsed = _decimal(value)
-    return default if parsed is None else parsed
+    if parsed is None:
+        errors.append(f"{field} geçerli bir sayı olmalıdır.")
+    return parsed
 
 
 def _optional_bool(value: object) -> bool | None:

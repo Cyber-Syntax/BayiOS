@@ -504,7 +504,7 @@ def update_reservation_item_quantity(
     now = datetime.now(UTC)
 
     with uow:
-        line = uow.reservations.get_item(item_id)
+        line = uow.reservations.lock_item(item_id)
         if line is None:
             raise NotFoundError("Rezervasyon satırı bulunamadı.")
         old_quantity = line.quantity

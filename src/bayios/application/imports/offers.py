@@ -193,13 +193,13 @@ def commit_offer_import(
     auto_create_banks: bool = False,
 ) -> ImportResult:
     actor = actor or ActorContext()
-    entities, _unknown, pending_banks = _parse_offers(
-        uow, source, auto_create_banks=auto_create_banks
-    )
     with uow:
         replay = replay_result(uow, "offers", commit_token)
         if replay is not None:
             return replay
+        entities, _unknown, pending_banks = _parse_offers(
+            uow, source, auto_create_banks=auto_create_banks
+        )
         if pending_banks:
             for bank in pending_banks.values():
                 uow.commissions.add_bank(bank)
