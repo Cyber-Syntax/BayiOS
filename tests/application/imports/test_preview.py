@@ -285,3 +285,27 @@ def test_preview_product_import_orders_problematic_update_create_skip() -> None:
         "skip",
     ]
     assert [row.row_number for row in preview.rows] == [5, 3, 4, 2]
+
+def test_preview_catalog_row_inherits_catalog_scraped_at() -> None:
+    source = _catalog_bytes(
+        {
+            "id": "100",
+            "product_name": "07325 A",
+            "category": "",
+            "price": 38099.0,
+            "discounted_price": None,
+            "currency": "TRY",
+            "source_url": "https://example.test/100",
+            "features": [],
+            "specifications": [],
+            "kind": "product",
+        }
+    )
+
+    preview = preview_product_import(source)
+
+    expected = datetime(2026, 11, 24, 20, 47, 23, tzinfo=UTC)
+    assert preview.rows[0].scraped_at == "2026-11-24T20:47:23Z"
+    assert preview.rows[0].scraped_at_datetime == expected
+    assert preview.catalog_scraped_at_datetime == expected
+

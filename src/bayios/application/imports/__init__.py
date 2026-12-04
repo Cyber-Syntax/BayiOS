@@ -99,6 +99,13 @@ class ProductImportRow:
             "product": "Ürün",
         }.get(self.kind or "", "—")
 
+    @property
+    def scraped_at_datetime(self) -> datetime | None:
+        """Parsed scraper timestamp; also the price-change time of the row."""
+        if not self.scraped_at:
+            return None
+        return _parse_datetime(self.scraped_at)
+
 
 @dataclass(frozen=True)
 class ProductImportPreview:
@@ -106,6 +113,12 @@ class ProductImportPreview:
     source_type: str = "csv"
     schema_version: str | None = None
     catalog_scraped_at: str | None = None
+
+    @property
+    def catalog_scraped_at_datetime(self) -> datetime | None:
+        if not self.catalog_scraped_at:
+            return None
+        return _parse_datetime(self.catalog_scraped_at)
 
 
 @dataclass(frozen=True)
@@ -466,6 +479,26 @@ def _touch_product_seen(
             product.scraped_at = parsed
 
 
+def _row_price_changed_at(row: ProductImportRow, now: datetime) -> datetime:
+    """Price-change time: the scraper timestamp when available, else import time.
+
+    A catalog scraped days before it is uploaded must show the scrape time in
+    the product list, price history and change report, not the upload time.
+    """
+    if row.scraped_at:
+        parsed = _parse_datetime(row.scraped_at)
+        if parsed is not None:
+            return parsed
+    return now
+
+
+def _mark_price_changed(product: Product, changed_at: datetime) -> None:
+    """Keep the newest known price-change time; older catalogs never roll back."""
+    current = product.last_price_changed_at
+    if current is None or changed_at > current:
+        product.last_price_changed_at = changed_at
+
+
 def _product_changes(
     row: ProductImportRow,
     product: Product,
@@ -766,6 +799,7 @@ def commit_product_import(
             field_name: str,
             old_value: Decimal | None,
             new_value: Decimal | None,
+            changed_at: datetime,
         ) -> None:
             uow.products.add_price_history(
                 ProductPriceHistory(
@@ -775,7 +809,7 @@ def commit_product_import(
                     old_value=old_value,
                     new_value=new_value,
                     source="scraper_import",
-                    changed_at=now,
+                    changed_at=changed_at,
                     changed_by_name=actor.worker_name,
                     changed_by_device=actor.device_name,
                     import_batch_id=batch_id,
@@ -799,6 +833,9 @@ def commit_product_import(
                 if decisions
                 else row.decision
             ) or row.decision
+            # Every price history row and the product's "last price change" use
+            # the scraper timestamp; upload time is only the fallback.
+            price_changed_at = _row_price_changed_at(row, now)
 
             if row.external_id:
                 if row.external_id in seen_ids:
@@ -873,7 +910,7 @@ def commit_product_import(
                     category_id=category.id if category else None,
                     last_seen_at=now,
                     last_price_changed_at=(
-                        now
+                        price_changed_at
                         if (
                             regular_price is not None
                             or discounted_price is not None
@@ -892,7 +929,13 @@ def commit_product_import(
                     ("cost_price", cost_price),
                 ):
                     if value is not None:
-                        add_price_history(product, field_name, None, value)
+                        add_price_history(
+                            product,
+                            field_name,
+                            None,
+                            value,
+                            changed_at=price_changed_at,
+                        )
 
                 cash_floor = (
                     Decimal(row.cash_floor_price)
@@ -994,9 +1037,10 @@ def commit_product_import(
                         "regular_price",
                         product.regular_price,
                         new_regular,
+                        changed_at=price_changed_at,
                     )
                     product.regular_price = new_regular
-                    product.last_price_changed_at = now
+                    _mark_price_changed(product, price_changed_at)
 
             if (
                 chosen_decision == "clear_discount"
@@ -1008,9 +1052,10 @@ def commit_product_import(
                         "website_discounted_price",
                         product.website_discounted_price,
                         None,
+                        changed_at=price_changed_at,
                     )
                     product.website_discounted_price = None
-                    product.last_price_changed_at = now
+                    _mark_price_changed(product, price_changed_at)
             elif row.website_discounted_price is not None:
                 new_discounted = Decimal(row.website_discounted_price)
                 if product.website_discounted_price != new_discounted:
@@ -1019,9 +1064,10 @@ def commit_product_import(
                         "website_discounted_price",
                         product.website_discounted_price,
                         new_discounted,
+                        changed_at=price_changed_at,
                     )
                     product.website_discounted_price = new_discounted
-                    product.last_price_changed_at = now
+                    _mark_price_changed(product, price_changed_at)
 
             new_cost = product.cost_price
             if row.clear_cost_price:
@@ -1030,10 +1076,14 @@ def commit_product_import(
                 new_cost = Decimal(row.cost_price)
             if new_cost != product.cost_price:
                 add_price_history(
-                    product, "cost_price", product.cost_price, new_cost
+                    product,
+                    "cost_price",
+                    product.cost_price,
+                    new_cost,
+                    changed_at=price_changed_at,
                 )
                 product.cost_price = new_cost
-                product.last_price_changed_at = now
+                _mark_price_changed(product, price_changed_at)
 
             current_pricing = uow.dealer_pricing.get(product.id)
             new_cash = (
@@ -1120,6 +1170,7 @@ def commit_product_import(
             "details_error_count": details_error_count,
             "source_type": raw_preview.source_type,
             "schema_version": raw_preview.schema_version,
+            "catalog_scraped_at": raw_preview.catalog_scraped_at,
         }
         batch.completed_at = now
         uow.commit()
@@ -1342,7 +1393,10 @@ def _catalog_rows(source: bytes) -> Iterable[dict[str, str | None]]:
             ),
             "kind": str(product.get("kind") or "product"),
             "source_url": str(product.get("source_url") or ""),
-            "scraped_at": str(product.get("scraped_at") or ""),
+            # A product row without its own scrape time inherits the catalog's.
+            "scraped_at": str(
+                product.get("scraped_at") or catalog_scraped_at or ""
+            ),
             "currency": str(product.get("currency") or "TRY"),
             "_schema_version": version,
             "_catalog_scraped_at": catalog_scraped_at,

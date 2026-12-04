@@ -704,6 +704,7 @@ Not: 10121’in normal fiyatı 39.999 TL olduğu için 40.000’lik örnekteki 3
 - Excel/CSV 9/10/11/12 sütunlu dosyaları destekler; 11. sütun JSON detayıdır, 12. sütun `scraped_at`. `catalog.json` schema_version `1.0` aynı preview/commit modeline dönüşür.
 - Boş JSON hücresi mevcut detayı korur; boş listeler temizler; bozuk JSON'da ürün alanları güncellenir, detay korunur ve hata raporlanır.
 - Normal fiyat boş/0 ise korunur; Oliz boş/0/null ise silinir. `catalog.json`'da `discounted_price: null` da Oliz'i siler.
+- Fiyat geçmişi ve `products.last_price_changed_at` scraper `scraped_at` değeriyle damgalanır; yükleme zamanı yalnızca `scraped_at` yoksa kullanılır. `catalog.json` ürün satırı kendi `scraped_at`'ini taşımıyorsa kök `scraped_at` uygulanır; daha eski bir katalog sonradan yüklenirse son fiyat değişimi geriye alınmaz.
 - Ürün detayında ID, tür, kaynak URL, scraper tarihi, öne çıkan özellikler ve teknik özellikler gösterilir; arama ad veya ID ile çalışır.
 - Import önizlemesi ID, tür ve detay özetini gösterir; `.json` yükleme aynı ekrandan yapılır.
 
@@ -719,6 +720,7 @@ Not: 10121’in normal fiyatı 39.999 TL olduğu için 40.000’lik örnekteki 3
 - JSON'da yapısal indirim alanı olmadığı için scraper kampanyaları `Genel` + `Sadece bilgi` olarak içe aktarılır; koşul metinleri kampanya detayında gösterilir, fiyat senaryosu üretmez.
 - JSON export aynı şemayı üretir; kampanya detayında koşullar varsayılan kapalı açılır/kapanır panelde, kaynak ID/kategori/URL ve eşleşen ürün sayısıyla gösterilir.
 - `0019_campaign_scraper_metadata` migration'ı yeni kampanya alanlarını ekler.
+- `0028_scraped_price_change_timestamps` migration'ı, yükleme zamanıyla damgalanmış scraper fiyat geçmişini ve `last_price_changed_at` değerlerini ürün `scraped_at` ile hizalar.
 
 **Testler**
 

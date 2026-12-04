@@ -139,6 +139,7 @@ async def preview_import(
             "source_type": preview.source_type,
             "schema_version": preview.schema_version,
             "catalog_scraped_at": preview.catalog_scraped_at,
+            "catalog_scraped_at_datetime": preview.catalog_scraped_at_datetime,
             "total_rows": len(preview.rows),
             "create_count": create_count,
             "update_count": update_count,

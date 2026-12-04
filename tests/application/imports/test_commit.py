@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -734,3 +735,181 @@ def test_product_import_change_report_ignores_uncommitted_batch() -> None:
 
     assert product_import_change_report(uow, batch_id) is None
     assert product_import_change_report(uow, _uuid.uuid4()) is None
+
+
+def test_commit_stamps_new_product_with_scraped_at() -> None:
+    uow = FakeUnitOfWork()
+    scraped = datetime(2026, 11, 22, 11, 53, 5, tzinfo=UTC)
+    source = _catalog_bytes(
+        [
+            {
+                "id": "100",
+                "product_name": "07325 A",
+                "category": "",
+                "price": 38099.0,
+                "discounted_price": 34099.0,
+                "currency": "TRY",
+                "source_url": "https://example.test/100",
+                "features": [],
+                "specifications": [],
+                "kind": "product",
+                "scraped_at": "2026-11-22T11:53:05Z",
+            }
+        ]
+    )
+
+    result = commit_product_import(
+        uow=uow, file_name="catalog.json", file_type="json", source=source
+    )
+
+    assert result.created_count == 1
+    product = uow.products.get_by_external_id("100")
+    assert product is not None
+    assert product.last_price_changed_at == scraped
+    history = uow.products.get_price_history(product.id)
+    assert {entry.changed_at for entry in history} == {scraped}
+
+
+def test_commit_update_uses_scraped_at_for_price_change_time() -> None:
+    from bayios.adapters.db.models.products import Product
+
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        external_id="100",
+        name="07325 A",
+        name_normalized="07325 a",
+        kind="product",
+        regular_price=Decimal(38099),
+        last_price_changed_at=datetime(2026, 11, 1, tzinfo=UTC),
+    )
+    uow.products.add(product)
+    source = _catalog_bytes(
+        [
+            {
+                "id": "100",
+                "product_name": "07325 A",
+                "category": "",
+                "price": 39000.0,
+                "discounted_price": None,
+                "currency": "TRY",
+                "source_url": "https://example.test/100",
+                "features": [],
+                "specifications": [],
+                "kind": "product",
+                "scraped_at": "2026-11-22T11:53:05Z",
+            }
+        ]
+    )
+
+    commit_product_import(
+        uow=uow, file_name="catalog.json", file_type="json", source=source
+    )
+
+    scraped = datetime(2026, 11, 22, 11, 53, 5, tzinfo=UTC)
+    assert product.regular_price == Decimal(39000)
+    assert product.last_price_changed_at == scraped
+    history = uow.products.get_price_history(product.id)
+    assert [entry.changed_at for entry in history] == [scraped]
+
+
+def test_catalog_row_without_scraped_at_inherits_catalog_timestamp() -> None:
+    uow = FakeUnitOfWork()
+    source = json.dumps(
+        {
+            "schema_version": "1.0",
+            "scraped_at": "2026-11-24T20:47:23Z",
+            "products": [
+                {
+                    "id": "100",
+                    "product_name": "07325 A",
+                    "category": "",
+                    "price": 38099.0,
+                    "discounted_price": None,
+                    "currency": "TRY",
+                    "source_url": "https://example.test/100",
+                    "features": [],
+                    "specifications": [],
+                    "kind": "product",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+
+    commit_product_import(
+        uow=uow, file_name="catalog.json", file_type="json", source=source
+    )
+
+    scraped = datetime(2026, 11, 24, 20, 47, 23, tzinfo=UTC)
+    product = uow.products.get_by_external_id("100")
+    assert product is not None
+    assert product.scraped_at == scraped
+    assert product.last_price_changed_at == scraped
+
+
+def test_import_without_scraped_at_falls_back_to_import_time() -> None:
+    uow = FakeUnitOfWork()
+    before = datetime.now(UTC)
+    source = b"product_name,regular_price\n07325 A,38099\n"
+
+    commit_product_import(
+        uow=uow,
+        file_name="prices.csv",
+        file_type="csv",
+        source=source,
+    )
+
+    after = datetime.now(UTC)
+    product = uow.products.get_by_normalized_name("07325 a")
+    assert product is not None
+    assert product.last_price_changed_at is not None
+    assert before <= product.last_price_changed_at <= after
+    assert uow.products.get_price_history(product.id)[0].changed_at == (
+        product.last_price_changed_at
+    )
+
+
+def test_older_scraped_at_does_not_roll_back_last_price_change() -> None:
+    from bayios.adapters.db.models.products import Product
+
+    uow = FakeUnitOfWork()
+    newer_change = datetime(2026, 12, 3, 9, 30, tzinfo=UTC)
+    product = Product(
+        id=uuid.uuid4(),
+        external_id="100",
+        name="07325 A",
+        name_normalized="07325 a",
+        kind="product",
+        regular_price=Decimal(38099),
+        last_price_changed_at=newer_change,
+    )
+    uow.products.add(product)
+    source = _catalog_bytes(
+        [
+            {
+                "id": "100",
+                "product_name": "07325 A",
+                "category": "",
+                "price": 39000.0,
+                "discounted_price": None,
+                "currency": "TRY",
+                "source_url": "https://example.test/100",
+                "features": [],
+                "specifications": [],
+                "kind": "product",
+                "scraped_at": "2026-11-22T11:53:05Z",
+            }
+        ]
+    )
+
+    commit_product_import(
+        uow=uow, file_name="catalog.json", file_type="json", source=source
+    )
+
+    assert product.regular_price == Decimal(39000)
+    assert product.last_price_changed_at == newer_change
+    assert uow.products.get_price_history(product.id)[0].changed_at == datetime(
+        2026, 11, 22, 11, 53, 5, tzinfo=UTC
+    )
+

@@ -1490,6 +1490,9 @@ def test_post_imports_preview_accepts_catalog_json(
     assert response.status_code == 200
     assert "catalog.json" in response.text
     assert "schema 1.0" in response.text
+    # The catalog scrape time is shown in Europe/Istanbul, not as raw ISO.
+    assert "22.11.2026 14:53" in response.text
+    assert "Scraper zamanı" in response.text
     assert "457100070000" in response.text
     assert "1 özellik / 1 teknik" in response.text
     assert "Madde kodu" in response.text

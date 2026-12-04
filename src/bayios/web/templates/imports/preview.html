@@ -50,7 +50,7 @@
 
 {% if source_type == 'json' %}
 <div class="alert alert-info">
-  <span><strong>catalog.json</strong> · schema {{ schema_version or '—' }}{% if catalog_scraped_at %} · scraper: {{ catalog_scraped_at }}{% endif %}</span>
+  <span><strong>catalog.json</strong> · schema {{ schema_version or '—' }}{% if catalog_scraped_at %} · scraper: {{ catalog_scraped_at_datetime | tr_datetime if catalog_scraped_at_datetime else catalog_scraped_at }}{% endif %}</span>
 </div>
 {% endif %}
 
@@ -143,6 +143,10 @@
                   <div class="preview-more-item">
                     <span>Aktif kampanya</span>
                     <strong>{{ row.active_campaigns or '—' }}</strong>
+                  </div>
+                  <div class="preview-more-item">
+                    <span>Scraper zamanı</span>
+                    <strong>{{ row.scraped_at_datetime | tr_datetime if row.scraped_at_datetime else '—' }}</strong>
                   </div>
                   <div class="preview-more-item">
                     <span>Ürün detayı</span>

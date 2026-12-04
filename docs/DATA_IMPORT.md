@@ -33,9 +33,11 @@ Kullanıcıya gösterilen tüm metinler Türkçedir; teknik hata ayrıntıları 
 | Nakit Taban Fiyatı | Dealer pricing; boşsa korunur; `-` temizler |
 | Aktif Kampanya | Salt okunur; import'ta kampanya oluşturmaz |
 | Ürün Özellikleri (JSON) | `features` + `specifications`; boş hücre korur, boş listeler temizler, bozuk JSON ürün alanlarını yine günceller |
-| scraped_at | ISO tarih; boşsa mevcut değer korunur |
+| scraped_at | ISO tarih; fiyat değişim zamanı olarak kullanılır. Boşsa ürünün mevcut değeri korunur, fiyat değişimi içe aktarma zamanıyla damgalanır |
 
 Ürün import'u fiyat ve dealer pricing değişikliklerinde geçmiş kaydı yazar; stok değişiminde `csv_update` hareketi oluşturur. Yeni ID geldiğinde ürünün `external_id` değeri güncellenir, eski ID alias olarak saklanır; boş ID mevcut değeri korur. `catalog.json` null `discounted_price` mevcut Oliz fiyatını siler.
+
+Fiyat geçmişi ve ürünün **Son Fiyat Değişimi** değeri, dosyadaki `scraped_at` ile damgalanır; böylece 01.12'de taranan katalog 04.12'de içe aktarıldığında değişim 04.12 değil 01.12 görünür. `scraped_at` yoksa veya geçersizse içe aktarma zamanı kullanılır. `catalog.json` ürün satırında `scraped_at` yoksa kök `scraped_at` uygulanır. Eski bir katalog sonradan yüklenirse geçmiş kaydı tarama zamanını taşır, ancak ürünün son fiyat değişimi daha yeni bir tarihten geriye alınmaz. Stok hareketi ve dealer pricing geçmişi işlem zamanını kullanmaya devam eder.
 
 **Madde kodu (`external_id`) eşleştirme kuralları**
 
