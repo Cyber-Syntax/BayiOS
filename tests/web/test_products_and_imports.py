@@ -1500,6 +1500,60 @@ def test_post_imports_preview_accepts_catalog_json(
     assert "mobile-cards" in response.text
     assert "data-table-scroll" not in response.text
 
+def test_import_preview_shows_existing_prices_when_catalog_clears_oliz(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    catalog = {
+        "schema_version": "1.0",
+        "scraped_at": "2026-11-22T11:53:05Z",
+        "products": [
+            {
+                "id": "",
+                "product_name": product.name,
+                "category": "",
+                "price": None,
+                "discounted_price": None,
+                "currency": "TRY",
+                "source_url": "https://example.test/current",
+                "features": [],
+                "specifications": [],
+                "kind": "product",
+                "scraped_at": "2026-11-22T11:53:05Z",
+            }
+        ],
+    }
+    content = json.dumps(catalog, ensure_ascii=False).encode("utf-8")
+    source_b64 = base64.b64encode(content).decode("ascii")
+
+    preview = client.post(
+        "/imports/products/preview",
+        files={"file": ("catalog.json", content, "application/json")},
+    )
+
+    assert preview.status_code == 200
+    # The operator can see what is stored now; "Değişmez" is not ambiguous.
+    assert "Değişmez · mevcut 38.099,00 TL" in preview.text
+    assert "Temizlenecek · mevcut 34.099,00 TL" in preview.text
+
+    commit = client.post(
+        "/imports/products/commit",
+        data={
+            "file_name": "catalog.json",
+            "file_type": "json",
+            "source_b64": source_b64,
+            "decisions_json": "{}",
+            "import_token": "web-clear-oliz",
+        },
+        follow_redirects=True,
+    )
+
+    assert commit.status_code == 200
+    assert "1 Oliz fiyatı temizlendi" in commit.text
+    assert product.regular_price == Decimal("38099.00")
+    assert product.website_discounted_price is None
+
+
 
 def test_product_detail_shows_scraper_id_kind_and_details(
     client: TestClient, fake_uow: FakeUnitOfWork

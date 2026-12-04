@@ -870,11 +870,11 @@ def test_import_without_scraped_at_falls_back_to_import_time() -> None:
     )
 
 
-def test_older_scraped_at_does_not_roll_back_last_price_change() -> None:
+def test_last_price_change_uses_latest_applied_import_not_newer_manual_time() -> None:
     from bayios.adapters.db.models.products import Product
 
     uow = FakeUnitOfWork()
-    newer_change = datetime(2026, 12, 3, 9, 30, tzinfo=UTC)
+    manual_change = datetime(2026, 12, 3, 9, 30, tzinfo=UTC)
     product = Product(
         id=uuid.uuid4(),
         external_id="100",
@@ -882,7 +882,7 @@ def test_older_scraped_at_does_not_roll_back_last_price_change() -> None:
         name_normalized="07325 a",
         kind="product",
         regular_price=Decimal(38099),
-        last_price_changed_at=newer_change,
+        last_price_changed_at=manual_change,
     )
     uow.products.add(product)
     source = _catalog_bytes(
@@ -908,8 +908,204 @@ def test_older_scraped_at_does_not_roll_back_last_price_change() -> None:
     )
 
     assert product.regular_price == Decimal(39000)
-    assert product.last_price_changed_at == newer_change
+    # The import ran after the manual edit, so the manual entry is superseded:
+    # the last price change is the import's effective (scraped) date.
+    assert product.last_price_changed_at == datetime(
+        2026, 11, 22, 11, 53, 5, tzinfo=UTC
+    )
     assert uow.products.get_price_history(product.id)[0].changed_at == datetime(
         2026, 11, 22, 11, 53, 5, tzinfo=UTC
     )
+
+def test_catalog_alias_row_conflicts_when_current_id_is_also_present() -> None:
+    from bayios.adapters.db.models.products import (
+        Product,
+        ProductExternalIdHistory,
+    )
+    from bayios.application.imports import ProductIndex, preview_product_import
+
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        external_id="NEW-1",
+        name="Aynı Adlı Ürün",
+        name_normalized="aynı adlı ürün",
+        kind="product",
+        regular_price=Decimal(100),
+    )
+    uow.products.add(product)
+    uow.products.add_external_id_history(
+        ProductExternalIdHistory(
+            id=uuid.uuid4(),
+            product_id=product.id,
+            external_id="OLD-1",
+            created_at=datetime(2026, 11, 23, tzinfo=UTC),
+        )
+    )
+    source = _catalog_bytes(
+        [
+            {
+                "id": "OLD-1",
+                "product_name": "Aynı Adlı Ürün",
+                "category": "",
+                "price": 90.0,
+                "discounted_price": None,
+                "currency": "TRY",
+                "source_url": "https://example.test/old",
+                "features": [],
+                "specifications": [],
+                "kind": "product",
+                "scraped_at": "2026-11-22T11:53:05Z",
+            },
+            {
+                "id": "NEW-1",
+                "product_name": "Aynı Adlı Ürün",
+                "category": "",
+                "price": 120.0,
+                "discounted_price": None,
+                "currency": "TRY",
+                "source_url": "https://example.test/new",
+                "features": [],
+                "specifications": [],
+                "kind": "product",
+                "scraped_at": "2026-11-22T11:53:05Z",
+            },
+        ]
+    )
+
+    preview = preview_product_import(source, index=ProductIndex.load(uow))
+    rows = {row.external_id: row for row in preview.rows}
+    assert rows["OLD-1"].decision == "error"
+    assert "eski bir ID" in rows["OLD-1"].errors[0]
+    assert rows["NEW-1"].decision == "update"
+
+    result = commit_product_import(
+        uow=uow, file_name="catalog.json", file_type="json", source=source
+    )
+
+    assert result.updated_count == 1
+    assert result.error_count == 1
+    # The current id wins; the stale alias row must not flip the price back.
+    assert product.regular_price == Decimal(120)
+    history = uow.products.get_price_history(product.id)
+    assert [(entry.old_value, entry.new_value) for entry in history] == [
+        (Decimal(100), Decimal(120))
+    ]
+
+
+def test_catalog_alias_row_still_resolves_when_current_id_is_absent() -> None:
+    from bayios.adapters.db.models.products import (
+        Product,
+        ProductExternalIdHistory,
+    )
+
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        external_id="NEW-1",
+        name="Aynı Adlı Ürün",
+        name_normalized="aynı adlı ürün",
+        kind="product",
+        regular_price=Decimal(100),
+    )
+    uow.products.add(product)
+    uow.products.add_external_id_history(
+        ProductExternalIdHistory(
+            id=uuid.uuid4(),
+            product_id=product.id,
+            external_id="OLD-1",
+            created_at=datetime(2026, 11, 23, tzinfo=UTC),
+        )
+    )
+    source = _catalog_bytes(
+        [
+            {
+                "id": "OLD-1",
+                "product_name": "Aynı Adlı Ürün",
+                "category": "",
+                "price": 110.0,
+                "discounted_price": None,
+                "currency": "TRY",
+                "source_url": "https://example.test/old",
+                "features": [],
+                "specifications": [],
+                "kind": "product",
+                "scraped_at": "2026-11-22T11:53:05Z",
+            }
+        ]
+    )
+
+    result = commit_product_import(
+        uow=uow, file_name="catalog.json", file_type="json", source=source
+    )
+
+    assert result.updated_count == 1
+    assert result.error_count == 0
+    assert product.external_id == "NEW-1"
+    assert product.regular_price == Decimal(110)
+
+
+def test_catalog_null_prices_clear_only_oliz_discount() -> None:
+    from bayios.adapters.db.models.products import Product
+    from bayios.application.imports import ProductIndex, preview_product_import
+
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        external_id="100",
+        name="07325 A",
+        name_normalized="07325 a",
+        kind="product",
+        regular_price=Decimal(10),
+        website_discounted_price=Decimal(5),
+        details={"features": [], "specifications": []},
+        source_url="https://example.test/100",
+    )
+    uow.products.add(product)
+    source = _catalog_bytes(
+        [
+            {
+                "id": "100",
+                "product_name": "07325 A",
+                "category": "",
+                "price": None,
+                "discounted_price": None,
+                "currency": "TRY",
+                "source_url": "https://example.test/100",
+                "features": [],
+                "specifications": [],
+                "kind": "product",
+                "scraped_at": "2026-11-22T11:53:05Z",
+            }
+        ]
+    )
+
+    preview = preview_product_import(source, index=ProductIndex.load(uow))
+    row = preview.rows[0]
+    assert row.decision == "update"
+    assert row.changes == ("Oliz fiyatı (temizle)",)
+    assert row.existing_regular_price == Decimal(10)
+    assert row.existing_website_discounted_price == Decimal(5)
+
+    result = commit_product_import(
+        uow=uow, file_name="catalog.json", file_type="json", source=source
+    )
+
+    assert result.updated_count == 1
+    assert result.cleared_discount_count == 1
+    # A null catalog price keeps the existing regular price; only Oliz is cleared.
+    assert product.regular_price == Decimal(10)
+    assert product.website_discounted_price is None
+    assert product.last_price_changed_at == datetime(
+        2026, 11, 22, 11, 53, 5, tzinfo=UTC
+    )
+    history = uow.products.get_price_history(product.id)
+    assert [(entry.field_name, entry.old_value, entry.new_value) for entry in history] == [
+        ("website_discounted_price", Decimal(5), None)
+    ]
+    batch = uow.products.get_import_batch(result.batch_id)
+    assert batch is not None
+    assert batch.summary is not None
+    assert batch.summary["cleared_discount_count"] == 1
+
 

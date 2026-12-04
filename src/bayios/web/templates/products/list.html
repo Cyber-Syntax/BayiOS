@@ -103,7 +103,7 @@
 {% set msg = request.query_params.get('msg') %}
 {% set batch_id = request.query_params.get('batch_id') %}
 {% if msg == 'import_success' %}
-<div class="alert alert-success"><span><strong>Başarılı:</strong> Ürün kataloğu içe aktarıldı. ({{ request.query_params.get('created', 0) }} yeni ürün eklendi, {{ request.query_params.get('updated', 0) }} ürün güncellendi{% if request.query_params.get('skipped') %}, {{ request.query_params.get('skipped') }} satır atlandı{% endif %})</span>
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Ürün kataloğu içe aktarıldı. ({{ request.query_params.get('created', 0) }} yeni ürün eklendi, {{ request.query_params.get('updated', 0) }} ürün güncellendi{% if request.query_params.get('skipped') %}, {{ request.query_params.get('skipped') }} satır atlandı{% endif %}{% if request.query_params.get('cleared') and request.query_params.get('cleared') != '0' %}, {{ request.query_params.get('cleared') }} Oliz fiyatı temizlendi{% endif %})</span>
   {% if batch_id %}
   <span style="display:inline-flex; gap:.5rem; margin-left:.75rem;">
     <a href="/imports/products/{{ batch_id }}/changes.xlsx">Fiyat Değişiklikleri (Excel)</a>

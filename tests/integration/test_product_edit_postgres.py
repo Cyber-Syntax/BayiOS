@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -64,6 +65,49 @@ def _add_product(session_factory: sessionmaker[Session], stock: int = 5) -> uuid
         session.add(product)
         session.commit()
         return product.id
+    finally:
+        session.close()
+
+
+def test_price_history_orders_by_recorded_at_not_changed_at(
+    session_factory: sessionmaker[Session],
+) -> None:
+    product_id = _add_product(session_factory)
+    session = session_factory()
+    try:
+        session.add_all(
+            [
+                ProductPriceHistory(
+                    id=uuid.uuid4(),
+                    product_id=product_id,
+                    field_name="regular_price",
+                    old_value=Decimal("100.00"),
+                    new_value=Decimal("90.00"),
+                    source="manual",
+                    changed_at=datetime(2026, 12, 4, 18, 1, tzinfo=UTC),
+                    recorded_at=datetime(2026, 12, 4, 18, 1, tzinfo=UTC),
+                ),
+                ProductPriceHistory(
+                    id=uuid.uuid4(),
+                    product_id=product_id,
+                    field_name="regular_price",
+                    old_value=Decimal("90.00"),
+                    new_value=Decimal("80.00"),
+                    source="scraper_import",
+                    changed_at=datetime(2026, 12, 1, 14, 42, tzinfo=UTC),
+                    recorded_at=datetime(2026, 12, 4, 18, 3, tzinfo=UTC),
+                ),
+            ]
+        )
+        session.commit()
+
+        rows = SqlAlchemyProductRepository(session).get_price_history(product_id)
+
+        # The import was applied last even though its effective date is older.
+        assert [row.source for row in rows] == ["scraper_import", "manual"]
+        assert rows[0].changed_at == datetime(
+            2026, 12, 1, 14, 42, tzinfo=UTC
+        )
     finally:
         session.close()
 

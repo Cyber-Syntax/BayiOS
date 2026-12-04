@@ -697,14 +697,14 @@ Not: 10121’in normal fiyatı 39.999 TL olduğu için 40.000’lik örnekteki 3
 
 - Dış scraper çıktısı içe aktarılır; uygulama içinde scraping yapılmaz.
 - Ürün kimliği: iç UUID korunur; scraper ID'si `products.external_id` alanındadır.
-- `product_external_id_history` eski ID'leri alias olarak saklar. Ürün kataloğu yeni ID getirdiğinde `external_id` doğrudan güncellenir, eski ID alias'a yazılır; boş ID mevcut değeri korur.
+- `product_external_id_history` eski ID'leri alias olarak saklar. Ürün kataloğu yeni ID getirdiğinde `external_id` doğrudan güncellenir, eski ID alias'a yazılır; boş ID mevcut değeri korur. Aynı katalogda güncel ID ve eski alias ID'si birlikte gelirse alias satırı çakışma hatası verir ve atlanır.
 - Teklif/rezervasyon/kampanya importları ID'yi yalnızca çözer (güncel veya alias); ID dolu ama bulunamazsa hata verir, ada göre fallback yapmaz. ID boşsa adla legacy eşleşir; aynı ad birden fazlaysa ID istenir.
 - Ürün adı tekilliği kaldırıldı; manuel ekleme/düzenleme formundaki çift-ad koruması devam eder.
 - `products.details` JSONB: `features[]` ve `specifications[]`; `source_url`, `kind` (`product`/`warranty`/`explicit`), `scraped_at` saklanır.
 - Excel/CSV 9/10/11/12 sütunlu dosyaları destekler; 11. sütun JSON detayıdır, 12. sütun `scraped_at`. `catalog.json` schema_version `1.0` aynı preview/commit modeline dönüşür.
 - Boş JSON hücresi mevcut detayı korur; boş listeler temizler; bozuk JSON'da ürün alanları güncellenir, detay korunur ve hata raporlanır.
 - Normal fiyat boş/0 ise korunur; Oliz boş/0/null ise silinir. `catalog.json`'da `discounted_price: null` da Oliz'i siler.
-- Fiyat geçmişi ve `products.last_price_changed_at` scraper `scraped_at` değeriyle damgalanır; yükleme zamanı yalnızca `scraped_at` yoksa kullanılır. `catalog.json` ürün satırı kendi `scraped_at`'ini taşımıyorsa kök `scraped_at` uygulanır; daha eski bir katalog sonradan yüklenirse son fiyat değişimi geriye alınmaz.
+- Fiyat geçmişi ve `products.last_price_changed_at` scraper `scraped_at` değeriyle damgalanır; yükleme zamanı yalnızca `scraped_at` yoksa kullanılır. `catalog.json` ürün satırı kendi `scraped_at`'ini taşımıyorsa kök `scraped_at` uygulanır. Fiyat geçmişi `recorded_at` (kayıt zamanı) ile en son uygulanan üstte sıralanır; son fiyat değişimi en son uygulanan değişikliğin etkin `scraped_at` tarihini gösterir.
 - Ürün detayında ID, tür, kaynak URL, scraper tarihi, öne çıkan özellikler ve teknik özellikler gösterilir; arama ad veya ID ile çalışır.
 - Import önizlemesi ID, tür ve detay özetini gösterir; `.json` yükleme aynı ekrandan yapılır.
 
@@ -721,11 +721,13 @@ Not: 10121’in normal fiyatı 39.999 TL olduğu için 40.000’lik örnekteki 3
 - JSON export aynı şemayı üretir; kampanya detayında koşullar varsayılan kapalı açılır/kapanır panelde, kaynak ID/kategori/URL ve eşleşen ürün sayısıyla gösterilir.
 - `0019_campaign_scraper_metadata` migration'ı yeni kampanya alanlarını ekler.
 - `0028_scraped_price_change_timestamps` migration'ı, yükleme zamanıyla damgalanmış scraper fiyat geçmişini ve `last_price_changed_at` değerlerini ürün `scraped_at` ile hizalar.
+- `0029_price_history_recorded_at` migration'ı `product_price_history.recorded_at` alanını ekler, mevcut kayıtları import batch tamamlanma zamanıyla (yoksa `changed_at`) doldurur ve `last_price_changed_at` değerini en son uygulanan değişikliğin etkin tarihine göre yeniden hesaplar.
 
 **Testler**
 
 - 9/10/11/12 sütunlu CSV/XLSX; başlıksız dosya hatası.
 - `catalog.json` parse ve şema kontrolü.
+- `price: null` + `discounted_price: null`: mevcut normal fiyat korunur, mevcut Oliz fiyatı silinir; önizleme mevcut değerleri gösterir ve başarı bildirimi temizlenen Oliz sayısını verir.
 - ID güncelleme + eski ID alias; aynı ID tekrarında ilk kayıt.
 - ID'siz garanti satırı ada göre eşleşme/oluşturma.
 - Boş JSON koruma, boş liste temizleme, bozuk JSON kısmi güncelleme.

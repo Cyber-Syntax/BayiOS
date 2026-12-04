@@ -174,6 +174,11 @@ class ProductPriceHistory(Base):
     changed_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
     )
+    # When the row was written; used to show the latest applied change first
+    # even when its effective (scraped) time is older than a superseded entry.
+    recorded_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now()
+    )
     changed_by_name: Mapped[str | None] = mapped_column(sa.Text)
     changed_by_device: Mapped[str | None] = mapped_column(sa.Text)
     import_batch_id: Mapped[uuid.UUID | None] = mapped_column(

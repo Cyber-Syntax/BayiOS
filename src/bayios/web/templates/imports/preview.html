@@ -170,14 +170,14 @@
           </td>
           <td class="col-price" data-label="Fiyat">
             <div class="preview-price-main">
-              {% if row.regular_price is not none %}{{ row.regular_price|tr_money }} TL{% elif row.decision == 'create' %}<span class="muted">—</span>{% else %}<span class="muted">Değişmez</span>{% endif %}
+              {% if row.regular_price is not none %}{{ row.regular_price|tr_money }} TL{% elif row.decision == 'create' %}<span class="muted">—</span>{% else %}<span class="muted">Değişmez{% if row.existing_regular_price is not none %} · mevcut {{ row.existing_regular_price|tr_money }} TL{% endif %}</span>{% endif %}
             </div>
             <div class="preview-price-sub">
               <span>Oliz</span>
               {% if row.website_discounted_price is not none %}<strong>{{ row.website_discounted_price|tr_money }} TL</strong>
-              {% elif 'Oliz fiyatı (temizle)' in row.changes %}<span class="preview-clear">Temizlenecek</span>
+              {% elif 'Oliz fiyatı (temizle)' in row.changes %}<span class="preview-clear">Temizlenecek{% if row.existing_website_discounted_price is not none %} · mevcut {{ row.existing_website_discounted_price|tr_money }} TL{% endif %}</span>
               {% elif row.decision == 'create' %}<span class="muted">—</span>
-              {% else %}<span class="muted">Değişmez</span>{% endif %}
+              {% else %}<span class="muted">Değişmez{% if row.existing_website_discounted_price is not none %} · mevcut {{ row.existing_website_discounted_price|tr_money }} TL{% endif %}</span>{% endif %}
             </div>
           </td>
           <td class="col-stock" data-label="Stok">

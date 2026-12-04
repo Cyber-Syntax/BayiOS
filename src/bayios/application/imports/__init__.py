@@ -59,6 +59,8 @@ class ProductImportRow:
     kind_present: bool = False
     source_url: str | None = None
     scraped_at: str | None = None
+    existing_regular_price: Decimal | None = None
+    existing_website_discounted_price: Decimal | None = None
     details: dict[str, object] | None = None
     details_present: bool = False
     details_error: str | None = None
@@ -170,6 +172,7 @@ class ProductImportCommitResult:
     skipped_count: int
     error_count: int
     total_count: int
+    cleared_discount_count: int = 0
 
 
 WEBSITE_PRICE_HEADERS = (
@@ -214,12 +217,25 @@ def preview_product_import(
     index: ProductIndex | None = None,
 ) -> ProductImportPreview:
     source_type = _detect_source_type(source)
+    source_rows = list(_source_rows(source))
+    # Product rows that carry an external id and also contain that product's
+    # current id are distinct catalog entries, not an id migration.
+    catalog_external_ids = {
+        cleaned
+        for raw_row in source_rows
+        if (
+            cleaned := _clean_external_id(
+                _value(raw_row, *EXTERNAL_ID_HEADERS)
+            )
+        )
+    }
     rows: list[ProductImportRow] = []
     seen_ids: set[str] = set()
+    resolved_products: dict[uuid.UUID, int] = {}
     schema_version: str | None = None
     catalog_scraped_at: str | None = None
 
-    for row_number, raw_row in enumerate(_source_rows(source), start=2):
+    for row_number, raw_row in enumerate(source_rows, start=2):
         if row_number == 2 and not _has_column(raw_row, *PRODUCT_NAME_HEADERS):
             raise ImportFormatError(
                 "Başlık satırı tanınamadı. Ürün Adı sütunu bulunamadı."
@@ -362,6 +378,7 @@ def preview_product_import(
             normalize_product_name(product_name) if product_name else ""
         )
         product: Product | None = None
+        matched_via_alias = False
         ambiguous_name = False
         matched_external = bool(
             external_id
@@ -373,16 +390,39 @@ def preview_product_import(
         )
         if index is not None and not duplicate_id:
             if external_id:
-                product = (
-                    index.by_external_id.get(external_id)
-                    or index.by_alias.get(external_id)
-                )
+                product = index.by_external_id.get(external_id)
+                if product is None:
+                    product = index.by_alias.get(external_id)
+                    matched_via_alias = product is not None
             if product is None and norm_name:
                 matches = index.by_name.get(norm_name, ())
                 if len(matches) == 1:
                     product = matches[0]
                 elif len(matches) > 1:
                     ambiguous_name = True
+
+        if (
+            matched_via_alias
+            and product is not None
+            and product.external_id
+            and product.external_id in catalog_external_ids
+        ):
+            # The same catalog carries both the current id and an old alias of
+            # the product. Treating the alias row as the same product would
+            # update it on every import (and let the two rows fight over price).
+            errors.append(
+                "Bu madde kodu eski bir ID; katalogda güncel ID'si de var "
+                f"({product.external_id}). Satır atlandı."
+            )
+        elif product is not None and not errors:
+            first_row = resolved_products.get(product.id)
+            if first_row is not None:
+                errors.append(
+                    "Aynı ürün dosyada birden fazla satırda geldi "
+                    f"(ilk satır: {first_row}). Bu satır atlandı."
+                )
+            else:
+                resolved_products[product.id] = row_number
 
         row = ProductImportRow(
             row_number=row_number,
@@ -454,6 +494,14 @@ def preview_product_import(
                 changes=changes,
                 errors=tuple(errors),
                 warnings=tuple(warnings),
+                existing_regular_price=(
+                    product.regular_price if product is not None else None
+                ),
+                existing_website_discounted_price=(
+                    product.website_discounted_price
+                    if product is not None
+                    else None
+                ),
             )
         )
 
@@ -490,13 +538,6 @@ def _row_price_changed_at(row: ProductImportRow, now: datetime) -> datetime:
         if parsed is not None:
             return parsed
     return now
-
-
-def _mark_price_changed(product: Product, changed_at: datetime) -> None:
-    """Keep the newest known price-change time; older catalogs never roll back."""
-    current = product.last_price_changed_at
-    if current is None or changed_at > current:
-        product.last_price_changed_at = changed_at
 
 
 def _product_changes(
@@ -648,8 +689,12 @@ def commit_product_import(
             existing_batch = uow.products.get_import_batch_by_checksum(check_key)
             if existing_batch and existing_batch.status == "committed":
                 skipped = 0
+                cleared = 0
                 if existing_batch.summary and isinstance(existing_batch.summary, dict):
                     skipped = existing_batch.summary.get("skipped_count", 0)
+                    cleared = existing_batch.summary.get(
+                        "cleared_discount_count", 0
+                    )
                 return ProductImportCommitResult(
                     batch_id=existing_batch.id,
                     created_count=existing_batch.created_count,
@@ -657,6 +702,7 @@ def commit_product_import(
                     skipped_count=skipped,
                     error_count=existing_batch.error_count,
                     total_count=existing_batch.row_count,
+                    cleared_discount_count=cleared,
                 )
             if (
                 commit_token
@@ -810,6 +856,7 @@ def commit_product_import(
                     new_value=new_value,
                     source="scraper_import",
                     changed_at=changed_at,
+                    recorded_at=now,
                     changed_by_name=actor.worker_name,
                     changed_by_device=actor.device_name,
                     import_batch_id=batch_id,
@@ -820,6 +867,7 @@ def commit_product_import(
         updated_count = 0
         skipped_count = 0
         error_count = 0
+        cleared_discount_count = 0
         details_error_count = 0
         seen_ids: set[str] = set()
 
@@ -1040,7 +1088,7 @@ def commit_product_import(
                         changed_at=price_changed_at,
                     )
                     product.regular_price = new_regular
-                    _mark_price_changed(product, price_changed_at)
+                    product.last_price_changed_at = price_changed_at
 
             if (
                 chosen_decision == "clear_discount"
@@ -1055,7 +1103,8 @@ def commit_product_import(
                         changed_at=price_changed_at,
                     )
                     product.website_discounted_price = None
-                    _mark_price_changed(product, price_changed_at)
+                    product.last_price_changed_at = price_changed_at
+                    cleared_discount_count += 1
             elif row.website_discounted_price is not None:
                 new_discounted = Decimal(row.website_discounted_price)
                 if product.website_discounted_price != new_discounted:
@@ -1067,7 +1116,7 @@ def commit_product_import(
                         changed_at=price_changed_at,
                     )
                     product.website_discounted_price = new_discounted
-                    _mark_price_changed(product, price_changed_at)
+                    product.last_price_changed_at = price_changed_at
 
             new_cost = product.cost_price
             if row.clear_cost_price:
@@ -1083,7 +1132,7 @@ def commit_product_import(
                     changed_at=price_changed_at,
                 )
                 product.cost_price = new_cost
-                _mark_price_changed(product, price_changed_at)
+                product.last_price_changed_at = price_changed_at
 
             current_pricing = uow.dealer_pricing.get(product.id)
             new_cash = (
@@ -1171,6 +1220,7 @@ def commit_product_import(
             "source_type": raw_preview.source_type,
             "schema_version": raw_preview.schema_version,
             "catalog_scraped_at": raw_preview.catalog_scraped_at,
+            "cleared_discount_count": cleared_discount_count,
         }
         batch.completed_at = now
         uow.commit()
@@ -1182,6 +1232,7 @@ def commit_product_import(
         skipped_count=skipped_count,
         error_count=error_count,
         total_count=len(raw_preview.rows),
+        cleared_discount_count=cleared_discount_count,
     )
 
 

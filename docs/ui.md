@@ -318,7 +318,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - “Fiyat ve stok” tek dış karttır; içinde ayrı fiyat ve stok kartları yoktur. Aktif kampanyalar açıklama/buton olmadan satır listesidir; kampanya kartları dış kart içinde ayrı kutu değildir.
 - Kapalı bölümler: Ürün özellikleri (N), Teknik özellikler (N), Bayi fiyat geçmişi, Fiyat geçmişi, Stok hareketleri, İç bilgiler.
 - Teknik özellikler: masaüstünde tablo; mobilde grup başlıkları altında özellik/değer çiftleri. Uzun adlar satır kırar; tüm satırlar korunur.
-- Fiyat/stok geçmişi: masaüstünde tablo; mobilde (<768px) dikey kart satırları. Tüm alanlar korunur; kayıt yoksa sade boş durum.
+- Fiyat/stok geçmişi: masaüstünde tablo; mobilde (<768px) dikey kart satırları. Tüm alanlar korunur; kayıt yoksa sade boş durum. Fiyat geçmişi en son uygulanan kayıt üstte olacak şekilde sıralanır; gösterilen tarih fiyatın kaynakta geçerli olduğu zamandır, kaydın yazıldığı zaman değildir.
 - Fiyat geçmişi etiketleri Türkçedir: Normal Fiyat, Oliz / İndirimli Fiyat, Alış Maliyeti; kaynak için Manuel, CSV İçe Aktarma, Scraper İçe Aktarma, Diğer. DB/API değerleri İngilizce kalır; bilinmeyen değerler ham hâliyle gösterilir.
 - Stok hareket notları Türkçedir. Eski İngilizce kayıtlar ("Stock update from …", "Initial import from …") yalnız görüntülemede "Stok güncellemesi: …" / "İlk içe aktarma: …" olarak çevrilir; yeni kayıtlar doğrudan Türkçe yazılır, DB kaydı değişmez.
 - İç bilgiler: alış maliyeti, kâr marjı, scraper ID/tür/kaynak/tarih. İlk ekranda görünmez; uzun ID ve bağlantılar taşmaz.

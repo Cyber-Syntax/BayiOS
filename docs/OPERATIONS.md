@@ -297,7 +297,7 @@ en güvenilir yoldur.
 
 ### 5. Şemayı ileri yönlü migrate et
 
-Bu sürümde Alembic head **0028**'dir. `0016` sıfır Oliz fiyatlarını normalize eder, `0017` teklif fiyat motoru v2'yi, `0018` scraper ürün detaylarını, `0019` kampanya scraper metadata'sını, `0020` teklif manuel toplamlarını, `0021`–`0025` kampanya/komisyon/sayım iyileştirmelerini, `0026` rezervasyon hatırlatma ayarını, `0027` ürün import önizleme anlık görüntüsünü, `0028` scraper fiyat değişim zamanlarının `scraped_at` ile hizalanmasını ekler. `0028` yalnızca hatalı zaman damgalarını düzeltir; ürün, kampanya, teklif ve rezervasyon verileri silinmez.
+Bu sürümde Alembic head **0029**'dur. `0016` sıfır Oliz fiyatlarını normalize eder, `0017` teklif fiyat motoru v2'yi, `0018` scraper ürün detaylarını, `0019` kampanya scraper metadata'sını, `0020` teklif manuel toplamlarını, `0021`–`0025` kampanya/komisyon/sayım iyileştirmelerini, `0026` rezervasyon hatırlatma ayarını, `0027` ürün import önizleme anlık görüntüsünü, `0028` scraper fiyat değişim zamanlarının `scraped_at` ile hizalanmasını, `0029` fiyat geçmişi kayıt zamanını ve son fiyat değişiminin yeniden hesaplanmasını ekler. `0028` ve `0029` yalnızca fiyat zaman damgalarını düzeltir; ürün, kampanya, teklif ve rezervasyon verileri silinmez.
 
 ```powershell
 podman-compose run --rm app alembic upgrade head
@@ -309,7 +309,7 @@ Migration'ın gerçekten uygulandığını kontrol et:
 podman-compose run --rm app alembic current
 ```
 
-Beklenen çıktı: `0028 (head)`
+Beklenen çıktı: `0029 (head)`
 
 ### 6. Uygulamayı yeni image ile yeniden başlat
 
@@ -334,7 +334,7 @@ curl.exe http://localhost:8000/health
 ```
 
 Beklenen: `status=ok`, `database=ok`, `migrations.status=ok` ve current
-migration `0028`. Migration `0028` görünmüyorsa 5. adımı tekrar çalıştır.
+migration `0029`. Migration `0029` görünmüyorsa 5. adımı tekrar çalıştır.
 
 Yeni tablonun varlığını doğrula:
 

@@ -215,6 +215,7 @@ Bayi nakit/kart fiyatları, hesaplanan komisyon fiyatından ayrı saklanır. Ça
 - Fiyat değişmediyse her aktarımda yinelenen fiyat geçmişi kaydı oluşturulmaz.
 - Ürünün son başarılı aktarımda görülme zamanı ayrıca güncellenir.
 - Fiyat geçmişi; önceki ve yeni değer, aktarım/işlem türü, tarih-saat ve varsa işlemi yapan bilgisi içerir.
+- Fiyat geçmişi **en son uygulanan kayıt üstte** olacak şekilde kayıt zamanına göre sıralanır. Ürünün **Son Fiyat Değişimi** değeri, en son uygulanan değişikliğin etkin tarihidir; daha önce girilen manuel bir fiyat sonraki import tarafından geçersiz kılındıysa manuel kayıt geçmişte kalır ama son değişim import'un `scraped_at` tarihini gösterir.
 - Ürün CSV aktarımında dosyada olmayan ürünler silinmez veya otomatik pasife alınmaz.
 
 ### 4.4 Stok kavramları
@@ -417,7 +418,7 @@ Bu hesap, POS komisyonu kesintisi sonrasında maliyet + seçilen hedef kârı ka
 
 **Ürün adı normalizasyonu:** Unicode NFKC, baş/son boşluk kırpma ve ardışık boşlukları tek boşluğa indirme uygulanır. Büyük/küçük harf ve Türkçe `i/ı/İ/I` farkı yalnızca normalleştirilmiş değerde yok sayılır. Boşluk anlamlıdır (`07325 A` ve `07325A` farklıdır), baştaki sıfırlar korunur; `products.name_normalized` üzerinde normal (non-unique) indeks bulunur. Ürün adı biçimi ayrıca denetlenmez; sarı uyarı yalnızca **madde kodu (`external_id`) yoksa** gösterilir (ör. ek garanti ürünleri). Madde kodu olmayan satırlar ada göre eşleştirilir.
 
-**FR-PROD-06–08 aktarım kararı ve hata yönetimi:** Önizleme, hatalı ve çakışmalı kayıtları en üstte gösterir. Her satırda Güncelle, Atla veya indirimli fiyatı Temizle kararı verilebilir. Toplu kararlarda "Tümünü güncelle", "Tümünü atla" ve özellikle yalnızca sorunlu kayıtları hedefleyen **"Sorunluları Atla"** butonu bulunur. "Sorunluları Atla" butonu, geçerli ve sorunsuz satırların kararlarına dokunmadan sadece hata/çakışma içeren satırları "Atla" (skip) durumuna getirir. `website_discounted_price` kolonu varsa ve hücre boş/`0` ise güncellemede mevcut Oliz fiyatı otomatik silinir; kolon hiç yoksa mevcut değer korunur ve `clear_discount` kararı yalnızca manuel temizlik için kullanılır. `quantity` boşsa değişmez, `0` sıfırlar. Her karar staging satırına yazılır ve commit tek transaction'dır; önizleme sonrası ürün değişmişse satır yeniden çakışma olarak işaretlenir. Commit sonrası bildirim kutusu gerçek sayıları ({yeni_eklenen} yeni ürün eklendi, {guncellenen} ürün güncellendi, {atlanan} satır atlandı) şeklinde tam ve doğru gösterir. CSV metin olarak okunur (`utf-8-sig`, gerekirse `cp1254`; `;` veya `,`), Excel'de yalnızca `.xlsx` desteklenir.
+**FR-PROD-06–08 aktarım kararı ve hata yönetimi:** Önizleme, hatalı ve çakışmalı kayıtları en üstte gösterir. Her satırda Güncelle, Atla veya indirimli fiyatı Temizle kararı verilebilir. Toplu kararlarda "Tümünü güncelle", "Tümünü atla" ve özellikle yalnızca sorunlu kayıtları hedefleyen **"Sorunluları Atla"** butonu bulunur. "Sorunluları Atla" butonu, geçerli ve sorunsuz satırların kararlarına dokunmadan sadece hata/çakışma içeren satırları "Atla" (skip) durumuna getirir. `website_discounted_price` kolonu varsa ve hücre boş/`0` ise güncellemede mevcut Oliz fiyatı otomatik silinir; kolon hiç yoksa mevcut değer korunur ve `clear_discount` kararı yalnızca manuel temizlik için kullanılır. `quantity` boşsa değişmez, `0` sıfırlar. Her karar staging satırına yazılır ve commit tek transaction'dır; önizleme sonrası ürün değişmişse satır yeniden çakışma olarak işaretlenir. Commit sonrası bildirim kutusu gerçek sayıları ({yeni_eklenen} yeni ürün eklendi, {guncellenen} ürün güncellendi, {atlanan} satır atlandı) ve varsa temizlenen Oliz fiyatı sayısını tam ve doğru gösterir. Önizleme, eşleşen ürünün mevcut normal/Oliz fiyatını da gösterir. CSV metin olarak okunur (`utf-8-sig`, gerekirse `cp1254`; `;` veya `,`), Excel'de yalnızca `.xlsx` desteklenir.
 
 **FR-PROD-10 (P0):** CSV/Excel aktarımında bulunmayan ürünler silinmemeli veya otomatik arşivlenmemelidir.
 
@@ -464,7 +465,7 @@ Açık rezervasyonda yer alan ürünlerin silinmesi engellenir ve kullanıcıya 
 
 **FR-PROD-30 (P0) — Harici Ürün ID'si:** Ürünlerde nullable, unique `external_id` alanı bulunmalıdır. Scraper ID'si string olarak saklanmalı, baştaki sıfırlar korunmalı ve boş değer NULL'a çevrilmelidir. İç UUID kimliği değişmez; teklif/rezervasyon FK'ları bozulmaz.
 
-**FR-PROD-31 (P0) — ID Güncelleme ve Alias:** Ürün kataloğu importunda veya ürün düzenleme formunda aynı ürün yeni bir ID ile gelirse mevcut ürünün `external_id` değeri doğrudan güncellenmeli, eski ID `product_external_id_history` tablosuna alias olarak yazılmalıdır. Boş ID mevcut değeri korur; düzenleme formunda boş bırakılan ID temizlenir. Yeni ID başka bir ürüne veya o ürünün alias'ına aitse birleştirme yapılmamalı, çakışma hatası verilmelidir. ID değişimi ürün UUID'sini ve teklif/rezervasyon FK'larını değiştirmez.
+**FR-PROD-31 (P0) — ID Güncelleme ve Alias:** Ürün kataloğu importunda veya ürün düzenleme formunda aynı ürün yeni bir ID ile gelirse mevcut ürünün `external_id` değeri doğrudan güncellenmeli, eski ID `product_external_id_history` tablosuna alias olarak yazılmalıdır. Boş ID mevcut değeri korur; düzenleme formunda boş bırakılan ID temizlenir. Yeni ID başka bir ürüne veya o ürünün alias'ına aitse birleştirme yapılmamalı, çakışma hatası verilmelidir. Aynı katalogda bir ürünün güncel ID'si ve eski alias ID'si birlikte gelirse alias satırı çakışma hatası verir ve atlanır; iki satırın aynı ürünü dönüşümlü güncellemesi engellenir. ID değişimi ürün UUID'sini ve teklif/rezervasyon FK'larını değiştirmez.
 
 **FR-PROD-32 (P0) — JSON Detayları:** `products.details` JSONB alanı `features[]` (title/text/note) ve `specifications[]` (group/name/value) taşımalıdır. `source_url`, `kind` (`product`/`warranty`/`explicit`) ve `scraped_at` saklanmalıdır. Boş JSON hücresi mevcut detayı korur; boş listeler detayı temizler; bozuk JSON satırı ürün alanlarını güncellemeye devam eder, detayı korur ve hata raporlar.
 
@@ -525,7 +526,7 @@ product_name,category,regular_price,website_discounted_price,quantity
 
 **FR-PRICE-04 (P0):** Bayi fiyatı değişikliklerinde eski değer, yeni değer, tarih-saat ve isteğe bağlı çalışan adı kaydedilmelidir.
 
-**FR-PRICE-05 (P0):** Ürün detayında son fiyat güncellemesi ve fiyat geçmişi görüntülenmelidir.
+**FR-PRICE-05 (P0):** Ürün detayında son fiyat güncellemesi ve fiyat geçmişi görüntülenmelidir. Fiyat geçmişi en son uygulanan kayıt üstte olacak şekilde sıralanır; son fiyat güncellemesi en son uygulanan değişikliğin etkin tarihini gösterir.
 
 **FR-PRICE-06 (P0):** Bayi minimum satış fiyatı ile komisyon hesabından çıkan fiyat farklı alanlarda gösterilmelidir.
 

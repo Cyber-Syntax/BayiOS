@@ -37,13 +37,16 @@ Kullanıcıya gösterilen tüm metinler Türkçedir; teknik hata ayrıntıları 
 
 Ürün import'u fiyat ve dealer pricing değişikliklerinde geçmiş kaydı yazar; stok değişiminde `csv_update` hareketi oluşturur. Yeni ID geldiğinde ürünün `external_id` değeri güncellenir, eski ID alias olarak saklanır; boş ID mevcut değeri korur. `catalog.json` null `discounted_price` mevcut Oliz fiyatını siler.
 
-Fiyat geçmişi ve ürünün **Son Fiyat Değişimi** değeri, dosyadaki `scraped_at` ile damgalanır; böylece 01.12'de taranan katalog 04.12'de içe aktarıldığında değişim 04.12 değil 01.12 görünür. `scraped_at` yoksa veya geçersizse içe aktarma zamanı kullanılır. `catalog.json` ürün satırında `scraped_at` yoksa kök `scraped_at` uygulanır. Eski bir katalog sonradan yüklenirse geçmiş kaydı tarama zamanını taşır, ancak ürünün son fiyat değişimi daha yeni bir tarihten geriye alınmaz. Stok hareketi ve dealer pricing geçmişi işlem zamanını kullanmaya devam eder.
+Önizleme, eşleşen ürünün mevcut normal/Oliz fiyatını “mevcut …” olarak gösterir; böylece “Değişmez” ile “Temizlenecek” karışmaz. Commit sonrası başarı bildiriminde kaç Oliz fiyatının temizlendiği de yazar.
+
+Fiyat geçmişi ve ürünün **Son Fiyat Değişimi** değeri, dosyadaki `scraped_at` ile damgalanır; böylece 01.12'de taranan katalog 04.12'de içe aktarıldığında değişim 04.12 değil 01.12 görünür. `scraped_at` yoksa veya geçersizse içe aktarma zamanı kullanılır. `catalog.json` ürün satırında `scraped_at` yoksa kök `scraped_at` uygulanır. Fiyat geçmişi **en son uygulanan kayıt üstte** olacak şekilde kayıt zamanına göre sıralanır; daha önce girilen manuel bir fiyat sonraki import tarafından geçersiz kılındıysa manuel kayıt geçmişte kalır, ancak son fiyat değişimi import'un `scraped_at` tarihini gösterir. Stok hareketi ve dealer pricing geçmişi işlem zamanını kullanmaya devam eder.
 
 **Madde kodu (`external_id`) eşleştirme kuralları**
 
-- Madde kodu doluysa yalnızca güncel `external_id` veya `product_external_id_history` alias'ı ile eşleşir; kod bulunamazsa satır hata verir, ada göre fallback yapılmaz.
+- Madde kodu doluysa önce güncel `external_id`, sonra `product_external_id_history` alias'ı aranır. Ürün kataloğu importunda alias da yoksa ve ad tek bir ürünle eşleşiyorsa ID değişimi kabul edilir; teklif/rezervasyon/kampanya importlarında ada göre fallback yapılmaz.
 - Madde kodu boşsa normalize ürün adıyla legacy eşleşir; aynı ad birden fazla ürüne denk gelirse madde kodu girmesi istenir. Bu satırlar sarı uyarı alır (ör. ek garanti ürünleri); ürün adı biçimi ayrıca denetlenmez.
 - Ürün kataloğu importunda yeni madde kodu, mevcut ürünün adıyla tek eşleşiyorsa `external_id` güncellenir; eski kod alias olarak saklanır. Aynı ad farklı kodla ayrı ürün olabilir.
+- Katalogda bir ürünün güncel ID'si ve eski alias ID'si **aynı anda** varsa, eski ID satırı hata verir ve atlanır; iki satırın aynı ürünü dönüşümlü güncellemesi engellenir. Eski ID tek başına geliyorsa (gerçek ID değişimi) alias ile eşleşmeye devam eder.
 - Yalnızca gerçek alan değişiklikleri "Güncellenecek" sayılır; hiçbir iş alanı değişmiyorsa satır "Değişiklik yok" olarak atlanır ve güncellenen sayısına eklenmez.
 - Teklif/rezervasyon/kampanya importları ürünün madde kodunu yalnızca çözer; ürünün güncel kodunu değiştirmez.
 

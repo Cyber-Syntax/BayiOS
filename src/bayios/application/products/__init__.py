@@ -138,6 +138,7 @@ def create_manual_product(
                     new_value=regular_price,
                     source="manual",
                     changed_at=now,
+                    recorded_at=now,
                     changed_by_name=actor.worker_name,
                     changed_by_device=actor.device_name,
                 )
@@ -152,6 +153,7 @@ def create_manual_product(
                     new_value=website_discounted_price,
                     source="manual",
                     changed_at=now,
+                    recorded_at=now,
                     changed_by_name=actor.worker_name,
                     changed_by_device=actor.device_name,
                 )
@@ -166,6 +168,7 @@ def create_manual_product(
                     new_value=cost_price,
                     source="manual",
                     changed_at=now,
+                    recorded_at=now,
                     changed_by_name=actor.worker_name,
                     changed_by_device=actor.device_name,
                 )
@@ -290,6 +293,7 @@ def update_product(
                     new_value=new_value,
                     source="manual",
                     changed_at=now,
+                    recorded_at=now,
                     changed_by_name=actor.worker_name,
                     changed_by_device=actor.device_name,
                 )

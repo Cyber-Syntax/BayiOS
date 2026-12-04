@@ -376,7 +376,12 @@ class SqlAlchemyProductRepository:
         return self._session.scalars(
             sa.select(ProductPriceHistory)
             .where(ProductPriceHistory.product_id == product_id)
-            .order_by(ProductPriceHistory.changed_at.desc())
+            # Latest applied row first: an import may carry an effective
+            # (scraped) time older than a manual row it superseded.
+            .order_by(
+                ProductPriceHistory.recorded_at.desc(),
+                ProductPriceHistory.changed_at.desc(),
+            )
         ).all()
 
     def get_stock_movements(self, product_id: uuid.UUID) -> Sequence[StockMovement]:

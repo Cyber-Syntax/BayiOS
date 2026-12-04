@@ -202,7 +202,14 @@ async def commit_import(
 
     # Redirect back to products with feedback
     return RedirectResponse(
-        url=f"/products?msg=import_success&created={result.created_count}&updated={result.updated_count}&skipped={result.skipped_count}&batch_id={result.batch_id}",
+        url=(
+            "/products?msg=import_success"
+            f"&created={result.created_count}"
+            f"&updated={result.updated_count}"
+            f"&skipped={result.skipped_count}"
+            f"&cleared={result.cleared_discount_count}"
+            f"&batch_id={result.batch_id}"
+        ),
         status_code=303,
     )
 
