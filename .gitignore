@@ -14,6 +14,7 @@
 /logs/
 /backups/
 /reports/
+/catalog_*.json
 
 # ruff
 .ruff_cache
