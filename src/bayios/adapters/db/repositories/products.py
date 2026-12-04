@@ -395,6 +395,7 @@ class SqlAlchemyProductRepository:
             .order_by(
                 ProductPriceHistory.recorded_at.desc(),
                 ProductPriceHistory.changed_at.desc(),
+                ProductPriceHistory.id.asc(),
             )
         ).all()
 

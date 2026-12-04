@@ -214,7 +214,7 @@ def session_factory() -> Iterator[sessionmaker[Session]]:
 def test_bankless_rate_and_category_limit_constraints(
     session_factory: sessionmaker[Session],
 ) -> None:
-    start, end = period_bounds(2026, 12)
+    start, end = period_bounds(2027, 2)
     with session_factory() as session:
         bank = Bank(name="Test Bank", name_normalized="test bank")
         category = ProductCategory(
@@ -223,7 +223,7 @@ def test_bankless_rate_and_category_limit_constraints(
             commission_group="other",
         )
         period = CommissionPeriod(
-            period_key="2026-12",
+            period_key="2027-02",
             valid_from=start,
             valid_until=end,
             status="active",

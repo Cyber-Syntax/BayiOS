@@ -37,7 +37,7 @@ Kullanıcıya gösterilen tüm metinler Türkçedir; teknik hata ayrıntıları 
 
 Ürün import'u fiyat ve dealer pricing değişikliklerinde geçmiş kaydı yazar; stok değişiminde `csv_update` hareketi oluşturur. Yeni ID geldiğinde ürünün `external_id` değeri güncellenir, eski ID alias olarak saklanır; boş ID mevcut değeri korur. `catalog.json` null `discounted_price` mevcut Oliz fiyatını siler.
 
-Önizleme, eşleşen ürünün mevcut normal/Oliz fiyatını “mevcut …” olarak gösterir; böylece “Değişmez” ile “Temizlenecek” karışmaz. Commit sonrası başarı bildiriminde kaç Oliz fiyatının temizlendiği de yazar.
+Önizlemede, eşleşen ürünün mevcut normal/Oliz fiyatı gelen değerle birlikte gösterilir; değişmeyen fiyatlar “Değişmez”, temizlenecek Oliz fiyatı “Temizlenecek” olarak belirtilir. Başarı bildiriminde temizlenen Oliz fiyatı sayısı yalnızca sıfırdan büyükse gösterilir.
 
 Fiyat geçmişi ve ürünün **Son Fiyat Değişimi** değeri, dosyadaki `scraped_at` ile damgalanır; böylece 01.12'de taranan katalog 04.12'de içe aktarıldığında değişim 04.12 değil 01.12 görünür. `scraped_at` yoksa veya geçersizse içe aktarma zamanı kullanılır. `catalog.json` ürün satırında `scraped_at` yoksa kök `scraped_at` uygulanır. Fiyat geçmişi **en son uygulanan kayıt üstte** olacak şekilde kayıt zamanına göre sıralanır; daha önce girilen manuel bir fiyat sonraki import tarafından geçersiz kılındıysa manuel kayıt geçmişte kalır, ancak son fiyat değişimi import'un `scraped_at` tarihini gösterir. Stok hareketi ve dealer pricing geçmişi işlem zamanını kullanmaya devam eder.
 
@@ -111,7 +111,7 @@ Fiyat geçmişi ve ürünün **Son Fiyat Değişimi** değeri, dosyadaki `scrape
 
 **Kâr Detayı:** `Teklif No, Teklif Anahtarı, Ürün Adı, Taksit, Komisyon %, Komisyon Sonrası, Kampanya Hakedişi, Oliz Hakedişi, Toplam Gelir, Maliyet, Kâr/Zarar, Kâr Marjı %`
 
-- Import yalnızca taslak teklif oluşturur/günceller. Durum, komisyon ve kâr kolonları salt okunurdur; sunucu yeniden hesaplar. Değişmeyen taslak teklifler "Değişiklik yok" olarak atlanır.
+- Excel/CSV import yalnızca taslak teklif oluşturur/günceller; `Durum`, komisyon ve kâr kolonları salt okunurdur ve sunucu tarafından yeniden hesaplanır. Değişmeyen taslak teklifler "Değişiklik yok" olarak atlanır.
 - Yeni tekliflerde `Teklif Anahtarı` satırları gruplar; mevcut taslaklar `Teklif No` ile güncellenir.
 - Kartta kanal, taksit, kart tipi zorunlu; banka isteğe bağlıdır (boşsa genel oran kullanılır). Kart ve nakit bayi indirimi ayrı kolonlardadır; boş bırakılan nakit indirimi kart indirimini kullanır.
 - `Nakit Toplam (Manuel)` / `Kart Toplam (Manuel)` boşsa otomatik hesap kullanılır; doluysa toplam, mevcut satır satış toplamlarına göre orantılı olarak satır birim fiyatlarına dağıtılır. Kuruş yuvarlama artığı kalırsa kâr özetinde manuel fark olarak gösterilir.
@@ -121,7 +121,7 @@ Fiyat geçmişi ve ürünün **Son Fiyat Değişimi** değeri, dosyadaki `scrape
 
 `schema_version` 1.0, `offers[]`. Her teklifte müşteri, tarih, durum, ödeme/kanal/banka/taksit/kart tipi, indirimler, nakit/kart/seçili toplamlar, manuel toplamlar, not ve `items[]` bulunur. `items[]`: `product_id` (önce scraper ID/alias, sonra iç UUID; ID doluysa bulunamazsa satır hata verir — ada göre fallback yapılmaz; ID boşsa adla eşleşir), `product_name`, `quantity`, `campaign_id` (opsiyonel; dışa aktarımda doldurulur), `campaign_name`, `unit_price_cash`, `unit_price_card`.
 
-- Import önce `offer_number` ile eşleşir; yalnızca taslak teklif güncellenir. Yeni tekliflerde durum, geçerli geçişlerle (taslak → sunuldu → kabul) geri yüklenir.
+- JSON import önce `offer_number` ile eşleşir; yalnızca taslak teklif güncellenir. JSON'daki `status`, yeni tekliflerde ve izin verilen taslak durum geçişlerinde uygulanır (taslak → sunuldu → kabul); Excel/CSV'deki durum alanı ise salt okunurdur.
 - Aynı taslak teklif değişmeden tekrar yüklenirse satır "Değişiklik yok" olarak atlanır; güncellenen sayısına eklenmez. `campaign_id` dışa aktarımda yazılır ve geri yüklemede aynı kampanyayı eşler.
 - Ürün ID'si doluysa yalnızca ID/alias ile eşleşir; bulunamazsa satır hata verir (ada göre fallback yapılmaz). ID boşsa adla eşleşir; o da bulunamazsa satır hata verir.
 - JSON import/export, CSV/Excel'e alternatif değil; ikisi de desteklenir.

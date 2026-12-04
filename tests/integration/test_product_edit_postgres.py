@@ -78,7 +78,7 @@ def test_price_history_orders_by_recorded_at_not_changed_at(
         session.add_all(
             [
                 ProductPriceHistory(
-                    id=uuid.uuid4(),
+                    id=uuid.UUID(int=3),
                     product_id=product_id,
                     field_name="regular_price",
                     old_value=Decimal("100.00"),
@@ -88,12 +88,22 @@ def test_price_history_orders_by_recorded_at_not_changed_at(
                     recorded_at=datetime(2026, 12, 4, 18, 1, tzinfo=UTC),
                 ),
                 ProductPriceHistory(
-                    id=uuid.uuid4(),
+                    id=uuid.UUID(int=1),
                     product_id=product_id,
                     field_name="regular_price",
                     old_value=Decimal("90.00"),
                     new_value=Decimal("80.00"),
                     source="scraper_import",
+                    changed_at=datetime(2026, 12, 1, 14, 42, tzinfo=UTC),
+                    recorded_at=datetime(2026, 12, 4, 18, 3, tzinfo=UTC),
+                ),
+                ProductPriceHistory(
+                    id=uuid.UUID(int=2),
+                    product_id=product_id,
+                    field_name="regular_price",
+                    old_value=Decimal("80.00"),
+                    new_value=Decimal("70.00"),
+                    source="other",
                     changed_at=datetime(2026, 12, 1, 14, 42, tzinfo=UTC),
                     recorded_at=datetime(2026, 12, 4, 18, 3, tzinfo=UTC),
                 ),
@@ -104,7 +114,7 @@ def test_price_history_orders_by_recorded_at_not_changed_at(
         rows = SqlAlchemyProductRepository(session).get_price_history(product_id)
 
         # The import was applied last even though its effective date is older.
-        assert [row.source for row in rows] == ["scraper_import", "manual"]
+        assert [row.source for row in rows] == ["scraper_import", "other", "manual"]
         assert rows[0].changed_at == datetime(
             2026, 12, 1, 14, 42, tzinfo=UTC
         )

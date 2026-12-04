@@ -161,6 +161,17 @@ class ProductPriceHistory(Base):
         sa.Index(
             "ix_product_price_history_product_id_changed_at", "product_id", "changed_at"
         ),
+        sa.Index(
+            "ix_product_price_history_product_recorded_changed_at",
+            "product_id",
+            "recorded_at",
+            "changed_at",
+        ),
+        sa.Index(
+            "ix_product_price_history_import_batch_changed_at",
+            "import_batch_id",
+            "changed_at",
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()

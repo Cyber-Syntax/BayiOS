@@ -1554,6 +1554,41 @@ def test_import_preview_shows_existing_prices_when_catalog_clears_oliz(
     assert product.website_discounted_price is None
 
 
+def test_import_preview_compares_incoming_and_existing_prices(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    catalog = {
+        "schema_version": "1.0",
+        "products": [
+            {
+                "id": "",
+                "product_name": product.name,
+                "category": "",
+                "price": 40000,
+                "discounted_price": 35000,
+                "currency": "TRY",
+                "source_url": "https://example.test/current",
+                "features": [],
+                "specifications": [],
+                "kind": "product",
+            }
+        ],
+    }
+    content = json.dumps(catalog, ensure_ascii=False).encode("utf-8")
+
+    preview = client.post(
+        "/imports/products/preview",
+        files={"file": ("catalog.json", content, "application/json")},
+    )
+
+    assert preview.status_code == 200
+    assert "40.000,00 TL" in preview.text
+    assert "Mevcut 38.099,00 TL" in preview.text
+    assert "35.000,00 TL" in preview.text
+    assert "Mevcut 34.099,00 TL" in preview.text
+
+
 
 def test_product_detail_shows_scraper_id_kind_and_details(
     client: TestClient, fake_uow: FakeUnitOfWork
