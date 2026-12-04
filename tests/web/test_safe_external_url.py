@@ -28,3 +28,5 @@ def test_normalize_source_url_matches_filter_behavior() -> None:
     assert normalize_source_url(None) is None
     assert normalize_source_url("http://[") is None
     assert safe_external_url("http://[foo") is None
+    assert normalize_source_url("http://example.com:bad") is None
+    assert safe_external_url("http://example.com:65536") is None

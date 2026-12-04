@@ -109,9 +109,9 @@ class FakeProductRepository:
             known = [p for p in results if p.last_price_changed_at is not None]
             unknown = sorted(
                 (p for p in results if p.last_price_changed_at is None),
-                key=lambda p: p.name,
+                key=lambda p: (p.name, p.id.int),
             )
-            known.sort(key=lambda p: p.name)
+            known.sort(key=lambda p: (p.name, p.id.int))
             known.sort(
                 key=lambda p: p.last_price_changed_at,
                 reverse=sort == "price_changed_desc",

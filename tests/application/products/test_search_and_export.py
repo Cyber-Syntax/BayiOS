@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -201,6 +202,29 @@ def test_export_products_fetches_all_search_pages() -> None:
     exported = export_products_csv(uow).decode("utf-8-sig")
 
     assert len(exported.splitlines()) == 10_002
+
+
+def test_fake_search_uses_id_to_break_price_sort_ties() -> None:
+    uow = FakeUnitOfWork()
+    changed_at = datetime(2026, 12, 1, tzinfo=UTC)
+    for product_id in (uuid.UUID(int=2), uuid.UUID(int=1)):
+        uow.products.add(
+            Product(
+                id=product_id,
+                name="Ürün",
+                name_normalized="ürün",
+                regular_price=Decimal("100.00"),
+                physical_stock=1,
+                last_price_changed_at=changed_at,
+            )
+        )
+
+    products, _total = uow.products.search(sort="price_changed_asc")
+
+    assert [product.id for product in products] == [
+        uuid.UUID(int=1),
+        uuid.UUID(int=2),
+    ]
 
 
 def test_create_manual_product_creates_history_and_movements() -> None:

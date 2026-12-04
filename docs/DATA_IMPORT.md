@@ -107,7 +107,7 @@ Fiyat geçmişi ve ürünün **Son Fiyat Değişimi** değeri, dosyadaki `scrape
 
 **Teklifler sayfası:** `Teklif No, Teklif Anahtarı, Müşteri Adı, Telefon, Oluşturma Tarihi, Durum, Ödeme Türü, Kanal, Banka, Taksit, Kart Tipi, Kart Bayi İndirimi %, Nakit Bayi İndirimi %, Komisyon Dönemi, Komisyon %, Nakit Toplam, Kart Toplam, Seçili Toplam, Nakit Toplam (Manuel), Kart Toplam (Manuel), Not, Rezervasyon No, Oluşturan, Ürünler`
 
-**Teklif Satırları:** `Teklif No, Teklif Anahtarı, Sıra, Ürün ID, Ürün Adı, Adet, Normal Fiyat, Oliz Fiyatı, Maliyet, Kampanya, Hediye Durumu, Fiyat Tabanı, Önerilen Nakit, Önerilen Kart, Nakit Birim Fiyat, Kart Birim Fiyat, Satır Toplam Nakit, Satır Toplam Kart, Uyarı`
+**Teklif Satırları:** `Teklif No, Teklif Anahtarı, Sıra, Ürün ID, Ürün Adı, Adet, Normal Fiyat, Oliz Fiyatı, Maliyet, Kampanya, Hediye Durumu, Hediye Ürün, Fiyat Tabanı, Önerilen Nakit, Önerilen Kart, Nakit Birim Fiyat, Kart Birim Fiyat, Satır Toplam Nakit, Satır Toplam Kart, Uyarı`
 
 **Kâr Detayı:** `Teklif No, Teklif Anahtarı, Ürün Adı, Taksit, Komisyon %, Komisyon Sonrası, Kampanya Hakedişi, Oliz Hakedişi, Toplam Gelir, Maliyet, Kâr/Zarar, Kâr Marjı %`
 

@@ -15,12 +15,14 @@ def normalize_http_url(value: str | None) -> str | None:
     try:
         parts = urlsplit(url)
         hostname = parts.hostname
+        port = parts.port
     except (TypeError, ValueError):
         return None
     if (
         parts.scheme.casefold() in _ALLOWED_SCHEMES
         and parts.netloc
         and hostname
+        and (port is None or 0 <= port <= 65_535)
     ):
         return url
     return None
