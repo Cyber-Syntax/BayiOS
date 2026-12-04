@@ -29,6 +29,7 @@ class ProductRepository(Protocol):
         price_changed_since: datetime | None = None,
         stock_status: str | None = None,
         sort: str | None = None,
+        after: tuple[str, uuid.UUID] | None = None,
     ) -> tuple[Sequence[Product], int]: ...
 
     def get_by_id(self, product_id: uuid.UUID) -> Product | None: ...

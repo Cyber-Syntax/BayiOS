@@ -628,9 +628,9 @@ def _product_export_rows(
     with uow:
         products = []
         page_size = 1_000
-        offset = 0
+        after = None
         while True:
-            page, total = uow.products.search(
+            page, _total = uow.products.search(
                 query=query,
                 category_id=category_id,
                 include_archived=include_archived,
@@ -638,12 +638,13 @@ def _product_export_rows(
                 price_changed_since=price_changed_since,
                 stock_status=stock_status,
                 limit=page_size,
-                offset=offset,
+                after=after,
             )
             products.extend(page)
-            offset += len(page)
-            if offset >= total or not page:
+            if not page:
                 break
+            last_product = page[-1]
+            after = (last_product.name, last_product.id)
         category_names = {c.id: c.name for c in uow.products.get_categories()}
         pricing = uow.dealer_pricing.get_many([product.id for product in products])
         campaigns, _ = uow.campaigns.list(

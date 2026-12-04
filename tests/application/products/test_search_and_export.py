@@ -187,22 +187,16 @@ def test_export_products_csv_and_xlsx() -> None:
 
 def test_export_products_fetches_all_search_pages() -> None:
     uow = FakeUnitOfWork()
-    product = Product(
-        id=uuid.uuid4(),
-        name="Ürün",
-        name_normalized="ürün",
-        regular_price=Decimal("100.00"),
-        physical_stock=1,
-    )
-    uow.products.add(product)
-    all_products = [product] * 10_001
-
-    def paged_search(**kwargs: object) -> tuple[list[Product], int]:
-        limit = int(kwargs["limit"])
-        offset = int(kwargs["offset"])
-        return all_products[offset : offset + limit], len(all_products)
-
-    uow.products.search = paged_search  # type: ignore[method-assign]
+    for _ in range(10_001):
+        uow.products.add(
+            Product(
+                id=uuid.uuid4(),
+                name="Ürün",
+                name_normalized="ürün",
+                regular_price=Decimal("100.00"),
+                physical_stock=1,
+            )
+        )
 
     exported = export_products_csv(uow).decode("utf-8-sig")
 

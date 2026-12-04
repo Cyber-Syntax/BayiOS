@@ -3,6 +3,8 @@ from __future__ import annotations
 import io
 import uuid
 from decimal import Decimal
+from types import TracebackType
+from typing import Self
 
 from openpyxl import load_workbook
 
@@ -22,6 +24,33 @@ from bayios.application.offers.io import export_offers_xlsx, offer_import_templa
 from bayios.domain.commissions import CardType, PaymentChannel
 from bayios.domain.offers import PaymentType
 from tests.fakes import FakeUnitOfWork
+
+
+class NonReentrantFakeUnitOfWork(FakeUnitOfWork):
+    def __init__(self) -> None:
+        super().__init__()
+        self._active = False
+
+    def __enter__(self) -> Self:
+        if self._active:
+            raise RuntimeError("UnitOfWork is already active")
+        self._active = True
+        try:
+            return super().__enter__()
+        except BaseException:
+            self._active = False
+            raise
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        try:
+            super().__exit__(exc_type, exc, tb)
+        finally:
+            self._active = False
 
 
 def _card_offer_without_bank() -> tuple[FakeUnitOfWork, uuid.UUID]:
@@ -216,6 +245,38 @@ def test_offer_import_replay_does_not_parse_retried_upload() -> None:
     )
 
     assert replay == first
+
+
+def test_offer_import_does_not_nest_unit_of_work() -> None:
+    uow = NonReentrantFakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="Buzdolabı",
+        name_normalized="buzdolabı",
+        regular_price=Decimal("10000.00"),
+        physical_stock=1,
+    )
+    uow.products.add(product)
+    create_offer(
+        uow,
+        OfferInput(
+            customer_name="Ayşe",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+        ),
+    )
+
+    result = commit_offer_import(
+        uow,
+        file_name="teklif.xlsx",
+        file_type="xlsx",
+        source=export_offers_xlsx(uow),
+        decisions={},
+    )
+
+    assert result.skipped_count == 1
 
 
 def test_offer_import_template_round_trip_reads_gift_column() -> None:

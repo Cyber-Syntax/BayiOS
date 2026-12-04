@@ -61,6 +61,7 @@ class FakeProductRepository:
         price_changed_since=None,
         stock_status: str | None = None,
         sort: str | None = None,
+        after: tuple[str, uuid.UUID] | None = None,
     ) -> tuple[Sequence[Product], int]:
         results = list(self.products.values())
         if only_archived:
@@ -97,7 +98,14 @@ class FakeProductRepository:
         elif stock_status == "negative":
             results = [p for p in results if p.physical_stock < 0]
 
-        if sort in {"price_changed_desc", "price_changed_asc"}:
+        if after is not None:
+            results = [
+                p
+                for p in results
+                if (p.name, p.id.int) > (after[0], after[1].int)
+            ]
+            results.sort(key=lambda p: (p.name, p.id.int))
+        elif sort in {"price_changed_desc", "price_changed_asc"}:
             known = [p for p in results if p.last_price_changed_at is not None]
             unknown = sorted(
                 (p for p in results if p.last_price_changed_at is None),
@@ -110,7 +118,7 @@ class FakeProductRepository:
             )
             results = known + unknown
         else:
-            results.sort(key=lambda p: p.name)
+            results.sort(key=lambda p: (p.name, p.id.int))
         total = len(results)
         return results[offset : offset + limit], total
 

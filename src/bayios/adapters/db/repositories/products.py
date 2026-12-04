@@ -34,6 +34,7 @@ class SqlAlchemyProductRepository:
         price_changed_since: datetime | None = None,
         stock_status: str | None = None,
         sort: str | None = None,
+        after: tuple[str, uuid.UUID] | None = None,
     ) -> tuple[Sequence[Product], int]:
         stmt = sa.select(Product)
         count_stmt = sa.select(sa.func.count(Product.id))
@@ -77,18 +78,31 @@ class SqlAlchemyProductRepository:
             stmt = stmt.where(Product.physical_stock < 0)
             count_stmt = count_stmt.where(Product.physical_stock < 0)
 
-        if sort == "price_changed_asc":
+        if after is not None:
+            stmt = stmt.where(
+                sa.or_(
+                    Product.name > after[0],
+                    sa.and_(
+                        Product.name == after[0],
+                        Product.id > after[1],
+                    ),
+                )
+            )
+            order_by = (Product.name, Product.id)
+        elif sort == "price_changed_asc":
             order_by = (
                 Product.last_price_changed_at.asc().nulls_last(),
                 Product.name,
+                Product.id,
             )
         elif sort == "price_changed_desc":
             order_by = (
                 Product.last_price_changed_at.desc().nulls_last(),
                 Product.name,
+                Product.id,
             )
         else:
-            order_by = (Product.name,)
+            order_by = (Product.name, Product.id)
 
         total_count = self._session.scalar(count_stmt) or 0
         products = self._session.scalars(
