@@ -1,0 +1,39 @@
+name: Technical task
+description: Propose investigation, technical analysis, or architectural exploration.
+title: "Research: "
+body:
+  - type: markdown
+    attributes:
+      value: Select the **Research** issue type before submitting.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question or objective
+      description: State what must be investigated and why.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Technical context
+      description: Include current behavior, relevant modules, constraints, and available evidence.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Expected research output
+      description: Define the decision, analysis, or documented result needed.
+      placeholder: |
+        - [ ] Findings documented
+        - [ ] Options and trade-offs compared
+        - [ ] Recommendation recorded
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and risks
+      description: Note assumptions, dependencies, and risks to investigate.
+    validations:
+      required: false

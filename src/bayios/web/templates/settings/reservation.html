@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Rezervasyon · Ayarlar{% endblock %}
+{% block content %}
+{% if msg == 'updated' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Rezervasyon hatırlatma süresi güncellendi.</span></div>
+{% elif msg and msg.startswith('error:') %}
+<div class="alert alert-danger"><span><strong>İşlem yapılamadı:</strong> {{ msg[6:] }}</span></div>
+{% endif %}
+
+<div class="page-header">
+  <div class="page-heading">
+    <h1>Ayarlar</h1>
+    <p class="page-subtitle">Rezervasyon hatırlatma süresi</p>
+  </div>
+</div>
+<div class="tabs" role="tablist" aria-label="Ayar bölümleri">
+  <a class="tab" href="/settings/banks">Bankalar</a>
+  <a class="tab" href="/settings/categories">Kategoriler</a>
+  <a class="tab active" href="/settings/reservation" aria-current="page">Rezervasyon</a>
+</div>
+
+<div class="card" style="padding: 1rem; max-width: 36rem;">
+  <h2 style="margin: 0 0 .75rem; font-size: 1.1rem;">Hatırlatma Süresi</h2>
+  <p class="muted small" style="margin-top: 0;">
+    Yeni rezervasyonlarda ve rezervasyon tarihi değiştirildiğinde kullanılır.
+    Mevcut rezervasyonların hatırlatma tarihi değişmez.
+  </p>
+  <form method="post" action="/settings/reservation">
+    <div class="form-group">
+      <label for="reminder-months">Varsayılan hatırlatma süresi (ay)</label>
+      <input type="number" id="reminder-months" name="reminder_months" class="form-control"
+             min="1" max="60" value="{{ settings.reminder_months }}" required inputmode="numeric">
+      <small class="muted small">1 ile 60 ay arasında; varsayılan 13 ay.</small>
+    </div>
+    <div class="modal-actions">
+      <button type="submit" class="btn btn-primary">Kaydet</button>
+    </div>
+  </form>
+  {% if settings.updated_at %}
+  <p class="muted small" style="margin: 1rem 0 0;">
+    Son güncelleme: {{ settings.updated_at | tr_datetime }}
+    {% if settings.updated_by_name %} · {{ settings.updated_by_name }}{% endif %}
+  </p>
+  {% endif %}
+</div>
+{% endblock %}

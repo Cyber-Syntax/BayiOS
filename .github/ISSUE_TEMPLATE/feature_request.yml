@@ -1,0 +1,37 @@
+name: Feature request
+description: Propose necessary functionality or capability.
+title: "Feat: "
+body:
+  - type: markdown
+    attributes:
+      value: Select the **Feat** issue type before submitting.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need
+      description: Explain the user need and current limitation.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Proposed outcome
+      description: Describe the capability without prescribing unnecessary implementation details.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable conditions for completion.
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: technical-context
+    attributes:
+      label: Relevant technical context
+      description: Include affected modules, data formats, constraints, and dependencies.
+    validations:
+      required: false

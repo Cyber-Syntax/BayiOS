@@ -1,0 +1,37 @@
+name: Improvement
+description: Suggest an optional enhancement that is not required for stable v1.0.
+title: "Good-to-have: "
+body:
+  - type: markdown
+    attributes:
+      value: Select the **Good-to-have** issue type before submitting.
+  - type: textarea
+    id: improvement
+    attributes:
+      label: Improvement
+      description: Describe the optional enhancement.
+    validations:
+      required: true
+  - type: textarea
+    id: value
+    attributes:
+      label: User value
+      description: Explain who benefits and how.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable conditions for completion.
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Technical context
+      description: Add relevant module, constraints, or design references.
+    validations:
+      required: false
