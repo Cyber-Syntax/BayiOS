@@ -2,7 +2,7 @@
 {% from "_icons.html" import icon %}
 {% block title %}{% if mode == 'edit' %}Kampanya Düzenle{% else %}Yeni Kampanya{% endif %}{% endblock %}
 {% block content %}
-<div x-data='{ ...campaignBuilder({{ selected_products | tojson }}, {{ selected_categories | tojson }}, {{ category_options | tojson }}), discountType: {{ values.discount_type | tojson }}, campaignType: {{ values.campaign_type | tojson }} }'>
+<div x-data='{ ...campaignBuilder({{ selected_products | tojson }}, {{ selected_categories | tojson }}, {{ category_options | tojson }}, {{ dict(relation_type_options) | tojson }}), discountType: {{ values.discount_type | tojson }}, campaignType: {{ values.campaign_type | tojson }} }'>
   <div class="page-header">
     <div class="page-heading">
       <a class="breadcrumb" href="/campaigns">{{ icon("arrow-left", "icon icon-sm") }} Kampanyalar</a>
@@ -15,7 +15,10 @@
   <div class="alert alert-danger"><span><strong>Kaydedilemedi:</strong> {{ error }}</span></div>
   {% endif %}
 
-  <form method="post" action="{% if mode == 'edit' %}/campaigns/{{ campaign_id }}/edit{% else %}/campaigns{% endif %}">
+  <form method="post" action="{% if mode == 'edit' %}/campaigns/{{ campaign_id }}/edit{% else %}/campaigns{% endif %}"
+        @submit="$refs.productsJson.value = JSON.stringify(products)">
+    <input type="hidden" name="products_json" x-ref="productsJson"
+           :value="JSON.stringify(products)">
     <div class="card" style="padding: 1rem; margin-bottom: 1rem;">
       <h2 style="margin: 0 0 .75rem; font-size: 1.1rem;">Kampanya Bilgileri</h2>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem;">
@@ -192,37 +195,62 @@
 
       <div style="margin-top: .75rem; display: grid; gap: .5rem;">
         <template x-for="(product, index) in products" :key="product.key">
-          <div style="display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .5rem; border: 1px solid var(--border, #e5e7eb); border-radius: .5rem;">
-            <input type="hidden" name="product_id" :value="product.product_id">
-            <span style="flex: 1 1 12rem; font-weight: 500;" x-text="product.product_name"></span>
-            <select name="relation_type" class="form-control" style="max-width: 11rem;" x-model="product.relation_type">
-              {% for value, label in relation_type_options %}
-              <option value="{{ value }}">{{ label }}</option>
-              {% endfor %}
-            </select>
-            <input type="number" name="quantity_required" class="form-control" style="max-width: 7rem;"
-                   min="1" placeholder="Adet (ops.)" x-model="product.quantity_required">
-            <select name="product_discount_type" class="form-control" style="max-width: 10rem;" x-model="product.discount_type">
-              <option value="">Varsayılan indirim</option>
-              {% for value, label in discount_type_options %}
-              <option value="{{ value }}">{{ label }}</option>
-              {% endfor %}
-            </select>
-            <input type="text" name="product_discount_value" class="form-control" style="max-width: 7rem;"
-                   placeholder="Değer" x-model="product.discount_value" x-show="product.discount_type">
-            <select name="product_base_price_type" class="form-control" style="max-width: 10rem;" x-model="product.base_price_type">
-              <option value="">Varsayılan taban</option>
-              {% for value, label in base_price_options %}
-              <option value="{{ value }}">{{ label }}</option>
-              {% endfor %}
-            </select>
-            <select name="product_applies_per_unit" class="form-control" style="max-width: 10rem;" x-model="product.applies_per_unit">
-              <option value="1">Adet başına</option>
-              <option value="0">Sepette bir kez</option>
-            </select>
-            <input type="text" name="product_gift_price" class="form-control" style="max-width: 8rem;"
-                   placeholder="Hediye fiyatı" x-model="product.gift_price">
-            <button type="button" class="btn btn-sm btn-danger" @click="removeProduct(index)">Çıkar</button>
+          <div>
+            <template x-if="product.compact">
+              <div class="product-row-compact">
+                <span class="product-row-name">
+                  <span x-text="product.product_name"></span>
+                  <small class="muted mono" x-show="product.external_id" x-text="product.external_id"></small>
+                </span>
+                <span class="badge badge-neutral" x-text="relationLabel(product.relation_type)"></span>
+                <span class="badge badge-info" x-show="product.discount_type"
+                      x-text="discountLabel(product.discount_type, product.discount_value)"></span>
+                <span class="muted" x-show="product.quantity_required"
+                      x-text="product.quantity_required + ' adet'"></span>
+                <button type="button" class="btn btn-sm" @click="product.compact = false">Düzenle</button>
+                <button type="button" class="btn btn-sm btn-danger" @click="removeProduct(index)">Çıkar</button>
+              </div>
+            </template>
+            <template x-if="!product.compact">
+              <div style="display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .5rem; border: 1px solid var(--border, #e5e7eb); border-radius: .5rem;">
+                <input type="hidden" name="product_id" :value="product.product_id">
+                <span style="flex: 1 1 12rem; font-weight: 500;">
+                  <span x-text="product.product_name"></span>
+                  <small class="muted mono" style="display: block; font-weight: 400;"
+                         x-show="product.external_id" x-text="product.external_id"></small>
+                </span>
+                <select name="relation_type" class="form-control" style="max-width: 11rem;" x-model="product.relation_type">
+                  {% for value, label in relation_type_options %}
+                  <option value="{{ value }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <input type="number" name="quantity_required" class="form-control" style="max-width: 7rem;"
+                       min="1" placeholder="Adet (ops.)" x-model="product.quantity_required">
+                <select name="product_discount_type" class="form-control" style="max-width: 10rem;" x-model="product.discount_type">
+                  <option value="">Varsayılan indirim</option>
+                  {% for value, label in discount_type_options %}
+                  <option value="{{ value }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <input type="text" name="product_discount_value" class="form-control" style="max-width: 7rem;"
+                       placeholder="Değer" x-model="product.discount_value" x-show="product.discount_type">
+                <select name="product_base_price_type" class="form-control" style="max-width: 10rem;" x-model="product.base_price_type">
+                  <option value="">Varsayılan taban</option>
+                  {% for value, label in base_price_options %}
+                  <option value="{{ value }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <select name="product_applies_per_unit" class="form-control" style="max-width: 10rem;" x-model="product.applies_per_unit">
+                  <option value="1">Adet başına</option>
+                  <option value="0">Sepette bir kez</option>
+                </select>
+                <input type="text" name="product_gift_price" class="form-control" style="max-width: 8rem;"
+                       placeholder="Hediye fiyatı" x-model="product.gift_price">
+                <button type="button" class="btn btn-sm btn-danger" @click="removeProduct(index)">Çıkar</button>
+                <button type="button" class="btn btn-sm" x-show="product.bulkAdded"
+                        @click="product.compact = true">Daralt</button>
+              </div>
+            </template>
           </div>
         </template>
         <p class="muted" x-show="products.length === 0" style="margin: 0;">Henüz ürün eklenmedi. Aşağıdan ürün arayıp ekleyin.</p>
@@ -285,6 +313,131 @@
 
     <div class="card" style="padding: 1rem; margin-bottom: 1rem;">
       <h2 style="margin: 0 0 .5rem; font-size: 1.1rem;">Ürün Ekle</h2>
+
+      <div class="bulk-paste">
+        <div class="bulk-paste-heading">
+          <strong>Toplu ürün yapıştır</strong>
+          <span class="muted">Her satıra bir ürün ID'si yapıştırın.</span>
+        </div>
+        <div class="bulk-paste-controls">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="bulk-relation">İlişki türü</label>
+            <select id="bulk-relation" class="form-control" x-model="pasteRelation">
+              {% for value, label in relation_type_options %}
+              <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="bulk-quantity">Gerekli adet (opsiyonel)</label>
+            <input type="number" id="bulk-quantity" class="form-control" min="1"
+                   x-model="pasteQuantity" placeholder="Tümü">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="bulk-discount-type">Satır indirimi</label>
+            <select id="bulk-discount-type" class="form-control" x-model="pasteDiscountType">
+              <option value="">Varsayılan indirim</option>
+              {% for value, label in discount_type_options %}
+              <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="bulk-discount-value">Değer</label>
+            <input type="text" id="bulk-discount-value" class="form-control"
+                   inputmode="decimal" x-model="pasteDiscountValue"
+                   :disabled="!['percent', 'fixed_amount', 'special_price'].includes(pasteDiscountType)"
+                   placeholder="örn: 25 veya 500">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="bulk-base-price">Taban fiyat</label>
+            <select id="bulk-base-price" class="form-control" x-model="pasteBasePriceType"
+                    :disabled="!['percent', 'fixed_amount', 'special_price'].includes(pasteDiscountType)">
+              <option value="">Varsayılan taban</option>
+              {% for value, label in base_price_options %}
+              <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="bulk-applies">Uygulama</label>
+            <select id="bulk-applies" class="form-control" x-model="pasteAppliesPerUnit"
+                    :disabled="!['percent', 'fixed_amount', 'special_price'].includes(pasteDiscountType)">
+              <option value="1">Adet başına</option>
+              <option value="0">Sepette bir kez</option>
+            </select>
+          </div>
+        </div>
+        <small class="muted">Seçilen satır indirimi bu partide eklenen tüm ürünlere uygulanır.</small>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="bulk-codes">Ürün ID'leri</label>
+          <textarea id="bulk-codes" class="form-control mono" rows="5"
+                    x-model="pasteText"
+                    placeholder="1234567890&#10;9876543210"></textarea>
+          <small class="muted">Excel'de ID sütununu kopyalayıp buraya bırakın. Ürün adı değil, ID yapıştırın; her satır bir ürün olur.</small>
+        </div>
+        <div class="bulk-paste-actions">
+          <button type="button" class="btn btn-primary" @click="previewPaste()"
+                  :disabled="pasteLoading"
+                  x-text="pasteLoading ? 'Önizleniyor…' : 'Önizle'"></button>
+          <button type="button" class="btn" x-show="pastePreview" @click="cancelPaste()">Vazgeç</button>
+        </div>
+        <p class="alert alert-danger" x-show="pasteError" x-text="pasteError" style="margin: 0;"></p>
+        <p class="alert alert-success" x-show="pasteSummary" x-text="pasteSummary" style="margin: 0;"></p>
+        <template x-if="pastePreview">
+          <div class="bulk-preview">
+            <p class="muted" style="margin: 0;" aria-live="polite" x-text="pastePreview.summary"></p>
+            <p class="muted" style="margin: 0;"
+               x-show="pasteDiscountType && (pasteDiscountValue || ['gift', 'info_only'].includes(pasteDiscountType))"
+               x-text="'Eklenecek satır indirimi: ' + discountLabel(pasteDiscountType, pasteDiscountValue)"></p>
+            <p class="muted" style="margin: 0;" x-show="pastePreview.items.length === 0">Eşleşen ürün yok.</p>
+            <div class="bulk-preview-list" x-show="pastePreview.items.length > 0">
+              <template x-for="item in pastePreview.items" :key="item.product_id + '-' + item.line_number">
+                <div class="bulk-preview-row">
+                  <span class="mono" x-text="item.input_code"></span>
+                  <span x-text="item.product_name"></span>
+                  <span class="bulk-preview-status">
+                    <span class="badge badge-neutral" x-show="item.already">Zaten listede</span>
+                    <span class="badge badge-warning" x-show="item.is_archived && !item.already">Arşivde</span>
+                    <span class="badge badge-info" x-show="item.matched_via === 'history' && !item.already">Eski ID</span>
+                    <span class="badge badge-success" x-show="!item.already && !item.is_archived">Yeni</span>
+                  </span>
+                </div>
+              </template>
+            </div>
+            <div class="bulk-preview-missing" x-show="pastePreview.missing.length > 0">
+              <strong>Bulunamayan ID'ler</strong>
+              <div class="bulk-missing-list">
+                <template x-for="line in pastePreview.missing" :key="'missing-' + line.line_number">
+                  <span class="bulk-missing-item mono">
+                    <span class="muted" x-text="line.line_number + '.'"></span>
+                    <span x-text="line.code"></span>
+                  </span>
+                </template>
+              </div>
+            </div>
+            <div class="bulk-preview-missing" x-show="pastePreview.duplicate_lines.length > 0">
+              <strong>Tekrar eden satırlar</strong>
+              <div class="bulk-missing-list">
+                <template x-for="line in pastePreview.duplicate_lines" :key="'duplicate-' + line.line_number">
+                  <span class="bulk-missing-item mono">
+                    <span class="muted" x-text="line.line_number + '.'"></span>
+                    <span x-text="line.code"></span>
+                  </span>
+                </template>
+              </div>
+            </div>
+            <div class="bulk-paste-actions">
+              <button type="button" class="btn btn-primary" @click="applyPaste()"
+                      :disabled="pastePreview.newCount === 0">
+                Ürünleri Ekle (<span x-text="pastePreview.newCount"></span>)
+              </button>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <h3 style="margin: 1.25rem 0 .5rem; font-size: 1rem;">Tekli ürün ekle</h3>
       <input type="search" name="q" class="form-control" placeholder="Ürün adı ile ara"
              autocomplete="off"
              hx-get="/campaigns/picker"
@@ -308,9 +461,10 @@
 </div>
 
 <script>
-  function campaignBuilder(initialProducts, initialCategories, allCategories) {
+  function campaignBuilder(initialProducts, initialCategories, allCategories, relationLabels) {
     const normalizeProduct = (product, index) => ({
       product_id: product.product_id || '',
+      external_id: product.external_id || '',
       category_id: product.category_id || '',
       product_name: product.product_name,
       relation_type: product.relation_type || 'related',
@@ -323,16 +477,185 @@
       key: `${product.product_id || product.category_id || product.product_name}-${index}`,
     });
     return {
-      products: initialProducts.map(normalizeProduct),
+      products: initialProducts.map((product, index) => ({
+        ...normalizeProduct(product, index),
+        compact: initialProducts.length > 200,
+        bulkAdded: false,
+      })),
       selectedCategories: initialCategories.map(normalizeProduct),
       allCategories: allCategories,
+      allRelationLabels: relationLabels,
       categoryToAdd: '',
-      addProduct(id, name) {
+      relationLabel(value) {
+        return this.allRelationLabels[value] || value;
+      },
+      formatNumber(value) {
+        const normalized = String(value ?? '').replace(',', '.');
+        const number = Number(normalized);
+        if (!Number.isFinite(number)) {
+          return String(value ?? '');
+        }
+        return new Intl.NumberFormat('tr-TR', {
+          maximumFractionDigits: 2,
+        }).format(number);
+      },
+      discountLabel(type, value) {
+        if (!type) {
+          return '';
+        }
+        if (type === 'percent') {
+          return this.formatNumber(value) + ' %';
+        }
+        if (type === 'fixed_amount') {
+          return this.formatNumber(value) + ' TL indirim';
+        }
+        if (type === 'special_price') {
+          return this.formatNumber(value) + ' TL özel';
+        }
+        if (type === 'gift') {
+          return 'Hediye';
+        }
+        if (type === 'info_only') {
+          return 'Bilgi';
+        }
+        return type;
+      },
+      pasteText: '',
+      pasteRelation: 'related',
+      pasteQuantity: '',
+      pasteDiscountType: '',
+      pasteDiscountValue: '',
+      pasteBasePriceType: '',
+      pasteAppliesPerUnit: '1',
+      pastePreview: null,
+      pasteLoading: false,
+      pasteError: '',
+      pasteSummary: '',
+      async previewPaste() {
+        const text = this.pasteText.trim();
+        this.pasteError = '';
+        this.pasteSummary = '';
+        if (!text) {
+          this.pasteError = "En az bir ürün ID'si girin.";
+          return;
+        }
+        this.pasteLoading = true;
+        this.pastePreview = null;
+        try {
+          const response = await fetch('/campaigns/products/resolve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ codes: this.pasteText }),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            this.pasteError = typeof data.detail === 'string'
+              ? data.detail
+              : 'Önizleme alınamadı.';
+            return;
+          }
+          const existing = new Set(this.products.map((product) => product.product_id));
+          const items = data.items.map((item) => ({
+            ...item,
+            already: existing.has(item.product_id),
+          }));
+          const alreadyCount = items.filter((item) => item.already).length;
+          const newCount = items.length - alreadyCount;
+          this.pastePreview = {
+            ...data,
+            items: items,
+            newCount: newCount,
+            summary: data.input_count + ' satır okundu · ' +
+              items.length + ' ürün bulundu · ' +
+              data.missing.length + ' ID bulunamadı · ' +
+              alreadyCount + ' zaten listede · ' +
+              data.duplicate_lines.length + ' tekrar',
+          };
+        } catch (error) {
+          this.pasteError = 'Önizleme alınamadı.';
+        } finally {
+          this.pasteLoading = false;
+        }
+      },
+      applyPaste() {
+        if (!this.pastePreview) {
+          return;
+        }
+        const quantity = this.pasteQuantity ? Number(this.pasteQuantity) : null;
+        if (quantity !== null && (!Number.isInteger(quantity) || quantity < 1)) {
+          this.pasteError = 'Gerekli adet pozitif bir tam sayı olmalıdır.';
+          return;
+        }
+        const discountType = this.pasteDiscountType;
+        const rawDiscount = this.pasteDiscountValue.trim();
+        const discountNeedsValue = [
+          'percent',
+          'fixed_amount',
+          'special_price',
+        ].includes(discountType);
+        let discountValue = '';
+        if (discountNeedsValue) {
+          const parsedDiscount = Number(rawDiscount.replace(',', '.'));
+          if (
+            !rawDiscount ||
+            !Number.isFinite(parsedDiscount) ||
+            parsedDiscount < 0
+          ) {
+            this.pasteError = 'Geçerli bir indirim değeri girin.';
+            return;
+          }
+          if (discountType === 'percent' && parsedDiscount > 100) {
+            this.pasteError = 'Yüzde indirimi %0 ile %100 arasında olmalıdır.';
+            return;
+          }
+          discountValue = rawDiscount;
+        }
+        const selected = this.pastePreview.items.filter((item) => !item.already);
+        if (this.products.length + selected.length > 2000) {
+          this.pasteError = 'Bir kampanyada en fazla 2.000 ürün ilişkisi olabilir.';
+          return;
+        }
+        let added = 0;
+        for (const item of selected) {
+          if (this.products.some((product) => product.product_id === item.product_id)) {
+            continue;
+          }
+          this.products.push({
+            product_id: item.product_id,
+            external_id: item.external_id || item.input_code,
+            category_id: '',
+            product_name: item.product_name,
+            relation_type: this.pasteRelation,
+            quantity_required: quantity === null ? '' : String(quantity),
+            discount_type: discountType,
+            discount_value: discountValue,
+            base_price_type: discountNeedsValue ? this.pasteBasePriceType : '',
+            applies_per_unit: discountType ? this.pasteAppliesPerUnit : '1',
+            gift_price: '',
+            compact: true,
+            bulkAdded: true,
+            key: item.product_id + '-' + Date.now() + '-' + added,
+          });
+          added += 1;
+        }
+        const missingCount = this.pastePreview.missing.length;
+        this.pasteSummary = added + ' ürün eklendi.' +
+          (missingCount ? ' ' + missingCount + ' ID bulunamadı.' : '');
+        this.pastePreview = null;
+        this.pasteText = '';
+        this.pasteError = '';
+      },
+      cancelPaste() {
+        this.pastePreview = null;
+        this.pasteError = '';
+      },
+      addProduct(id, name, code = '') {
         if (this.products.some((product) => product.product_id === id)) {
           return;
         }
         this.products.push({
           product_id: id,
+          external_id: code || '',
           category_id: '',
           product_name: name,
           relation_type: 'related',
@@ -342,6 +665,8 @@
           base_price_type: '',
           applies_per_unit: '1',
           gift_price: '',
+          compact: false,
+          bulkAdded: false,
           key: `${id}-${Date.now()}`,
         });
       },

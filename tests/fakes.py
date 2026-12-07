@@ -194,6 +194,21 @@ class FakeProductRepository:
                 return self.products.get(entry.product_id)
         return None
 
+    def get_by_external_ids_including_history(
+        self, external_ids: Sequence[str]
+    ) -> dict[str, Product]:
+        wanted = set(external_ids)
+        found: dict[str, Product] = {}
+        for product in self.products.values():
+            if product.external_id and product.external_id in wanted:
+                found[product.external_id] = product
+        for entry in self.external_id_history:
+            if entry.external_id in wanted and entry.external_id not in found:
+                product = self.products.get(entry.product_id)
+                if product is not None:
+                    found[entry.external_id] = product
+        return found
+
     def get_by_normalized_name(self, normalized_name: str) -> Product | None:
         for p in sorted(
             self.products.values(), key=lambda item: str(getattr(item, "created_at", "") or "")

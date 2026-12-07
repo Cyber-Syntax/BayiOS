@@ -4,6 +4,7 @@
     <thead>
       <tr>
         <th>Ürün</th>
+        <th style="width: 9rem;">ID</th>
         <th style="width: 9rem;">Normal Fiyat</th>
         <th style="width: 9rem;">Oliz Fiyatı</th>
         <th style="width: 6rem;"></th>
@@ -16,11 +17,12 @@
           {{ product.name }}
           {% if product.is_archived %}<span class="badge">Arşivde</span>{% endif %}
         </td>
+        <td class="mono">{{ product.external_id or '—' }}</td>
         <td>{{ product.regular_price | tr_money }} TL</td>
         <td>{{ product.website_discounted_price | tr_money }} TL</td>
         <td>
           <button type="button" class="btn btn-sm"
-                  @click='addProduct("{{ product.id }}", {{ product.name | tojson }})'>Ekle</button>
+                  @click='addProduct("{{ product.id }}", {{ product.name | tojson }}, {{ (product.external_id or "") | tojson }})'>Ekle</button>
         </td>
       </tr>
       {% endfor %}

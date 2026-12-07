@@ -201,6 +201,27 @@ class SqlAlchemyProductRepository:
             .where(ProductExternalIdHistory.external_id == external_id)
         )
 
+    def get_by_external_ids_including_history(
+        self, external_ids: Sequence[str]
+    ) -> dict[str, Product]:
+        if not external_ids:
+            return {}
+        wanted = list(dict.fromkeys(external_ids))
+        found = self.get_by_external_ids(wanted)
+        missing = [code for code in wanted if code not in found]
+        if missing:
+            rows = self._session.execute(
+                sa.select(ProductExternalIdHistory.external_id, Product)
+                .join(
+                    Product,
+                    Product.id == ProductExternalIdHistory.product_id,
+                )
+                .where(ProductExternalIdHistory.external_id.in_(missing))
+            ).all()
+            for external_id, product in rows:
+                found.setdefault(external_id, product)
+        return found
+
     def get_by_normalized_name(self, normalized_name: str) -> Product | None:
         return self._session.scalar(
             sa.select(Product)

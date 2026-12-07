@@ -401,6 +401,7 @@ Genel rule engine, optimal sepet seçimi, WMS/POS entegrasyonu ve otomatik satı
 
 - **Sürümleme:** `campaigns` yalnızca kimliği, arşiv durumunu ve `current_version_id` işaretçisini taşır. Kampanya alanları ve ürün ilişkileri `campaign_versions` / `campaign_version_products` içinde değişmez sürümler olarak tutulur. Her düzenleme yeni sürüm üretir; eski sürüm hiçbir zaman güncellenmez. Fiili değişiklik yoksa yeni sürüm oluşturulmaz. Kampanya kalıcı silinmez, arşivlenir; sürüm geçmişi audit amaçlı korunur.
 - **Ürün ilişkisi:** Sürüm ürünlerinde `relation_type` (`qualifying`, `benefit`, `gift`, `related`) ve isteğe bağlı `quantity_required` bulunur. `product_id` nullable ve `ON DELETE SET NULL`'dır; `product_name_snapshot` sayesinde ürün silinse de sürüm geçmişi okunabilir kalır. Ürün grubu, aynı sürümde birden fazla ürün ilişkisiyle temsil edilir; kategori bazlı toplu ilişki kapsam dışıdır.
+- **Toplu ürün ekleme:** Kampanya formunda ürün ID'leri (`external_id`) çok satırlı yapıştırılabilir. Eşleşme güncel ID ve eski ID alias'ları üzerinden birebir yapılır; isim eşleştirmesi kullanılmaz. Eşleşenler seçilen ilişki türü, adet, satır indirimi (yüzde/sabit/özel), taban fiyat ve uygulama ile forma eklenir; bulunamayanlar satır numarasıyla raporlanır. Aynı ürün hangi ilişki türüyle olursa olsun ikinci kez eklenmez. Tek yapıştırma 2.000 ID, kampanya 2.000 ürün ilişkisiyle sınırlıdır.
 - **Tipler:** `general`, `product_discount`, `bundle`, `gift`, `coupon`, `special` tiplerinin tamamı kaydedilebilir. İndirim türleri `percent`, `fixed_amount`, `special_price`, `gift`, `info_only`'dir. Fiyat senaryosu yalnızca yüzde, sabit tutar, özel fiyat ve hediye tiplerinde hesaplanır; `info_only` ve kupon tipi açıklama olarak gösterilir.
 - **Takvim:** `starts_at`–`ends_at` aralığı ve arşiv durumu aktif/geçmiş filtresini belirler. Tarihi geçmiş veya arşivlenmiş kampanya aktif listede görünmez, geçmiş filtresinde görünür. Aktif kampanya sorgusu güncel sürümün tarihleriyle yapılır; eski sürümler sorgu için zaman makinesi değildir.
 - **Senaryo:** Hediye varsa bayi indirimi normal fiyat üzerinden; hediye yoksa Oliz fiyatı varsa Oliz, yoksa normal fiyat üzerinden hesaplanır. Varsayılan oran `dealer_discount_settings` içinden gelir ve başlangıç değeri %10'dur; çalışan oranı %0–100 aralığında değiştirebilir. Hesap `Decimal` ve `ROUND_HALF_UP` ile iki hanede yapılır. Çalışanın girdiği oran yalnızca ekrandaki senaryoda kalır; kalıcı snapshot M5 teklifinde alınır.
@@ -427,6 +428,7 @@ Genel rule engine, optimal sepet seçimi, WMS/POS entegrasyonu ve otomatik satı
 - Normal 25.999, Oliz 23.999 ve %10 örneği hediye var/yok senaryolarını doğru gösterir.
 - Oliz fiyatı olmayan üründe bayi indirimi normal fiyat üzerinden örneklenir.
 - %10 yalnızca default öneridir; çalışan %15 girebilir.
+- Ürün detayındaki aktif kampanya kartı, satır bazlı indirim varsa rozet ve fiyatta o indirimi kullanır; satır indirimi yoksa kampanya genelindeki yüzde oranı kullanılır.
 - Campaign değişince eski sürüm ve eski Offer snapshot'ı değişmez.
 - Ürün özel nakit/kart minimumları genel oranla karışmaz.
 - Değişiklik olmayan düzenleme yeni sürüm veya history satırı üretmez.
@@ -442,7 +444,7 @@ Genel rule engine, optimal sepet seçimi, WMS/POS entegrasyonu ve otomatik satı
 
 Komisyonlar aylık dönemler halinde yönetilir. Banka isteğe bağlıdır: bankasız satır genel oranı, banka özel satır yalnız eşleşen bankayı etkiler. Taksit ve kategori limitleri dönem verisidir; kodda sabitlenmez. Ödero tutar bandı yapılandırılmış eşikle belirlenir. Sayısal oran/limit örnekleri dokümana eklenmez.
 
-Teklifler fiyat katmanlarını ve önerileri gösterir; nihai nakit/kart birim fiyatını çalışan girer. Kampanya satır bazında tek seçilir; kampanya seçilirse Oliz uygulanmaz ve iki kampanya birleşmez. Bayi indirimi teklif genelinde tek orandır ve teklif başına override edilebilir.
+Teklifler fiyat katmanlarını ve önerileri gösterir; nihai nakit/kart birim fiyatını çalışan girer. Kampanya ve Oliz aynı satırda yarışır; en yüksek indirimi veren kazanır. Kampanya satır bazında tek seçilir; iki kampanya birleşmez. Bayi indirimi teklif genelinde tek orandır ve teklif başına override edilebilir.
 
 Çoklu banka/taksit yan yana karşılaştırma, karma ödeme, otomatik POS fiyatı uygulaması ve genel kâr optimizasyonu M5 dışıdır.
 
@@ -487,7 +489,8 @@ Teklifler fiyat katmanlarını ve önerileri gösterir; nihai nakit/kart birim f
 - TV kategorisi 3 veya 9 yapılınca kod değişmez; kategori sınırları dönem verisidir.
 - `AKBANK`/`akbank`/`AkbanK` tek banka kaydıdır ve `Akbank` görünür; hızlı ekleme mevcut kaydı döndürür.
 - Banka seçilmemiş kart teklifi genel oranla hesaplanır; A5'te banka boş basılır ve eski teklif snapshot'ı değişmez.
-- Kampanya seçilince Oliz uygulanmaz; iki kampanya birleşmez. Ürünün aktif kampanyası teklif satırına otomatik atanır; çalışan değiştirebilir.
+- Kampanya ve Oliz aynı satırda yarışır; en yüksek indirimi veren kazanır; iki kampanya birleşmez. Ürünün aktif kampanyası teklif satırına otomatik atanır; çalışan değiştirebilir.
+- Açık kampanya seçimi yalnızca aday kampanyayı belirler; Oliz her zaman yarışır. Kampanya seçilse bile Oliz daha düşükse Oliz uygulanır.
 - Teklif listesi araması yazarken otomatik çalışır; “Ara” butonuna basmadan sonuçlar güncellenir.
 - 50.000 normal / 46.000 Oliz / 45.000 düğün örneğinde %10 bayi indirimi 40.500 TL önerir; çalışan 40.000 veya 36.000 girebilir ve floor uyarısı engellemez.
 - Dönem/oran değişince eski teklif değişmez.
@@ -611,7 +614,7 @@ Nakit ve tüm kanal/banka/taksit kombinasyonları kâr-zararla görülebilir; ka
 
 1. **Sıfır Oliz yoktur.** `website_discounted_price` ve `website_price_snapshot` için `0` değeri `NULL` kabul edilir; veri temizlenir ve yeni kayıtlarda sıfır kabul edilmez. Oliz yoksa Oliz hakedişi gösterilmez; kâr normal fiyat üzerinden bayi indirimiyle hesaplanır.
 2. **İndirim sırası:** normal fiyat -> şirket indirimi (kampanya veya Oliz) -> bayi indirimi -> varsa elle girilen nihai fiyat. Kampanya ve bayi indirimi üst üste uygulanır: `40.000 -> düğün %10 -> 36.000 -> bayi %10 -> 32.400`.
-3. **Şirket indirimi seçimi:** kampanya varsa ve Oliz de varsa, normal fiyattan en yüksek indirimi veren kaynak seçilir (`normal - kampanya fiyatı` ile `normal - Oliz` karşılaştırılır). Çalışan belirli bir kampanyayı seçerse o kampanya kullanılır; “Kampanya yok” seçilirse yalnız Oliz değerlendirilir.
+3. **Şirket indirimi seçimi:** kampanya varsa ve Oliz de varsa, normal fiyattan en yüksek indirimi veren kaynak seçilir (`normal - kampanya fiyatı` ile `normal - Oliz` karşılaştırılır). Çalışan belirli bir kampanyayı seçerse yalnızca o kampanya aday olur; Oliz yine değerlendirilir ve en yüksek indirim kazanır. “Kampanya yok” seçilirse yalnız Oliz değerlendirilir.
 4. **Hakediş:** seçilen şirket indiriminin `%85`’i bayi geliridir. Kampanya seçildiyse kampanya indirim tutarının, Oliz seçildiyse `normal - Oliz` farkının `%85`’i; ikisi aynı anda ödenmez. Hakediş, bayi indiriminden veya elle girilen fiyattan bağımsızdır; bu indirimleri bayi kendi marjından yapar.
 5. **Kâr/zarar:** nakit için `satış + hakediş - maliyet`; kart için `satış x (1 - komisyon/100) + hakediş - maliyet`. Marj, gelir (komisyon sonrası satış + hakediş) üzerinden hesaplanır. Maliyet yoksa kâr/marj gösterilmez.
 6. **Senaryolar:** normal fiyat, bayi indirimi, Oliz (varsa), kampanya, kampanya + bayi indirimi ve elle girilen fiyat ayrı senaryolar olarak gösterilir. Üstte senaryo özeti, altta seçili teklifin tüm nakit/kart/kanal/banka/taksit detayı yer alır.
@@ -676,7 +679,7 @@ Not: Hakedişler yalnız kampanya indiriminden hesaplanır; bayi indirimi hakedi
 - `OfferPriceLayers(website_price=0)` -> `base_price` normal fiyat; Oliz hakedişi 0.
 - Senaryo tablosu sembolik değerlerle üretilir; kampanyasız elle girilen düşük fiyatta kâr negatiftir.
 - `%10 kampanya + %10 bayi` -> 32.400; kampanya hakedişi 4.000 x %85 = 3.400; bayi indirimi hakediş üretmez.
-- Kampanya ve Oliz birlikteyken otomatik seçim en yüksek indirimi seçer; açık kampanya seçimi override eder.
+- Kampanya ve Oliz birlikteyken en yüksek indirim kazanır; açık kampanya seçimi yalnızca adayı belirler, Oliz'i dışlamaz.
 - Sıfır Oliz içeren ürün içe aktarma ve ürün kaydı `NULL` üretir; migration sonrası 1.470 ürün temizlenir.
 - Karşılaştırma tablosu bayi indirimi değişince yenilenir; formda toplam normal/Oliz/maliyet/kâr görünür.
 - Sepette kampanya adı ve etkisi görünür; Oliz yoksa Oliz kolonu gizlenir.

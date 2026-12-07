@@ -132,13 +132,15 @@ def resolve_basket(
     *,
     preferences: Mapping[str, str] | None = None,
     payment: PaymentContext | None = None,
+    include_oliz: bool = True,
 ) -> BasketResolution:
     """Resolve the POS-consistent campaign discount for every line.
 
     preferences maps a line key to auto, none or a campaign id. auto allows
     every campaign, none keeps only Oliz and an explicit id restricts that line
-    to the given campaign. A one-time campaign selected on any line is forced
-    for the basket.
+    to the given campaign; Oliz still competes for the line. include_oliz=False
+    is used for campaign-only what-if previews. A one-time campaign selected on
+    any line is forced for the basket.
     """
     if not lines:
         return BasketResolution(lines={}, applied_campaign_ids=())
@@ -185,6 +187,7 @@ def resolve_basket(
             line,
             active_campaigns,
             allowed_by_line[line.key],
+            include_oliz=include_oliz,
         )
         for line in lines
     }
@@ -485,11 +488,14 @@ def _best_alternative(
     line: BasketLine,
     campaigns: Sequence[BasketCampaign],
     allowed_campaign_ids: frozenset[str],
+    *,
+    include_oliz: bool = True,
 ) -> _Alternative:
     candidates: list[LineBenefit] = []
-    oliz = _oliz_benefit(line)
-    if oliz is not None:
-        candidates.append(oliz)
+    if include_oliz:
+        oliz = _oliz_benefit(line)
+        if oliz is not None:
+            candidates.append(oliz)
     for campaign in campaigns:
         if campaign.campaign_id not in allowed_campaign_ids:
             continue

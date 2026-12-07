@@ -500,7 +500,15 @@
       },
       campaignChanged(item) {
         const key = item.campaign_id === '' ? 'none' : item.campaign_id;
-        const preview = item.previews[key] || item.previews.auto || item.previews.none || {};
+        let preview = item.previews[key] || item.previews.auto || item.previews.none || {};
+        if (key !== 'auto' && key !== 'none') {
+          const oliz = item.previews.none;
+          const previewPrice = this.parseNumber(preview.price);
+          const olizPrice = this.parseNumber(oliz?.price);
+          if (olizPrice !== null && previewPrice !== null && olizPrice < previewPrice) {
+            preview = oliz;
+          }
+        }
         item.campaign_name = preview.campaign_name || (preview.source === 'oliz' ? 'Oliz' : '');
         item.campaign_price = preview.price || item.regular_price || '';
         item.discount_type = preview.discount_type || '';

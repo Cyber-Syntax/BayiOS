@@ -313,7 +313,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Fiyat hero'su: **normal fiyat en büyük metin**; Oliz/Web fiyatı ve varsa Oliz indirim tutarı ikincil satırda; nakit/kart taban ayrı kompakt bloklarda; stok ve açık rezervasyon ayrı dikey bilgi listesinde. Aynı veri iki yerde tekrarlanmaz.
 - Oliz indirim tutarı normal fiyattan Oliz fiyatı çıkarılarak gösterilir; Oliz fiyatı yoksa veya fark pozitif değilse satır hiç görünmez. Dar ekranda indirim satırı kendi satırına geçebilir; tutar ve fiyat metni bölünmez.
 - Birincil eylemler: “Teklife Ekle”, “Rezervasyon Aç”. İkincil: Düzenle, Arşivle/Arşivden Çıkar, Sil (Diğer işlemler altında). Ayrı “Stok Güncelle” ve “Fiyatları Güncelle” butonları yoktur; stok ve bayi taban fiyatları düzenleme formundadır.
-- Aktif kampanyalar: ad, geçerlilik, durum, indirim/hediye, hediye var/yok bayi senaryosu; mobilde tek sütun. Bölüm başlığından açılıp kapanır; kampanya yoksa kapalı başlar. Bölümde tek “Kampanyalar” bağlantısı bulunur; başlık veya buton tekrar edilmez.
+- Aktif kampanyalar: ad, geçerlilik, durum, indirim/hediye, hediye var/yok bayi senaryosu; mobilde tek sütun. Bölüm başlığından açılıp kapanır; kampanya yoksa kapalı başlar. Bölümde tek “Kampanyalar” bağlantısı bulunur; başlık veya buton tekrar edilmez. Satır bazlı indirim varsa rozet ve fiyat o indirimi kullanır; yoksa kampanya genelindeki oran/senaryo gösterilir.
 - “Fiyat ve stok” bölümü varsayılan açık; aktif kampanyalar varsa açık, yoksa kapalı başlar. Tüm detay bölümleri başlıktan açılıp kapanabilir.
 - “Fiyat ve stok” tek dış karttır; içinde ayrı fiyat ve stok kartları yoktur. Aktif kampanyalar açıklama/buton olmadan satır listesidir; kampanya kartları dış kart içinde ayrı kutu değildir.
 - Kapalı bölümler: Ürün özellikleri (N), Teknik özellikler (N), Bayi fiyat geçmişi, Fiyat geçmişi, Stok hareketleri, İç bilgiler.
@@ -338,7 +338,9 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Mobil kampanya kartı: 1. satır ad + durum; 2. satır tip + geçerlilik; 3. satır indirim/hediye + ürün sayısı; altta tek eylem. Açıklama mobil listede gizlenir, ad en fazla 2 satır.
 - Detay: sürüm geçmişi, ürün ilişkileri, hediye senaryosu, kaynak bilgisi, Koşullar (kapalı), içe/dışa aktarma.
 - Form: ad, tip, tarihler, açıklama, fiyat tabanı, indirim türü/değeri, hediye, çalışan notu, ürün ilişkileri.
-- Telefonda düzenleme uyarı notu; laptop öncelikli.
+- Formda **Toplu ürün yapıştır**: ilişki türü (Şart/Fayda/Hediye/İlgili), isteğe bağlı gerekli adet, satır indirimi (yüzde/sabit/özel), taban fiyat ve uygulama seçimi + çok satırlı ürün ID kutusu. Seçilen satır indirimi partideki tüm ürünlere uygulanır. Her satır bir ürün ID'sidir; önizlemede eşleşen, bulunamayan, tekrar eden ve zaten listede olanlar gösterilir; onayla eklenir.
+- Ürün satırında ve arama sonucunda ürün ID'si görünür. Tek yapıştırma 2.000 ID, kampanya 2.000 ürün ilişkisiyle sınırlıdır.
+- Telefonda düzenleme uyarı notu; laptop öncelikli. Toplu yapıştırma bloğu telefonda tek sütuna iner; önizleme yatay kaydırmaz.
 
 ### 6.5 Teklifler
 

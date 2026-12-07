@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import math
 import uuid
 from datetime import UTC, datetime
@@ -9,7 +10,7 @@ from typing import Annotated
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request, Response
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from bayios.application.campaigns import (
     CampaignInput,
@@ -34,6 +35,7 @@ from bayios.application.dealer_pricing import (
 )
 from bayios.application.errors import NotFoundError, ValidationError
 from bayios.application.products import get_product, search_products
+from bayios.application.products.codes import resolve_product_codes
 from bayios.application.tabular import parse_decimal
 from bayios.domain.campaigns import (
     BASE_PRICE_TYPE_LABELS,
@@ -83,7 +85,8 @@ RELATION_TYPE_OPTIONS = tuple(
     for relation in ProductRelationType
 )
 GIFT_BASE_PRICE_OPTIONS = (("", "Varsayılan"),) + BASE_PRICE_OPTIONS
-MAX_FORM_FIELDS = 10_000
+MAX_FORM_FIELDS = 30_000
+MAX_CAMPAIGN_PRODUCTS = 2_000
 TEXT_FIELDS = (
     "name",
     "description",
@@ -376,6 +379,7 @@ def new_campaign_page(
             selected.append(
                 {
                     "product_id": str(product.id),
+                    "external_id": product.external_id or "",
                     "product_name": product.name,
                     "relation_type": ProductRelationType.RELATED.value,
                     "quantity_required": "",
@@ -401,6 +405,51 @@ def product_picker(
         request,
         "campaigns/_product_picker.html",
         {"products": products, "q": q or ""},
+    )
+
+
+@router.post("/products/resolve")
+async def resolve_campaign_products_route(
+    request: Request,
+    uow: UnitOfWorkDep,
+) -> JSONResponse:
+    try:
+        payload = await request.json()
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Geçersiz istek.") from exc
+    codes = payload.get("codes") if isinstance(payload, dict) else None
+    if not isinstance(codes, str):
+        raise HTTPException(
+            status_code=400, detail="Ürün ID listesi gerekli."
+        )
+    try:
+        resolution = resolve_product_codes(uow, codes)
+    except ValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return JSONResponse(
+        {
+            "input_count": resolution.input_count,
+            "items": [
+                {
+                    "product_id": str(item.product_id),
+                    "product_name": item.product_name,
+                    "external_id": item.external_id,
+                    "is_archived": item.is_archived,
+                    "input_code": item.input_code,
+                    "line_number": item.line_number,
+                    "matched_via": item.matched_via,
+                }
+                for item in resolution.items
+            ],
+            "missing": [
+                {"code": line.code, "line_number": line.line_number}
+                for line in resolution.missing
+            ],
+            "duplicate_lines": [
+                {"code": line.code, "line_number": line.line_number}
+                for line in resolution.duplicate_lines
+            ],
+        }
     )
 
 
@@ -515,7 +564,7 @@ def edit_campaign_page(
     detail = get_campaign_detail(uow, campaign_id)
     if detail is None:
         raise HTTPException(status_code=404, detail="Kampanya bulunamadı.")
-    values, selected, selected_categories = _edit_form_state(detail)
+    values, selected, selected_categories = _edit_form_state(uow, detail)
     return _render_form(
         request,
         uow,
@@ -601,6 +650,11 @@ def _campaign_input_from_form(form: object) -> CampaignInput:
         DiscountType.INFO_ONLY,
         "indirim türü",
     )
+    products = _parse_product_inputs(form) + _parse_category_inputs(form)
+    if len(products) > MAX_CAMPAIGN_PRODUCTS:
+        raise ValidationError(
+            "Bir kampanyada en fazla 2.000 ürün ilişkisi olabilir."
+        )
     return CampaignInput(
         name=name,
         campaign_type=campaign_type,
@@ -623,33 +677,108 @@ def _campaign_input_from_form(form: object) -> CampaignInput:
         exclusion_group=str(get("exclusion_group") or "") or None,
         min_basket_total=_parse_decimal(get("min_basket_total")),
         payment_conditions=_parse_payment_conditions(form),
-        products=(
-            _parse_product_inputs(form) + _parse_category_inputs(form)
-        ),
+        products=products,
     )
 
 
-def _parse_product_inputs(form: object) -> tuple[CampaignProductInput, ...]:
-    product_ids = [str(value) for value in form.getlist("product_id")]  # type: ignore[attr-defined]
-    relations = [str(value) for value in form.getlist("relation_type")]  # type: ignore[attr-defined]
-    quantities = [str(value) for value in form.getlist("quantity_required")]  # type: ignore[attr-defined]
+def _product_rows_from_form(form: object) -> list[dict[str, str]]:
+    payload = form.get("products_json")  # type: ignore[attr-defined]
+    if payload:
+        try:
+            decoded = json.loads(str(payload))
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("Ürün listesi okunamadı.") from exc
+        if not isinstance(decoded, list):
+            raise ValidationError("Ürün listesi okunamadı.")
+        rows: list[dict[str, str]] = []
+        for item in decoded:
+            if not isinstance(item, dict):
+                continue
+            rows.append(
+                {
+                    "product_id": str(item.get("product_id") or ""),
+                    "relation_type": str(item.get("relation_type") or ""),
+                    "quantity_required": str(
+                        item.get("quantity_required") or ""
+                    ),
+                    "discount_type": str(item.get("discount_type") or ""),
+                    "discount_value": str(item.get("discount_value") or ""),
+                    "base_price_type": str(
+                        item.get("base_price_type") or ""
+                    ),
+                    "applies_per_unit": str(
+                        item.get("applies_per_unit") or ""
+                    ),
+                    "gift_price": str(item.get("gift_price") or ""),
+                }
+            )
+        return rows
+
+    product_ids = [
+        str(value)
+        for value in form.getlist("product_id")  # type: ignore[attr-defined]
+    ]
+    relations = [
+        str(value)
+        for value in form.getlist("relation_type")  # type: ignore[attr-defined]
+    ]
+    quantities = [
+        str(value)
+        for value in form.getlist("quantity_required")  # type: ignore[attr-defined]
+    ]
     discount_types = [
-        str(value) for value in form.getlist("product_discount_type")  # type: ignore[attr-defined]
+        str(value)
+        for value in form.getlist("product_discount_type")  # type: ignore[attr-defined]
     ]
     discount_values = [
-        str(value) for value in form.getlist("product_discount_value")  # type: ignore[attr-defined]
+        str(value)
+        for value in form.getlist("product_discount_value")  # type: ignore[attr-defined]
     ]
     base_types = [
-        str(value) for value in form.getlist("product_base_price_type")  # type: ignore[attr-defined]
+        str(value)
+        for value in form.getlist("product_base_price_type")  # type: ignore[attr-defined]
     ]
     applies = [
-        str(value) for value in form.getlist("product_applies_per_unit")  # type: ignore[attr-defined]
+        str(value)
+        for value in form.getlist("product_applies_per_unit")  # type: ignore[attr-defined]
     ]
     gift_prices = [
-        str(value) for value in form.getlist("product_gift_price")  # type: ignore[attr-defined]
+        str(value)
+        for value in form.getlist("product_gift_price")  # type: ignore[attr-defined]
     ]
+    return [
+        {
+            "product_id": raw_id,
+            "relation_type": (
+                relations[index] if index < len(relations) else ""
+            ),
+            "quantity_required": (
+                quantities[index] if index < len(quantities) else ""
+            ),
+            "discount_type": (
+                discount_types[index] if index < len(discount_types) else ""
+            ),
+            "discount_value": (
+                discount_values[index] if index < len(discount_values) else ""
+            ),
+            "base_price_type": (
+                base_types[index] if index < len(base_types) else ""
+            ),
+            "applies_per_unit": (
+                applies[index] if index < len(applies) else ""
+            ),
+            "gift_price": (
+                gift_prices[index] if index < len(gift_prices) else ""
+            ),
+        }
+        for index, raw_id in enumerate(product_ids)
+    ]
+
+
+def _parse_product_inputs(form: object) -> tuple[CampaignProductInput, ...]:
     items: list[CampaignProductInput] = []
-    for index, raw_id in enumerate(product_ids):
+    for index, row in enumerate(_product_rows_from_form(form)):
+        raw_id = row["product_id"]
         if not raw_id.strip():
             continue
         product_id = _optional_uuid(raw_id)
@@ -657,20 +786,18 @@ def _parse_product_inputs(form: object) -> tuple[CampaignProductInput, ...]:
             raise ValidationError("Geçersiz ürün seçimi.")
         relation = _parse_enum(
             ProductRelationType,
-            relations[index] if index < len(relations) else "",
+            row["relation_type"],
             ProductRelationType.RELATED,
             "ürün ilişkisi",
         )
-        quantity = _parse_optional_int(
-            quantities[index] if index < len(quantities) else None
-        )
+        quantity = _parse_optional_int(row["quantity_required"] or None)
         discount_type, discount_value, base_type, applies_per_unit = (
             _parse_rule_fields(
-                index,
-                discount_types,
-                discount_values,
-                base_types,
-                applies,
+                0,
+                [row["discount_type"]],
+                [row["discount_value"]],
+                [row["base_price_type"]],
+                [row["applies_per_unit"]],
             )
         )
         items.append(
@@ -682,9 +809,7 @@ def _parse_product_inputs(form: object) -> tuple[CampaignProductInput, ...]:
                 discount_value=discount_value,
                 base_price_type=base_type,
                 applies_per_unit=applies_per_unit,
-                gift_price=_parse_decimal(
-                    gift_prices[index] if index < len(gift_prices) else None
-                ),
+                gift_price=_parse_decimal(row["gift_price"] or None),
             )
         )
     return tuple(items)
@@ -850,60 +975,47 @@ def _form_state_from_form(
 def _selected_products_from_form(
     uow: UnitOfWorkDep, form: object
 ) -> list[dict[str, object]]:
-    product_ids = [str(value) for value in form.getlist("product_id")]  # type: ignore[attr-defined]
-    relations = [str(value) for value in form.getlist("relation_type")]  # type: ignore[attr-defined]
-    quantities = [str(value) for value in form.getlist("quantity_required")]  # type: ignore[attr-defined]
-    discount_types = [
-        str(value) for value in form.getlist("product_discount_type")  # type: ignore[attr-defined]
+    try:
+        rows = _product_rows_from_form(form)
+    except ValidationError:
+        rows = []
+    product_id_values = [
+        product_id
+        for row in rows
+        if (product_id := _optional_uuid(row["product_id"])) is not None
     ]
-    discount_values = [
-        str(value) for value in form.getlist("product_discount_value")  # type: ignore[attr-defined]
-    ]
-    base_types = [
-        str(value) for value in form.getlist("product_base_price_type")  # type: ignore[attr-defined]
-    ]
-    applies = [
-        str(value) for value in form.getlist("product_applies_per_unit")  # type: ignore[attr-defined]
-    ]
-    gift_prices = [
-        str(value)
-        for value in form.getlist("product_gift_price")  # type: ignore[attr-defined]
-    ]
+    with uow:
+        products_by_id = {
+            product.id: product
+            for product in uow.products.get_by_ids(product_id_values)
+        }
     selected: list[dict[str, object]] = []
-    for index, raw_id in enumerate(product_ids):
-        product_id = _optional_uuid(raw_id)
+    for row in rows:
+        product_id = _optional_uuid(row["product_id"])
         if product_id is None:
             continue
-        product = get_product(uow, product_id)
+        product = products_by_id.get(product_id)
         selected.append(
             {
                 "product_id": str(product_id),
+                "external_id": (
+                    product.external_id if product is not None else ""
+                ),
                 "category_id": "",
                 "target_type": "product",
-                "product_name": product.name if product is not None else raw_id,
+                "product_name": (
+                    product.name if product is not None else row["product_id"]
+                ),
                 "relation_type": (
-                    relations[index]
-                    if index < len(relations)
-                    else ProductRelationType.RELATED.value
+                    row["relation_type"]
+                    or ProductRelationType.RELATED.value
                 ),
-                "quantity_required": (
-                    quantities[index] if index < len(quantities) else ""
-                ),
-                "discount_type": (
-                    discount_types[index] if index < len(discount_types) else ""
-                ),
-                "discount_value": (
-                    discount_values[index] if index < len(discount_values) else ""
-                ),
-                "base_price_type": (
-                    base_types[index] if index < len(base_types) else ""
-                ),
-                "applies_per_unit": (
-                    applies[index] if index < len(applies) else "1"
-                ),
-                "gift_price": (
-                    gift_prices[index] if index < len(gift_prices) else ""
-                ),
+                "quantity_required": row["quantity_required"],
+                "discount_type": row["discount_type"],
+                "discount_value": row["discount_value"],
+                "base_price_type": row["base_price_type"],
+                "applies_per_unit": row["applies_per_unit"] or "1",
+                "gift_price": row["gift_price"],
             }
         )
     return selected
@@ -984,6 +1096,7 @@ def _selected_categories_from_form(
 
 
 def _edit_form_state(
+    uow: UnitOfWorkDep,
     detail: object,
 ) -> tuple[
     dict[str, object],
@@ -1045,8 +1158,23 @@ def _edit_form_state(
             else ""
         ),
     }
+    product_ids = [
+        product.product_id
+        for product in version.products
+        if product.target_type == "product" and product.product_id
+    ]
+    with uow:
+        products_by_id = {
+            product.id: product
+            for product in uow.products.get_by_ids(product_ids)
+        }
     selected = [
-        _form_link_state(product)
+        _form_link_state(
+            product,
+            products_by_id.get(product.product_id)
+            if product.product_id
+            else None,
+        )
         for product in version.products
         if product.target_type == "product"
     ]
@@ -1058,8 +1186,14 @@ def _edit_form_state(
     return values, selected, selected_categories
 
 
-def _form_link_state(product: object) -> dict[str, object]:
+def _form_link_state(
+    product: object,
+    product_row: object | None = None,
+) -> dict[str, object]:
     return {
+        "external_id": (
+            getattr(product_row, "external_id", None) or ""
+        ),
         "product_id": (
             str(product.product_id)  # type: ignore[attr-defined]
             if product.product_id  # type: ignore[attr-defined]

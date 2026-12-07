@@ -641,6 +641,7 @@ class OfferScenarioSummary:
     margin_percent: Decimal | None
     has_missing_cost: bool
     partial: bool = False
+    campaign_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1164,6 +1165,19 @@ def _scenario_summary(
     label = SCENARIO_LABELS[scenario]
     if partial:
         label = f"{label} (kısmi)"
+    campaign_names: tuple[str, ...] = ()
+    if scenario in (
+        PricingScenario.CAMPAIGN,
+        PricingScenario.CAMPAIGN_DEALER,
+    ):
+        campaign_names = tuple(
+            dict.fromkeys(
+                item.best_campaign.campaign_name
+                for item in prepared
+                if item.best_campaign is not None
+                and item.best_campaign.campaign_name
+            )
+        )
     return OfferScenarioSummary(
         key=scenario.value,
         label=label,
@@ -1177,6 +1191,7 @@ def _scenario_summary(
         margin_percent=margin,
         has_missing_cost=missing_cost,
         partial=partial,
+        campaign_names=campaign_names,
     )
 
 
@@ -2051,6 +2066,13 @@ def _prepare_items(
         preferences=preferences,
         payment=payment_context,
     )
+    campaign_resolution = resolve_basket(
+        lines,
+        campaign_definitions,
+        preferences={line.key: "auto" for line in lines},
+        payment=payment_context,
+        include_oliz=False,
+    )
     campaign_by_id = {
         campaign.campaign_id: campaign for campaign in campaign_definitions
     }
@@ -2071,6 +2093,17 @@ def _prepare_items(
             campaign_by_id,
             product,
             item,
+        )
+        campaign_benefit = campaign_resolution.lines[line.key]
+        best_campaign = (
+            _company_from_benefit(
+                campaign_benefit,
+                campaign_by_id,
+                product,
+                item,
+            )
+            if campaign_benefit.source == "campaign"
+            else None
         )
         campaign_version_id = None
         campaign_snapshot = None
@@ -2113,12 +2146,7 @@ def _prepare_items(
                 campaign_version_id=campaign_version_id,
                 campaign_snapshot=campaign_snapshot,
                 company=company,
-                best_campaign=(
-                    company
-                    if company is not None
-                    and company.source is CompanyDiscountSource.CAMPAIGN
-                    else None
-                ),
+                best_campaign=best_campaign,
                 regular_price=regular_price,
                 oliz_price=oliz_price,
                 cost_price=getattr(product, "cost_price", None),
@@ -2492,6 +2520,7 @@ def preview_offer_line(
             [line],
             campaign_definitions,
             preferences={"preview": campaign.campaign_id},
+            include_oliz=False,
         )
         benefit = forced_resolution.lines["preview"]
         if (
