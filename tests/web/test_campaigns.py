@@ -769,6 +769,11 @@ def test_campaign_form_shows_bulk_paste_and_product_ids(
     assert "Toplu ürün yapıştır" in new_form.text
     assert 'id="bulk-codes"' in new_form.text
     assert 'id="bulk-relation"' in new_form.text
+    assert 'id="bulk-discount-type"' in new_form.text
+    assert 'id="bulk-discount-value"' in new_form.text
+    assert 'id="bulk-base-price"' in new_form.text
+    assert 'id="bulk-applies"' in new_form.text
+    assert "Satır indirimi" in new_form.text
     assert 'name="products_json"' in new_form.text
     assert "product-row-compact" in new_form.text
     assert "Önizle" in new_form.text
@@ -901,6 +906,47 @@ def test_campaign_accepts_products_json_with_relation_and_quantity(
     assert "Buzdolabı" in detail.text
     assert "Fayda ürünü" in detail.text
     assert ">2</td>" in detail.text
+
+
+def test_campaign_accepts_products_json_with_row_discount(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = _product(fake_uow)
+
+    response = client.post(
+        "/campaigns",
+        data={
+            "name": "Toplu İndirim Kampanyası",
+            "campaign_type": "product_discount",
+            "starts_at": "2026-01-01",
+            "ends_at": "2027-12-31",
+            "base_price_type": "regular",
+            "discount_type": "percent",
+            "discount_value": "10",
+            "products_json": json.dumps(
+                [
+                    {
+                        "product_id": str(product.id),
+                        "relation_type": "related",
+                        "quantity_required": "",
+                        "discount_type": "percent",
+                        "discount_value": "25",
+                        "base_price_type": "regular",
+                        "applies_per_unit": "1",
+                        "gift_price": "",
+                    }
+                ]
+            ),
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    detail = client.get(response.headers["location"])
+    assert "25,00 %" in detail.text
+    product_page = client.get(f"/products/{product.id}")
+    assert "25,00 % indirim" in product_page.text
+    assert "19.499,25 TL" in product_page.text
 
 
 def test_campaign_rejects_invalid_products_json(

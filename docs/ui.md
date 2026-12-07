@@ -338,7 +338,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Mobil kampanya kartı: 1. satır ad + durum; 2. satır tip + geçerlilik; 3. satır indirim/hediye + ürün sayısı; altta tek eylem. Açıklama mobil listede gizlenir, ad en fazla 2 satır.
 - Detay: sürüm geçmişi, ürün ilişkileri, hediye senaryosu, kaynak bilgisi, Koşullar (kapalı), içe/dışa aktarma.
 - Form: ad, tip, tarihler, açıklama, fiyat tabanı, indirim türü/değeri, hediye, çalışan notu, ürün ilişkileri.
-- Formda **Toplu ürün yapıştır**: ilişki türü (Şart/Fayda/Hediye/İlgili) + isteğe bağlı gerekli adet + çok satırlı ürün ID kutusu. Her satır bir ürün ID'sidir; önizlemede eşleşen, bulunamayan, tekrar eden ve zaten listede olanlar gösterilir; onayla eklenir.
+- Formda **Toplu ürün yapıştır**: ilişki türü (Şart/Fayda/Hediye/İlgili), isteğe bağlı gerekli adet, satır indirimi (yüzde/sabit/özel), taban fiyat ve uygulama seçimi + çok satırlı ürün ID kutusu. Seçilen satır indirimi partideki tüm ürünlere uygulanır. Her satır bir ürün ID'sidir; önizlemede eşleşen, bulunamayan, tekrar eden ve zaten listede olanlar gösterilir; onayla eklenir.
 - Ürün satırında ve arama sonucunda ürün ID'si görünür. Tek yapıştırma 2.000 ID, kampanya 2.000 ürün ilişkisiyle sınırlıdır.
 - Telefonda düzenleme uyarı notu; laptop öncelikli. Toplu yapıştırma bloğu telefonda tek sütuna iner; önizleme yatay kaydırmaz.
 

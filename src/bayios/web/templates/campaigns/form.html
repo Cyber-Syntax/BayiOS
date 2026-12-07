@@ -203,6 +203,8 @@
                   <small class="muted mono" x-show="product.external_id" x-text="product.external_id"></small>
                 </span>
                 <span class="badge badge-neutral" x-text="relationLabel(product.relation_type)"></span>
+                <span class="badge badge-info" x-show="product.discount_type"
+                      x-text="discountLabel(product.discount_type, product.discount_value)"></span>
                 <span class="muted" x-show="product.quantity_required"
                       x-text="product.quantity_required + ' adet'"></span>
                 <button type="button" class="btn btn-sm" @click="product.compact = false">Düzenle</button>
@@ -331,7 +333,42 @@
             <input type="number" id="bulk-quantity" class="form-control" min="1"
                    x-model="pasteQuantity" placeholder="Tümü">
           </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="bulk-discount-type">Satır indirimi</label>
+            <select id="bulk-discount-type" class="form-control" x-model="pasteDiscountType">
+              <option value="">Varsayılan indirim</option>
+              {% for value, label in discount_type_options %}
+              <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="bulk-discount-value">Değer</label>
+            <input type="text" id="bulk-discount-value" class="form-control"
+                   inputmode="decimal" x-model="pasteDiscountValue"
+                   :disabled="!['percent', 'fixed_amount', 'special_price'].includes(pasteDiscountType)"
+                   placeholder="örn: 25 veya 500">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="bulk-base-price">Taban fiyat</label>
+            <select id="bulk-base-price" class="form-control" x-model="pasteBasePriceType"
+                    :disabled="!['percent', 'fixed_amount', 'special_price'].includes(pasteDiscountType)">
+              <option value="">Varsayılan taban</option>
+              {% for value, label in base_price_options %}
+              <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="bulk-applies">Uygulama</label>
+            <select id="bulk-applies" class="form-control" x-model="pasteAppliesPerUnit"
+                    :disabled="!['percent', 'fixed_amount', 'special_price'].includes(pasteDiscountType)">
+              <option value="1">Adet başına</option>
+              <option value="0">Sepette bir kez</option>
+            </select>
+          </div>
         </div>
+        <small class="muted">Seçilen satır indirimi bu partide eklenen tüm ürünlere uygulanır.</small>
         <div class="form-group" style="margin-bottom: 0;">
           <label for="bulk-codes">Ürün ID'leri</label>
           <textarea id="bulk-codes" class="form-control mono" rows="5"
@@ -350,6 +387,9 @@
         <template x-if="pastePreview">
           <div class="bulk-preview">
             <p class="muted" style="margin: 0;" aria-live="polite" x-text="pastePreview.summary"></p>
+            <p class="muted" style="margin: 0;"
+               x-show="pasteDiscountType && (pasteDiscountValue || ['gift', 'info_only'].includes(pasteDiscountType))"
+               x-text="'Eklenecek satır indirimi: ' + discountLabel(pasteDiscountType, pasteDiscountValue)"></p>
             <p class="muted" style="margin: 0;" x-show="pastePreview.items.length === 0">Eşleşen ürün yok.</p>
             <div class="bulk-preview-list" x-show="pastePreview.items.length > 0">
               <template x-for="item in pastePreview.items" :key="item.product_id + '-' + item.line_number">
@@ -449,9 +489,44 @@
       relationLabel(value) {
         return this.allRelationLabels[value] || value;
       },
+      formatNumber(value) {
+        const normalized = String(value ?? '').replace(',', '.');
+        const number = Number(normalized);
+        if (!Number.isFinite(number)) {
+          return String(value ?? '');
+        }
+        return new Intl.NumberFormat('tr-TR', {
+          maximumFractionDigits: 2,
+        }).format(number);
+      },
+      discountLabel(type, value) {
+        if (!type) {
+          return '';
+        }
+        if (type === 'percent') {
+          return this.formatNumber(value) + ' %';
+        }
+        if (type === 'fixed_amount') {
+          return this.formatNumber(value) + ' TL indirim';
+        }
+        if (type === 'special_price') {
+          return this.formatNumber(value) + ' TL özel';
+        }
+        if (type === 'gift') {
+          return 'Hediye';
+        }
+        if (type === 'info_only') {
+          return 'Bilgi';
+        }
+        return type;
+      },
       pasteText: '',
       pasteRelation: 'related',
       pasteQuantity: '',
+      pasteDiscountType: '',
+      pasteDiscountValue: '',
+      pasteBasePriceType: '',
+      pasteAppliesPerUnit: '1',
       pastePreview: null,
       pasteLoading: false,
       pasteError: '',
@@ -511,6 +586,30 @@
           this.pasteError = 'Gerekli adet pozitif bir tam sayı olmalıdır.';
           return;
         }
+        const discountType = this.pasteDiscountType;
+        const rawDiscount = this.pasteDiscountValue.trim();
+        const discountNeedsValue = [
+          'percent',
+          'fixed_amount',
+          'special_price',
+        ].includes(discountType);
+        let discountValue = '';
+        if (discountNeedsValue) {
+          const parsedDiscount = Number(rawDiscount.replace(',', '.'));
+          if (
+            !rawDiscount ||
+            !Number.isFinite(parsedDiscount) ||
+            parsedDiscount < 0
+          ) {
+            this.pasteError = 'Geçerli bir indirim değeri girin.';
+            return;
+          }
+          if (discountType === 'percent' && parsedDiscount > 100) {
+            this.pasteError = 'Yüzde indirimi %0 ile %100 arasında olmalıdır.';
+            return;
+          }
+          discountValue = rawDiscount;
+        }
         const selected = this.pastePreview.items.filter((item) => !item.already);
         if (this.products.length + selected.length > 2000) {
           this.pasteError = 'Bir kampanyada en fazla 2.000 ürün ilişkisi olabilir.';
@@ -528,10 +627,10 @@
             product_name: item.product_name,
             relation_type: this.pasteRelation,
             quantity_required: quantity === null ? '' : String(quantity),
-            discount_type: '',
-            discount_value: '',
-            base_price_type: '',
-            applies_per_unit: '1',
+            discount_type: discountType,
+            discount_value: discountValue,
+            base_price_type: discountNeedsValue ? this.pasteBasePriceType : '',
+            applies_per_unit: discountType ? this.pasteAppliesPerUnit : '1',
             gift_price: '',
             compact: true,
             bulkAdded: true,
