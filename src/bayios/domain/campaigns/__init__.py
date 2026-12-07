@@ -512,6 +512,83 @@ def link_discount_price(
     )
 
 
+def link_scenarios(
+    contract: CampaignContract,
+    link: CampaignProductLink,
+    prices: CampaignPriceInput,
+) -> tuple[CampaignScenario, ...]:
+    """Build one price example for a link, using the link's own discount.
+
+    Product detail must show the same rate as the link badge. Unlike
+    campaign_scenarios, the dealer percent is not used as the price rate here.
+    """
+    base_type = link.base_price_type or contract.base_price_type
+    base_price, base_warning = _resolve_base_price(base_type, prices)
+    floors = {
+        "cash_floor_price": _maybe_quantize(prices.cash_floor_price),
+        "card_floor_price": _maybe_quantize(prices.card_floor_price),
+        "gift_description": contract.gift_description,
+    }
+    if base_price is None:
+        return (
+            CampaignScenario(
+                gift_present=bool(contract.gift_description),
+                base_price_type=base_type,
+                base_price=None,
+                dealer_percent=ZERO,
+                discount_amount=None,
+                final_price=None,
+                warning=_join_warnings(
+                    base_warning, "Taban fiyat tanımlı değil."
+                ),
+                **floors,
+            ),
+        )
+
+    base = quantize_money(base_price)
+    informational = (
+        link.discount_type in (DiscountType.INFO_ONLY, DiscountType.GIFT)
+        or (
+            link.discount_type is None
+            and contract.discount_type is DiscountType.INFO_ONLY
+        )
+        or contract.campaign_type is CampaignType.COUPON
+    )
+    if informational:
+        return (
+            CampaignScenario(
+                gift_present=bool(contract.gift_description),
+                base_price_type=base_type,
+                base_price=base,
+                dealer_percent=ZERO,
+                discount_amount=None,
+                final_price=None,
+                warning=base_warning,
+                is_informational=True,
+                **floors,
+            ),
+        )
+
+    price = link_discount_price(contract, link, base)
+    return (
+        CampaignScenario(
+            gift_present=False,
+            base_price_type=base_type,
+            base_price=price.base_price,
+            dealer_percent=(
+                link.discount_value
+                if link.discount_type is DiscountType.PERCENT
+                and link.discount_value is not None
+                else ZERO
+            ),
+            discount_amount=price.discount_amount,
+            final_price=price.final_price,
+            warning=_join_warnings(base_warning, price.warning),
+            **floors,
+        ),
+    )
+
+
 def _discount_price(
     discount_type: DiscountType,
     discount_value: Decimal | None,

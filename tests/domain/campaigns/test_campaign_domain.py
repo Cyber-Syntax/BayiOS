@@ -18,6 +18,7 @@ from bayios.domain.campaigns import (
     campaign_scenarios,
     classify_campaign,
     is_same_contract,
+    link_scenarios,
     next_version_no,
 )
 
@@ -112,6 +113,30 @@ def test_fixed_amount_and_special_price_scenarios() -> None:
     assert fixed[0].final_price == Decimal("25499.00")
     assert special[0].final_price == Decimal("24999.00")
     assert special[0].discount_amount == Decimal("1000.00")
+
+
+def test_link_scenarios_use_link_discount_not_dealer_percent() -> None:
+    contract = _gift_contract(
+        campaign_type=CampaignType.PRODUCT_DISCOUNT,
+        discount_type=DiscountType.PERCENT,
+        discount_value=Decimal(10),
+        gift_description=None,
+        gift_optional=False,
+    )
+    link = CampaignProductLink(
+        product_id="p1",
+        product_name="Buzdolabı",
+        relation_type=ProductRelationType.RELATED,
+        discount_type=DiscountType.PERCENT,
+        discount_value=Decimal(25),
+    )
+
+    scenarios = link_scenarios(contract, link, _prices())
+
+    assert len(scenarios) == 1
+    assert scenarios[0].base_price == Decimal("25999.00")
+    assert scenarios[0].discount_amount == Decimal("6499.75")
+    assert scenarios[0].final_price == Decimal("19499.25")
 
 
 def test_coupon_and_info_only_are_informational() -> None:

@@ -34,6 +34,7 @@ from bayios.domain.campaigns import (
     campaign_scenarios,
     classify_campaign,
     is_same_contract,
+    link_scenarios,
     next_version_no,
 )
 from bayios.domain.commissions import (
@@ -509,36 +510,60 @@ def list_active_campaigns_for_product(
         views: list[ProductCampaignView] = []
         for campaign, version in rows:
             version_links = links_by_version.get(version.id, ())
-            matching_links = [
+            contract = _contract_from_row(version, version_links)
+            domain_links = [
                 link
-                for link in version_links
-                if link.product_id == product_id
+                for link in contract.products
+                if link.product_id == str(product_id)
                 or (
                     category_id is not None
-                    and getattr(link, "category_id", None) == category_id
+                    and link.category_id == str(category_id)
                 )
             ]
-            if not matching_links:
+            if not domain_links:
                 continue
-            contract = _contract_from_row(version, version_links)
-            scenarios: tuple[CampaignScenario, ...] = ()
-            if not contract.explicit_benefit_links:
-                try:
+            effective_link = _effective_benefit_link(domain_links)
+            effective_discount_type = DiscountType(version.discount_type)
+            effective_discount_value = version.discount_value
+            try:
+                if (
+                    effective_link is not None
+                    and effective_link.discount_type is not None
+                ):
+                    scenarios = link_scenarios(
+                        contract, effective_link, price_input
+                    )
+                    effective_discount_type = effective_link.discount_type
+                    effective_discount_value = effective_link.discount_value
+                elif (
+                    effective_discount_type is DiscountType.PERCENT
+                    and effective_discount_value is not None
+                ):
+                    scenarios = link_scenarios(
+                        contract,
+                        CampaignProductLink(
+                            product_id=str(product_id),
+                            product_name=product.name,
+                            relation_type=ProductRelationType.RELATED,
+                            discount_type=DiscountType.PERCENT,
+                            discount_value=effective_discount_value,
+                        ),
+                        price_input,
+                    )
+                else:
                     scenarios = campaign_scenarios(
                         contract, price_input, percent
                     )
-                except ValueError as exc:
-                    raise ValidationError(
-                        f"Kampanya senaryosu hesaplanamadı: {exc}"
-                    ) from exc
+            except ValueError as exc:
+                raise ValidationError(
+                    f"Kampanya senaryosu hesaplanamadı: {exc}"
+                ) from exc
             state = _state(campaign, version, reference)
             relation_labels = ", ".join(
                 sorted(
                     {
-                        PRODUCT_RELATION_TYPE_LABELS[
-                            ProductRelationType(link.relation_type)
-                        ]
-                        for link in matching_links
+                        PRODUCT_RELATION_TYPE_LABELS[link.relation_type]
+                        for link in domain_links
                     }
                 )
             )
@@ -552,11 +577,11 @@ def list_active_campaigns_for_product(
                     state=state.value,
                     state_label=CAMPAIGN_STATE_LABELS[state],
                     relation_label=relation_labels,
-                    discount_type=version.discount_type,
+                    discount_type=effective_discount_type.value,
                     discount_type_label=DISCOUNT_TYPE_LABELS[
-                        DiscountType(version.discount_type)
+                        effective_discount_type
                     ],
-                    discount_value=version.discount_value,
+                    discount_value=effective_discount_value,
                     gift_description=version.gift_description,
                     scenarios=tuple(scenarios),
                 )
@@ -564,6 +589,37 @@ def list_active_campaigns_for_product(
 
         views.sort(key=lambda view: (view.ends_at, view.campaign_name))
         return tuple(views)
+
+
+def _effective_benefit_link(
+    links: Sequence[CampaignProductLink],
+) -> CampaignProductLink | None:
+    """Pick the link whose discount should be shown for this product.
+
+    Product-specific links win over category links; benefit beats related;
+    an explicit link discount beats a campaign-level fallback.
+    """
+    product_links = [link for link in links if link.product_id is not None]
+    category_links = [link for link in links if link.product_id is None]
+    for group in (product_links, category_links):
+        for relation_type in (
+            ProductRelationType.BENEFIT,
+            ProductRelationType.RELATED,
+        ):
+            for link in group:
+                if (
+                    link.relation_type is relation_type
+                    and link.discount_type is not None
+                ):
+                    return link
+        for relation_type in (
+            ProductRelationType.BENEFIT,
+            ProductRelationType.RELATED,
+        ):
+            for link in group:
+                if link.relation_type is relation_type:
+                    return link
+    return None
 
 
 def _build_contract(uow: UnitOfWork, data: CampaignInput) -> CampaignContract:

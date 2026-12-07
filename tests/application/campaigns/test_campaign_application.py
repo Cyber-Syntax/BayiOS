@@ -164,6 +164,64 @@ def test_active_campaigns_for_product_use_floor_prices_separately(
     assert views[0].relation_label == "Fayda ürünü"
 
 
+def test_active_campaigns_use_link_discount_for_badge_and_price(
+    setup: tuple[FakeUnitOfWork, Product],
+) -> None:
+    uow, product = setup
+    create_campaign(
+        uow,
+        _input(
+            product.id,
+            name="Düğün",
+            campaign_type=CampaignType.PRODUCT_DISCOUNT,
+            discount_type=DiscountType.PERCENT,
+            discount_value=Decimal(10),
+            gift_description=None,
+            gift_optional=False,
+            products=(
+                CampaignProductInput(
+                    product_id=product.id,
+                    relation_type=ProductRelationType.RELATED,
+                    discount_type=DiscountType.PERCENT,
+                    discount_value=Decimal(25),
+                ),
+            ),
+        ),
+    )
+
+    views = list_active_campaigns_for_product(uow, product.id, now=NOW)
+
+    assert len(views) == 1
+    assert views[0].discount_type == "percent"
+    assert views[0].discount_value == Decimal(25)
+    assert views[0].scenarios[0].discount_amount == Decimal("6499.75")
+    assert views[0].scenarios[0].final_price == Decimal("19499.25")
+
+
+def test_active_campaigns_use_campaign_percent_for_price(
+    setup: tuple[FakeUnitOfWork, Product],
+) -> None:
+    uow, product = setup
+    create_campaign(
+        uow,
+        _input(
+            product.id,
+            name="Yüzde Kampanyası",
+            campaign_type=CampaignType.PRODUCT_DISCOUNT,
+            discount_type=DiscountType.PERCENT,
+            discount_value=Decimal(20),
+            gift_description=None,
+            gift_optional=False,
+        ),
+    )
+
+    views = list_active_campaigns_for_product(uow, product.id, now=NOW)
+
+    assert len(views) == 1
+    assert views[0].discount_value == Decimal(20)
+    assert views[0].scenarios[0].final_price == Decimal("20799.20")
+
+
 def test_active_campaigns_for_product_omit_unrelated_campaigns(
     setup: tuple[FakeUnitOfWork, Product],
 ) -> None:

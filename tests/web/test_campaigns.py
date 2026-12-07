@@ -20,7 +20,12 @@ from bayios.application.campaigns import (
     create_campaign,
 )
 from bayios.bootstrap import ApplicationSettings
-from bayios.domain.campaigns import CampaignType, DiscountType, ProductRelationType
+from bayios.domain.campaigns import (
+    BasePriceType,
+    CampaignType,
+    DiscountType,
+    ProductRelationType,
+)
 from bayios.main import create_app
 from bayios.web.deps import get_unit_of_work
 from tests.fakes import FakeUnitOfWork
@@ -448,6 +453,39 @@ def test_product_detail_shows_active_campaigns_and_dealer_pricing(
     # Bayi fiyatı ayrı modal değil, tek ürün düzenleme formunun bir bölümüdür.
     assert 'id="edit-dealer-cash"' in response.text
     assert "Fiyatları Güncelle" not in response.text
+
+
+def test_product_detail_uses_row_discount_for_campaign_badge_and_price(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = _product(fake_uow)
+    now = datetime.now(UTC)
+    create_campaign(
+        fake_uow,
+        CampaignInput(
+            name="Düğün",
+            campaign_type=CampaignType.PRODUCT_DISCOUNT,
+            starts_at=now - timedelta(days=1),
+            ends_at=now + timedelta(days=1),
+            base_price_type=BasePriceType.REGULAR,
+            discount_type=DiscountType.PERCENT,
+            discount_value=Decimal(10),
+            products=(
+                CampaignProductInput(
+                    product_id=product.id,
+                    relation_type=ProductRelationType.RELATED,
+                    discount_type=DiscountType.PERCENT,
+                    discount_value=Decimal(25),
+                ),
+            ),
+        ),
+    )
+
+    response = client.get(f"/products/{product.id}")
+
+    assert response.status_code == 200
+    assert "25,00 % indirim" in response.text
+    assert "19.499,25 TL" in response.text
 
 
 def test_dealer_pricing_update_saves_values_and_history(

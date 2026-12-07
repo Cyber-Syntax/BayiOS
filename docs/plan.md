@@ -428,6 +428,7 @@ Genel rule engine, optimal sepet seçimi, WMS/POS entegrasyonu ve otomatik satı
 - Normal 25.999, Oliz 23.999 ve %10 örneği hediye var/yok senaryolarını doğru gösterir.
 - Oliz fiyatı olmayan üründe bayi indirimi normal fiyat üzerinden örneklenir.
 - %10 yalnızca default öneridir; çalışan %15 girebilir.
+- Ürün detayındaki aktif kampanya kartı, satır bazlı indirim varsa rozet ve fiyatta o indirimi kullanır; satır indirimi yoksa kampanya genelindeki yüzde oranı kullanılır.
 - Campaign değişince eski sürüm ve eski Offer snapshot'ı değişmez.
 - Ürün özel nakit/kart minimumları genel oranla karışmaz.
 - Değişiklik olmayan düzenleme yeni sürüm veya history satırı üretmez.
