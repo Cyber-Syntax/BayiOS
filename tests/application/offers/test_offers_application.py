@@ -791,6 +791,116 @@ def test_auto_campaign_chooses_oliz_when_it_beats_campaign() -> None:
     assert item.campaign_snapshot is None
 
 
+def test_explicit_campaign_uses_campaign_even_when_oliz_is_cheaper() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="Klima",
+        name_normalized="klima",
+        regular_price=Decimal("50000.00"),
+        website_discounted_price=Decimal("40000.00"),
+        cost_price=Decimal("30000.00"),
+        physical_stock=1,
+    )
+    uow.products.add(product)
+    now = datetime.now(UTC)
+    campaign_id = create_campaign(
+        uow,
+        CampaignInput(
+            name="Düğün",
+            campaign_type=CampaignType.PRODUCT_DISCOUNT,
+            starts_at=now - timedelta(days=1),
+            ends_at=now + timedelta(days=30),
+            base_price_type=BasePriceType.REGULAR,
+            discount_type=DiscountType.PERCENT,
+            discount_value=Decimal(10),
+            products=(
+                CampaignProductInput(product.id, ProductRelationType.BENEFIT),
+            ),
+        ),
+    )
+    offer_id = create_offer(
+        uow,
+        OfferInput(
+            customer_name="Kampanya Seçili",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(
+                OfferItemInput(
+                    product.id,
+                    1,
+                    campaign_id=campaign_id,
+                ),
+            ),
+        ),
+    )
+
+    detail = get_offer_detail(uow, offer_id)
+
+    assert detail is not None
+    item = detail.items[0]
+    assert item.company_discount_source == "campaign"
+    assert item.campaign_name_snapshot == "Düğün"
+    assert item.base_price_used == Decimal("45000.00")
+    assert item.campaign_price == Decimal("45000.00")
+    assert item.unit_price_cash == Decimal("40500.00")
+
+
+def test_explicit_campaign_uses_link_discount_in_offer() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="Klima",
+        name_normalized="klima",
+        regular_price=Decimal("50000.00"),
+        website_discounted_price=Decimal("40000.00"),
+        cost_price=Decimal("30000.00"),
+        physical_stock=1,
+    )
+    uow.products.add(product)
+    now = datetime.now(UTC)
+    campaign_id = create_campaign(
+        uow,
+        CampaignInput(
+            name="Düğün",
+            campaign_type=CampaignType.PRODUCT_DISCOUNT,
+            starts_at=now - timedelta(days=1),
+            ends_at=now + timedelta(days=30),
+            base_price_type=BasePriceType.REGULAR,
+            discount_type=DiscountType.PERCENT,
+            discount_value=Decimal(10),
+            products=(
+                CampaignProductInput(
+                    product.id,
+                    ProductRelationType.RELATED,
+                    discount_type=DiscountType.PERCENT,
+                    discount_value=Decimal(25),
+                ),
+            ),
+        ),
+    )
+    offer_id = create_offer(
+        uow,
+        OfferInput(
+            customer_name="Satır İndirimi",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1, campaign_id=campaign_id),),
+        ),
+    )
+
+    detail = get_offer_detail(uow, offer_id)
+
+    assert detail is not None
+    item = detail.items[0]
+    assert item.company_discount_source == "campaign"
+    assert item.base_price_used == Decimal("37500.00")
+    assert item.campaign_price == Decimal("37500.00")
+    assert item.unit_price_cash == Decimal("33750.00")
+
+
 def test_preview_offer_line_exposes_auto_campaign_preview() -> None:
     uow, product = _campaign_fixture(
         Decimal("50000.00"), Decimal("46000.00"), Decimal(10)

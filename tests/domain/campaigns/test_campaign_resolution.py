@@ -117,6 +117,18 @@ def test_wedding_and_oliz_choose_best_per_line() -> None:
     assert _total(resolution.lines) == Decimal("18739.80")
 
 
+def test_explicit_campaign_ignores_cheaper_oliz() -> None:
+    resolution = resolve_basket(
+        _base_lines(),
+        _campaigns(_dugun()),
+        preferences={"l3": "c0"},
+    )
+
+    assert resolution.lines["l3"].source == "campaign"
+    assert resolution.lines["l3"].campaign_name == "Düğün"
+    assert resolution.lines["l3"].unit_discount == Decimal("4649.90")
+
+
 def test_bundle_is_one_time_and_allocated_pro_rata() -> None:
     lines = _base_lines() + [
         BasketLine("l4", "p4", "cat-kurutma", 1, Decimal(35699), None)

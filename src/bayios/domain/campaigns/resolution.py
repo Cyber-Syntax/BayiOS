@@ -148,6 +148,7 @@ def resolve_basket(
 
     allowed_by_line: dict[str, frozenset[str]] = {}
     forced_flat_ids: set[str] = set()
+    forced_campaign_by_line: dict[str, str] = {}
     for line in lines:
         preference = (preference_map.get(line.key) or "auto").strip()
         if preference == "auto":
@@ -158,6 +159,7 @@ def resolve_basket(
             allowed_by_line[line.key] = frozenset()
         else:
             allowed_by_line[line.key] = frozenset({preference})
+            forced_campaign_by_line[line.key] = preference
             campaign = next(
                 (item for item in campaigns if item.campaign_id == preference),
                 None,
@@ -185,6 +187,7 @@ def resolve_basket(
             line,
             active_campaigns,
             allowed_by_line[line.key],
+            include_oliz=line.key not in forced_campaign_by_line,
         )
         for line in lines
     }
@@ -485,11 +488,14 @@ def _best_alternative(
     line: BasketLine,
     campaigns: Sequence[BasketCampaign],
     allowed_campaign_ids: frozenset[str],
+    *,
+    include_oliz: bool = True,
 ) -> _Alternative:
     candidates: list[LineBenefit] = []
-    oliz = _oliz_benefit(line)
-    if oliz is not None:
-        candidates.append(oliz)
+    if include_oliz:
+        oliz = _oliz_benefit(line)
+        if oliz is not None:
+            candidates.append(oliz)
     for campaign in campaigns:
         if campaign.campaign_id not in allowed_campaign_ids:
             continue

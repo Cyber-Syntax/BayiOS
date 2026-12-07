@@ -490,6 +490,7 @@ Teklifler fiyat katmanlarını ve önerileri gösterir; nihai nakit/kart birim f
 - `AKBANK`/`akbank`/`AkbanK` tek banka kaydıdır ve `Akbank` görünür; hızlı ekleme mevcut kaydı döndürür.
 - Banka seçilmemiş kart teklifi genel oranla hesaplanır; A5'te banka boş basılır ve eski teklif snapshot'ı değişmez.
 - Kampanya seçilince Oliz uygulanmaz; iki kampanya birleşmez. Ürünün aktif kampanyası teklif satırına otomatik atanır; çalışan değiştirebilir.
+- Bir satırda kampanya açıkça seçilirse Oliz fiyatı daha düşük olsa bile kampanya (satır indirimi varsa o) kullanılır; yalnızca otomatik modda en yüksek indirim kazanır.
 - Teklif listesi araması yazarken otomatik çalışır; “Ara” butonuna basmadan sonuçlar güncellenir.
 - 50.000 normal / 46.000 Oliz / 45.000 düğün örneğinde %10 bayi indirimi 40.500 TL önerir; çalışan 40.000 veya 36.000 girebilir ve floor uyarısı engellemez.
 - Dönem/oran değişince eski teklif değişmez.
