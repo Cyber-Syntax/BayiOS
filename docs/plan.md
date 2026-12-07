@@ -444,7 +444,7 @@ Genel rule engine, optimal sepet seçimi, WMS/POS entegrasyonu ve otomatik satı
 
 Komisyonlar aylık dönemler halinde yönetilir. Banka isteğe bağlıdır: bankasız satır genel oranı, banka özel satır yalnız eşleşen bankayı etkiler. Taksit ve kategori limitleri dönem verisidir; kodda sabitlenmez. Ödero tutar bandı yapılandırılmış eşikle belirlenir. Sayısal oran/limit örnekleri dokümana eklenmez.
 
-Teklifler fiyat katmanlarını ve önerileri gösterir; nihai nakit/kart birim fiyatını çalışan girer. Kampanya satır bazında tek seçilir; kampanya seçilirse Oliz uygulanmaz ve iki kampanya birleşmez. Bayi indirimi teklif genelinde tek orandır ve teklif başına override edilebilir.
+Teklifler fiyat katmanlarını ve önerileri gösterir; nihai nakit/kart birim fiyatını çalışan girer. Kampanya ve Oliz aynı satırda yarışır; en yüksek indirimi veren kazanır. Kampanya satır bazında tek seçilir; iki kampanya birleşmez. Bayi indirimi teklif genelinde tek orandır ve teklif başına override edilebilir.
 
 Çoklu banka/taksit yan yana karşılaştırma, karma ödeme, otomatik POS fiyatı uygulaması ve genel kâr optimizasyonu M5 dışıdır.
 
@@ -489,8 +489,8 @@ Teklifler fiyat katmanlarını ve önerileri gösterir; nihai nakit/kart birim f
 - TV kategorisi 3 veya 9 yapılınca kod değişmez; kategori sınırları dönem verisidir.
 - `AKBANK`/`akbank`/`AkbanK` tek banka kaydıdır ve `Akbank` görünür; hızlı ekleme mevcut kaydı döndürür.
 - Banka seçilmemiş kart teklifi genel oranla hesaplanır; A5'te banka boş basılır ve eski teklif snapshot'ı değişmez.
-- Kampanya seçilince Oliz uygulanmaz; iki kampanya birleşmez. Ürünün aktif kampanyası teklif satırına otomatik atanır; çalışan değiştirebilir.
-- Bir satırda kampanya açıkça seçilirse Oliz fiyatı daha düşük olsa bile kampanya (satır indirimi varsa o) kullanılır; yalnızca otomatik modda en yüksek indirim kazanır.
+- Kampanya ve Oliz aynı satırda yarışır; en yüksek indirimi veren kazanır; iki kampanya birleşmez. Ürünün aktif kampanyası teklif satırına otomatik atanır; çalışan değiştirebilir.
+- Açık kampanya seçimi yalnızca aday kampanyayı belirler; Oliz her zaman yarışır. Kampanya seçilse bile Oliz daha düşükse Oliz uygulanır.
 - Teklif listesi araması yazarken otomatik çalışır; “Ara” butonuna basmadan sonuçlar güncellenir.
 - 50.000 normal / 46.000 Oliz / 45.000 düğün örneğinde %10 bayi indirimi 40.500 TL önerir; çalışan 40.000 veya 36.000 girebilir ve floor uyarısı engellemez.
 - Dönem/oran değişince eski teklif değişmez.
@@ -614,7 +614,7 @@ Nakit ve tüm kanal/banka/taksit kombinasyonları kâr-zararla görülebilir; ka
 
 1. **Sıfır Oliz yoktur.** `website_discounted_price` ve `website_price_snapshot` için `0` değeri `NULL` kabul edilir; veri temizlenir ve yeni kayıtlarda sıfır kabul edilmez. Oliz yoksa Oliz hakedişi gösterilmez; kâr normal fiyat üzerinden bayi indirimiyle hesaplanır.
 2. **İndirim sırası:** normal fiyat -> şirket indirimi (kampanya veya Oliz) -> bayi indirimi -> varsa elle girilen nihai fiyat. Kampanya ve bayi indirimi üst üste uygulanır: `40.000 -> düğün %10 -> 36.000 -> bayi %10 -> 32.400`.
-3. **Şirket indirimi seçimi:** kampanya varsa ve Oliz de varsa, normal fiyattan en yüksek indirimi veren kaynak seçilir (`normal - kampanya fiyatı` ile `normal - Oliz` karşılaştırılır). Çalışan belirli bir kampanyayı seçerse o kampanya kullanılır; “Kampanya yok” seçilirse yalnız Oliz değerlendirilir.
+3. **Şirket indirimi seçimi:** kampanya varsa ve Oliz de varsa, normal fiyattan en yüksek indirimi veren kaynak seçilir (`normal - kampanya fiyatı` ile `normal - Oliz` karşılaştırılır). Çalışan belirli bir kampanyayı seçerse yalnızca o kampanya aday olur; Oliz yine değerlendirilir ve en yüksek indirim kazanır. “Kampanya yok” seçilirse yalnız Oliz değerlendirilir.
 4. **Hakediş:** seçilen şirket indiriminin `%85`’i bayi geliridir. Kampanya seçildiyse kampanya indirim tutarının, Oliz seçildiyse `normal - Oliz` farkının `%85`’i; ikisi aynı anda ödenmez. Hakediş, bayi indiriminden veya elle girilen fiyattan bağımsızdır; bu indirimleri bayi kendi marjından yapar.
 5. **Kâr/zarar:** nakit için `satış + hakediş - maliyet`; kart için `satış x (1 - komisyon/100) + hakediş - maliyet`. Marj, gelir (komisyon sonrası satış + hakediş) üzerinden hesaplanır. Maliyet yoksa kâr/marj gösterilmez.
 6. **Senaryolar:** normal fiyat, bayi indirimi, Oliz (varsa), kampanya, kampanya + bayi indirimi ve elle girilen fiyat ayrı senaryolar olarak gösterilir. Üstte senaryo özeti, altta seçili teklifin tüm nakit/kart/kanal/banka/taksit detayı yer alır.
@@ -679,7 +679,7 @@ Not: Hakedişler yalnız kampanya indiriminden hesaplanır; bayi indirimi hakedi
 - `OfferPriceLayers(website_price=0)` -> `base_price` normal fiyat; Oliz hakedişi 0.
 - Senaryo tablosu sembolik değerlerle üretilir; kampanyasız elle girilen düşük fiyatta kâr negatiftir.
 - `%10 kampanya + %10 bayi` -> 32.400; kampanya hakedişi 4.000 x %85 = 3.400; bayi indirimi hakediş üretmez.
-- Kampanya ve Oliz birlikteyken otomatik seçim en yüksek indirimi seçer; açık kampanya seçimi override eder.
+- Kampanya ve Oliz birlikteyken en yüksek indirim kazanır; açık kampanya seçimi yalnızca adayı belirler, Oliz'i dışlamaz.
 - Sıfır Oliz içeren ürün içe aktarma ve ürün kaydı `NULL` üretir; migration sonrası 1.470 ürün temizlenir.
 - Karşılaştırma tablosu bayi indirimi değişince yenilenir; formda toplam normal/Oliz/maliyet/kâr görünür.
 - Sepette kampanya adı ve etkisi görünür; Oliz yoksa Oliz kolonu gizlenir.

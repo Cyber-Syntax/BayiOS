@@ -1588,7 +1588,7 @@ Başlangıç: Fiziksel stok 5, açık rezervasyon 0.
 7. Banka/taksit bazlı komisyon oranları çözümlenir (örnek değerler yalnızca sentetik test verisidir).
 8. Ödero tutar bandı altı ve üstü farklı komisyon oranı kullanır; eşik sepet toplamına uygulanır.
 9. Business kart ve TV kategorisi limitleri ayrı boyut olarak uygulanır. Banka özel limit, aynı kapsamdaki bankasız genel limitin yerine geçer ve diğer bankaları etkilemez; kategori sınırı bankadan bağımsızdır. Limit değerleri dönem verisidir; değiştirildiğinde kod değişmez.
-10. Kampanya seçilince Oliz uygulanmaz ve iki kampanya birleşmez.
+10. Kampanya ve Oliz aynı satırda yarışır; en yüksek indirim kazanır ve iki kampanya birleşmez.
 11. Manuel nakit/kart fiyatı floor veya kâr referansının altında kalırsa uyarı gösterilir; kayıt engellenmez.
 12. Komisyon dönemi değişince eski teklifin snapshot'ı değişmez.
 13. Kabul edilmiş tekliften rezervasyon dönüşümü retry edildiğinde duplicate rezervasyon oluşmaz.
