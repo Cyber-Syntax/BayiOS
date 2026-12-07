@@ -9,7 +9,11 @@ from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
 
-from bayios.adapters.db.models.products import Product, ProductCategory
+from bayios.adapters.db.models.products import (
+    Product,
+    ProductCategory,
+    ProductExternalIdHistory,
+)
 from bayios.application.campaigns import (
     CampaignInput,
     CampaignProductInput,
@@ -628,4 +632,248 @@ def test_home_active_campaigns_kpi_shows_count(
     assert response.status_code == 200
     assert "CampaignListItem" not in response.text
     assert '<div class="kpi-value">1</div>' in response.text
+
+
+def test_resolve_campaign_products_reports_matches_missing_and_aliases(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = _product(fake_uow)
+    product.external_id = "1001 KMX"
+    archived = Product(
+        id=uuid.uuid4(),
+        name="Eski Televizyon",
+        name_normalized="eski televizyon",
+        external_id="1002 KMP HA",
+        is_archived=True,
+    )
+    fake_uow.products.add(archived)
+    fake_uow.products.add_external_id_history(
+        ProductExternalIdHistory(
+            product_id=product.id,
+            external_id="1999 ESKI",
+        )
+    )
+
+    response = client.post(
+        "/campaigns/products/resolve",
+        json={"codes": "1001 KMX\n1999 ESKI\nYOK-123\n1002 KMP HA"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["input_count"] == 4
+    assert [item["input_code"] for item in payload["items"]] == [
+        "1001 KMX",
+        "1999 ESKI",
+        "1002 KMP HA",
+    ]
+    assert [item["matched_via"] for item in payload["items"]] == [
+        "external_id",
+        "history",
+        "external_id",
+    ]
+    assert payload["items"][1]["product_id"] == str(product.id)
+    assert payload["items"][2]["is_archived"] is True
+    assert payload["missing"] == [{"code": "YOK-123", "line_number": 3}]
+    assert payload["duplicate_lines"] == []
+
+
+def test_resolve_campaign_products_reports_duplicate_lines(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = _product(fake_uow)
+    product.external_id = "1001 KMX"
+
+    response = client.post(
+        "/campaigns/products/resolve",
+        json={"codes": "1001 KMX\n1001 KMX"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["duplicate_lines"] == [
+        {"code": "1001 KMX", "line_number": 2}
+    ]
+
+
+def test_resolve_campaign_products_rejects_empty_and_oversized_lists(
+    client: TestClient,
+) -> None:
+    empty = client.post("/campaigns/products/resolve", json={"codes": " \n"})
+    oversized = client.post(
+        "/campaigns/products/resolve",
+        json={"codes": "\n".join(f"ID-{index}" for index in range(2_001))},
+    )
+    invalid = client.post(
+        "/campaigns/products/resolve",
+        json={"codes": 123},
+    )
+
+    assert empty.status_code == 400
+    assert "En az bir ürün ID" in empty.json()["detail"]
+    assert oversized.status_code == 400
+    assert "2.000" in oversized.json()["detail"]
+    assert invalid.status_code == 400
+    assert "Ürün ID listesi gerekli" in invalid.json()["detail"]
+
+
+def test_campaign_form_shows_bulk_paste_and_product_ids(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = _product(fake_uow)
+    product.external_id = "1001 KMX"
+
+    new_form = client.get("/campaigns/new")
+    picker = client.get("/campaigns/picker?q=Buz")
+    location = _create_campaign(client, fake_uow)
+    edit_form = client.get(f"{location}/edit")
+
+    assert new_form.status_code == 200
+    assert "Toplu ürün yapıştır" in new_form.text
+    assert 'id="bulk-codes"' in new_form.text
+    assert 'id="bulk-relation"' in new_form.text
+    assert 'name="products_json"' in new_form.text
+    assert "product-row-compact" in new_form.text
+    assert "Önizle" in new_form.text
+    assert "1001 KMX" in picker.text
+    assert "1001 KMX" in edit_form.text
+
+
+def test_campaign_accepts_two_thousand_products(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    rows: list[dict[str, str]] = []
+    for index in range(2_000):
+        product = Product(
+            id=uuid.uuid4(),
+            name=f"Ürün {index:04d}",
+            name_normalized=f"urun {index:04d}",
+        )
+        fake_uow.products.add(product)
+        rows.append(
+            {
+                "product_id": str(product.id),
+                "relation_type": "related",
+                "quantity_required": "",
+                "discount_type": "",
+                "discount_value": "",
+                "base_price_type": "",
+                "applies_per_unit": "1",
+                "gift_price": "",
+            }
+        )
+
+    response = client.post(
+        "/campaigns",
+        data={
+            "name": "Büyük Kampanya",
+            "campaign_type": "product_discount",
+            "starts_at": "2026-01-01",
+            "ends_at": "2027-12-31",
+            "base_price_type": "regular",
+            "discount_type": "percent",
+            "discount_value": "10",
+            "products_json": json.dumps(rows),
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+
+
+def test_campaign_rejects_more_than_two_thousand_products(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    rows: list[dict[str, str]] = []
+    for index in range(2_001):
+        product = Product(
+            id=uuid.uuid4(),
+            name=f"Ürün {index:04d}",
+            name_normalized=f"urun {index:04d}",
+        )
+        fake_uow.products.add(product)
+        rows.append(
+            {
+                "product_id": str(product.id),
+                "relation_type": "related",
+                "quantity_required": "",
+                "discount_type": "",
+                "discount_value": "",
+                "base_price_type": "",
+                "applies_per_unit": "1",
+                "gift_price": "",
+            }
+        )
+
+    response = client.post(
+        "/campaigns",
+        data={
+            "name": "Aşırı Büyük Kampanya",
+            "campaign_type": "product_discount",
+            "starts_at": "2026-01-01",
+            "ends_at": "2027-12-31",
+            "base_price_type": "regular",
+            "discount_type": "percent",
+            "discount_value": "10",
+            "products_json": json.dumps(rows),
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 400
+    assert "en fazla 2.000 ürün ilişkisi" in response.text
+
+
+
+
+def test_campaign_accepts_products_json_with_relation_and_quantity(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = _product(fake_uow)
+
+    response = client.post(
+        "/campaigns",
+        data={
+            "name": "JSON Kampanyası",
+            "campaign_type": "product_discount",
+            "starts_at": "2026-01-01",
+            "ends_at": "2027-12-31",
+            "base_price_type": "regular",
+            "discount_type": "percent",
+            "discount_value": "10",
+            "products_json": json.dumps(
+                [
+                    {
+                        "product_id": str(product.id),
+                        "relation_type": "benefit",
+                        "quantity_required": "2",
+                        "discount_type": "",
+                        "discount_value": "",
+                        "base_price_type": "",
+                        "applies_per_unit": "1",
+                        "gift_price": "",
+                    }
+                ]
+            ),
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    detail = client.get(response.headers["location"])
+    assert "Buzdolabı" in detail.text
+    assert "Fayda ürünü" in detail.text
+    assert ">2</td>" in detail.text
+
+
+def test_campaign_rejects_invalid_products_json(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = _product(fake_uow)
+    data = _campaign_data(product.id)
+    data["products_json"] = "{bozuk"
+
+    response = client.post("/campaigns", data=data, follow_redirects=False)
+
+    assert response.status_code == 400
+    assert "Ürün listesi okunamadı." in response.text
 
