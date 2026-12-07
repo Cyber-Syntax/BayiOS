@@ -336,8 +336,8 @@
           <label for="bulk-codes">Ürün ID'leri</label>
           <textarea id="bulk-codes" class="form-control mono" rows="5"
                     x-model="pasteText"
-                    placeholder="1001 KMX&#10;1001 KMX S&#10;1002 KMP HA"></textarea>
-          <small class="muted">Excel'de ID sütununu kopyalayıp buraya bırakın. Her satır bir ürün olur.</small>
+                    placeholder="1234567890&#10;9876543210"></textarea>
+          <small class="muted">Excel'de ID sütununu kopyalayıp buraya bırakın. Ürün adı değil, ID yapıştırın; her satır bir ürün olur.</small>
         </div>
         <div class="bulk-paste-actions">
           <button type="button" class="btn btn-primary" @click="previewPaste()"
