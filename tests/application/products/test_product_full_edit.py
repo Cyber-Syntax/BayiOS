@@ -236,6 +236,64 @@ def test_create_manual_product_rejects_external_id_of_another_product() -> None:
         create_manual_product(uow, name="Ürün 2", external_id="SHARED")
 
 
+def test_create_manual_product_saves_dealer_pricing_and_history() -> None:
+    uow = FakeUnitOfWork()
+
+    product = create_manual_product(
+        uow,
+        name="Bayi Fiyatlı Ürün",
+        dealer_pricing=DealerPricingInput(
+            cash_floor_price=Decimal("90.00"),
+            card_floor_price=Decimal("95.00"),
+            note="  Kasım bayi fiyatı  ",
+        ),
+    )
+
+    pricing = uow.dealer_pricing.get(product.id)
+    assert pricing is not None
+    assert pricing.cash_floor_price == Decimal("90.00")
+    assert pricing.card_floor_price == Decimal("95.00")
+    assert pricing.note == "Kasım bayi fiyatı"
+    assert uow.committed
+
+    history = uow.dealer_pricing.get_history(product.id)
+    assert len(history) == 1
+    assert history[0].old_cash_floor is None
+    assert history[0].new_cash_floor == Decimal("90.00")
+    assert history[0].old_card_floor is None
+    assert history[0].new_card_floor == Decimal("95.00")
+    assert history[0].note == "Kasım bayi fiyatı"
+
+
+def test_create_manual_product_skips_blank_dealer_pricing() -> None:
+    uow = FakeUnitOfWork()
+
+    product = create_manual_product(
+        uow,
+        name="Bayi Fiyatsız Ürün",
+        dealer_pricing=DealerPricingInput(),
+    )
+
+    assert uow.dealer_pricing.get(product.id) is None
+    assert uow.dealer_pricing.get_history(product.id) == []
+
+
+def test_create_manual_product_rejects_negative_floor_prices_without_writes() -> None:
+    uow = FakeUnitOfWork()
+
+    with pytest.raises(ValidationError, match="taban fiyatları negatif olamaz"):
+        create_manual_product(
+            uow,
+            name="Negatif Tabanlı Ürün",
+            dealer_pricing=DealerPricingInput(
+                cash_floor_price=Decimal("-1.00")
+            ),
+        )
+
+    assert uow.products.get_all() == []
+    assert uow.dealer_pricing.pricing == {}
+
+
 def test_external_id_of_another_product_is_rejected() -> None:
     uow = FakeUnitOfWork()
     first = create_manual_product(uow, name="Ürün 1")

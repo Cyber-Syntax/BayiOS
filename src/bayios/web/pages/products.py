@@ -413,6 +413,9 @@ def create_product_route(
     physical_stock: Annotated[int, Form()] = 0,
     category_id: Annotated[str | None, Form()] = None,
     external_id: Annotated[str | None, Form()] = None,
+    cash_floor_price: Annotated[str | None, Form()] = None,
+    card_floor_price: Annotated[str | None, Form()] = None,
+    dealer_note: Annotated[str | None, Form()] = None,
 ) -> Response:
     try:
         reg = _parse_decimal_form(regular_price)
@@ -428,6 +431,11 @@ def create_product_route(
             category_id=_parse_uuid_form(category_id),
             actor=actor,
             external_id=external_id,
+            dealer_pricing=DealerPricingInput(
+                cash_floor_price=_parse_decimal_form(cash_floor_price),
+                card_floor_price=_parse_decimal_form(card_floor_price),
+                note=dealer_note,
+            ),
         )
     except ProductAlreadyExistsError as exc:
         return _error_redirect("/products", str(exc))

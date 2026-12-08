@@ -922,7 +922,7 @@ def test_export_endpoints(client: TestClient) -> None:
     assert xlsx_res.content.startswith(b"PK")
 
 
-def test_new_product_modal_has_optional_scraper_id_field(
+def test_new_product_modal_contains_all_edit_product_fields(
     client: TestClient,
 ) -> None:
     page = client.get("/products")
@@ -933,6 +933,21 @@ def test_new_product_modal_has_optional_scraper_id_field(
         "Boş bırakılabilir. Girilirse aynı ID ile ikinci ürün eklenemez."
         in page.text
     )
+    for field in (
+        "name",
+        "category_id",
+        "regular_price",
+        "website_discounted_price",
+        "cost_price",
+        "cash_floor_price",
+        "card_floor_price",
+        "dealer_note",
+        "physical_stock",
+    ):
+        assert f'name="{field}"' in page.text
+    assert "Nakit Taban (TL)" in page.text
+    assert "Kart Taban (TL)" in page.text
+    assert "Bayi Notu" in page.text
 
 
 def test_post_create_manual_product_route(client: TestClient, fake_uow: FakeUnitOfWork) -> None:
@@ -944,6 +959,9 @@ def test_post_create_manual_product_route(client: TestClient, fake_uow: FakeUnit
             "regular_price": "25.000 TL",
             "website_discounted_price": "22.500 TL",
             "cost_price": "18.000 TL",
+            "cash_floor_price": "20.000 TL",
+            "card_floor_price": "21.000 TL",
+            "dealer_note": "Test bayi notu",
             "physical_stock": "4",
         },
         follow_redirects=False,
@@ -956,6 +974,11 @@ def test_post_create_manual_product_route(client: TestClient, fake_uow: FakeUnit
     assert prod.external_id == "7188220260"
     assert prod.regular_price == Decimal(25000)
     assert prod.physical_stock == 4
+    pricing = fake_uow.dealer_pricing.get(prod.id)
+    assert pricing is not None
+    assert pricing.cash_floor_price == Decimal(20000)
+    assert pricing.card_floor_price == Decimal(21000)
+    assert pricing.note == "Test bayi notu"
 
 
 def test_post_create_duplicate_external_id_shows_turkish_error(

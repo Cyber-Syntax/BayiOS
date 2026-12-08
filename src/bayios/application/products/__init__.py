@@ -96,6 +96,7 @@ def create_manual_product(
     actor: ActorContext | None = None,
     *,
     external_id: str | None = None,
+    dealer_pricing: DealerPricingInput | None = None,
 ) -> Product:
     clean_name = name.strip()
     if not clean_name:
@@ -105,6 +106,18 @@ def create_manual_product(
     new_external_id = (external_id or "").strip() or None
     now = datetime.now(UTC)
     actor = actor or ActorContext()
+
+    floors: tuple[Decimal | None, Decimal | None] | None = None
+    if dealer_pricing is not None:
+        try:
+            floors = validate_floor_prices(
+                dealer_pricing.cash_floor_price,
+                dealer_pricing.card_floor_price,
+            )
+        except ValueError as exc:
+            raise ValidationError(
+                "Nakit ve kart taban fiyatları negatif olamaz."
+            ) from exc
 
     with uow:
         existing = uow.products.get_by_normalized_name(norm_name)
@@ -184,6 +197,18 @@ def create_manual_product(
                     changed_by_device=actor.device_name,
                 )
             )
+        if dealer_pricing is not None and floors is not None:
+            clean_note = (dealer_pricing.note or "").strip() or None
+            if floors[0] is not None or floors[1] is not None or clean_note is not None:
+                apply_dealer_pricing_values(
+                    uow,
+                    product_id=prod_id,
+                    cash_floor_price=floors[0],
+                    card_floor_price=floors[1],
+                    note=dealer_pricing.note,
+                    actor=actor,
+                    now=now,
+                )
         if physical_stock != 0:
             uow.products.add_stock_movement(
                 StockMovement(

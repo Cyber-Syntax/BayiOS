@@ -247,7 +247,7 @@ Gerçek bayi dosyasının incelenmesi sonucunda saptanan biçim özellikleri ve 
    - `/products`: Ürün listesi, responsive arama kutusu ("Ara" butonu tek satırda), "Yeni Ürün Ekle" butonu, sayfalama.
    - Üst arama/filtre alanı sticky; seçim varken toplu işlem çubuğu ekran altında sticky footer olarak gösterilir (seçilen sayısı, "Tümünü seç", "Kategori Ata", "Seçilenleri Arşivle", "Seçilenleri Sil") ve içerik için alt boşluk bırakılır.
    - Satırın boş alanına tıklama tüm ekran boyutlarında satır seçimini değiştirir; bağlantı, buton, checkbox ve form alanları hariçtir. "Tümünü seç" hem tablo başlığında hem sticky çubukta bulunur; dar ekranda başlık gizlense de çubuktan kullanılabilir.
-   - `/products/new`: Manuel ürün ekleme modalı/formu (ad, opsiyonel scraper ID'si, fiyatlar, kategori, başlangıç stoğu).
+   - `/products/new`: Manuel ürün ekleme modalı/formu; düzenleme modalındaki tüm alanları taşır (ad, opsiyonel scraper ID'si, fiyatlar, nakit/kart taban fiyatı, bayi notu, kategori, başlangıç stoğu).
    - `/products/{id}`: Ürün detay kartı, kategori bilgisi, doğrudan stok güncelleme alanı, fiyat ve stok hareket geçmişi sekmeleri.
    - `/products/archive`, `/products/delete`, `/products/bulk-category`: Toplu arşivleme, çift onaylı silme ve toplu kategori atama endpoint'leri.
    - `/imports/products`: CSV/XLSX dosya yükleme alanı (drag & drop ve dosya seçici).
@@ -285,7 +285,7 @@ Gerçek bayi dosyasının incelenmesi sonucunda saptanan biçim özellikleri ve 
 - Önizleme tablosunda hatalı ve çakışmalı satırlar listenin en başında listelenir.
 - "Sorunluları Atla" tıklandığında yalnızca hatalı satırlar `skip` kararına geçer; geçerli satırların kararları korunur.
 - Önizlemede tümü atlandığında commit sonucu "0 yeni ürün eklendi, 0 ürün güncellendi, X satır atlandı" bilgisini tam doğrulukla raporlar; yanlış ekleme/güncelleme sayısı üretmez.
-- Manuel ürün ekleme formu geçerli verilerle yeni ürün kaydı açar; başlangıç fiyat ve stok geçmişi oluşturur. Girilen scraper ID'si ürünün `external_id` alanına yazılır ve içe aktarmada öncelikli eşleşmede kullanılır; boş ID `NULL` olur, başka bir ürünün güncel veya alias ID'siyle çakışan ID reddedilir.
+- Manuel ürün ekleme formu geçerli verilerle yeni ürün kaydı açar; başlangıç fiyat ve stok geçmişi oluşturur. Girilen scraper ID'si ürünün `external_id` alanına yazılır ve içe aktarmada öncelikli eşleşmede kullanılır; boş ID `NULL` olur, başka bir ürünün güncel veya alias ID'siyle çakışan ID reddedilir. Nakit/kart taban fiyatı veya bayi notu girildiğinde bayi fiyat kaydı ve fiyat geçmişi oluşur.
 - Seçilen ürünler toplu olarak arşivlenebilir (`is_archived=True`); arşivdekiler varsayılan aramada gizlenir ve istendiğinde geri alınabilir.
 - Silme işlemi iki aşamalı doğrulama (çift onay) tamamlanmadan DB'den kayıt silmez; 2. onay verildiğinde kalıcı silinir. Açık rezervasyonu olan ürün için silme talebi reddedilir.
 - Ürün ekranından doğrudan stok güncellendiğinde fiziksel stok değişir ve `manual_adjustment` hareketi yazılır.
