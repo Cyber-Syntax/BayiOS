@@ -93,6 +93,36 @@ def _offer_with_item(session: Session) -> uuid.UUID:
     return offer.id
 
 
+def test_offer_extra_share_persists(
+    session_factory: sessionmaker[Session],
+) -> None:
+    setup = session_factory()
+    try:
+        offer_id = _offer_with_item(setup)
+    finally:
+        setup.close()
+
+    session = session_factory()
+    try:
+        offer = session.get(Offer, offer_id)
+        assert offer is not None
+        assert offer.extra_share_amount == Decimal("0.00")
+        offer.extra_share_amount = Decimal("100.00")
+        offer.extra_share_note = "Harici hakediş"
+        session.commit()
+    finally:
+        session.close()
+
+    check = session_factory()
+    try:
+        offer = check.get(Offer, offer_id)
+        assert offer is not None
+        assert offer.extra_share_amount == Decimal("100.00")
+        assert offer.extra_share_note == "Harici hakediş"
+    finally:
+        check.close()
+
+
 def test_reserve_offer_is_atomic_under_concurrency(
     session_factory: sessionmaker[Session],
 ) -> None:

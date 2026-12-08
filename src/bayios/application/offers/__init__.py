@@ -92,6 +92,8 @@ class OfferInput:
     dealer_discount_cash_percent: Decimal = Decimal(10)
     cash_total_override: Decimal | None = None
     card_total_override: Decimal | None = None
+    extra_share_amount: Decimal = Decimal(0)
+    extra_share_note: str | None = None
     created_at: datetime | None = None
 
 
@@ -183,6 +185,7 @@ class OfferProfitSummary:
     total_oliz_share: Decimal = Decimal(0)
     total_commission_amount: Decimal = Decimal(0)
     commission_percent: Decimal | None = None
+    extra_share: Decimal = Decimal(0)
 
 
 def build_offer_line_analyses(
@@ -281,6 +284,9 @@ def build_offer_line_analyses(
 
 def build_offer_profit_summary(detail: OfferDetail) -> OfferProfitSummary:
     offer = detail.offer
+    extra_share = quantize_money(
+        getattr(offer, "extra_share_amount", None) or Decimal(0)
+    )
     lines: list[OfferProfitLine] = []
     for analysis in build_offer_line_analyses(detail):
         if not analysis.installments:
@@ -360,6 +366,7 @@ def build_offer_profit_summary(detail: OfferDetail) -> OfferProfitSummary:
     total_revenue = (
         sum((line.total_revenue for line in lines), Decimal(0))
         + manual_adjustment
+        + extra_share
     )
     total_cost = sum(
         (line.cost for line in lines if line.cost is not None), Decimal(0)
@@ -370,6 +377,7 @@ def build_offer_profit_summary(detail: OfferDetail) -> OfferProfitSummary:
             Decimal(0),
         )
         + manual_adjustment
+        + extra_share
     )
     has_missing_cost = any(line.cost is None for line in lines)
     margin = (
@@ -408,6 +416,7 @@ def build_offer_profit_summary(detail: OfferDetail) -> OfferProfitSummary:
         total_oliz_share=total_oliz_share,
         total_commission_amount=total_commission_amount,
         commission_percent=commission_percent,
+        extra_share=extra_share,
     )
 
 
@@ -1329,6 +1338,8 @@ def _create_offer_in_uow(
     ):
         raise ValidationError("Nakit bayi indirimi %0 ile %100 arasında olmalıdır.")
     _validate_totals_overrides(data)
+    if data.extra_share_amount < 0:
+        raise ValidationError("Ek hakediş negatif olamaz.")
 
     prepared = _prepare_items(uow, data)
     prepared = _apply_manual_totals(prepared, data)
@@ -1411,6 +1422,8 @@ def _create_offer_in_uow(
         cost_total=extra_totals.cost_total,
         cash_total_override=data.cash_total_override,
         card_total_override=data.card_total_override,
+        extra_share_amount=quantize_money(data.extra_share_amount),
+        extra_share_note=_clean(data.extra_share_note),
         note=_clean(data.note),
         created_at=created_at,
         updated_at=now,
@@ -1526,6 +1539,9 @@ def _offer_input_matches(
         and _clean(offer.note) == _clean(data.note)
         and offer.cash_total_override == data.cash_total_override
         and offer.card_total_override == data.card_total_override
+        and (offer.extra_share_amount or Decimal(0))
+        == quantize_money(data.extra_share_amount)
+        and _clean(offer.extra_share_note) == _clean(data.extra_share_note)
     )
 
 
@@ -1558,6 +1574,8 @@ def _update_offer_in_uow(
     ):
         raise ValidationError("Nakit bayi indirimi %0 ile %100 arasında olmalıdır.")
     _validate_totals_overrides(data)
+    if data.extra_share_amount < 0:
+        raise ValidationError("Ek hakediş negatif olamaz.")
     offer = uow.offers.get_for_update(offer_id)
     if offer is None:
         raise NotFoundError("Teklif bulunamadı.")
@@ -1623,6 +1641,8 @@ def _update_offer_in_uow(
     offer.dealer_discount_cash_percent = data.dealer_discount_cash_percent
     offer.cash_total_override = data.cash_total_override
     offer.card_total_override = data.card_total_override
+    offer.extra_share_amount = quantize_money(data.extra_share_amount)
+    offer.extra_share_note = _clean(data.extra_share_note)
     offer.commission_period_id = period.id if period else None
     offer.commission_period_key_snapshot = period.period_key if period else None
     offer.commission_percent_snapshot = (

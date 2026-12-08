@@ -226,6 +226,43 @@ def test_offer_export_and_template_omit_customer_phone() -> None:
     assert "Telefon" not in template_headers
 
 
+def test_offer_extra_share_round_trip() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="Ek Hakedişli Ürün",
+        name_normalized="ek hakedişli ürün",
+        regular_price=Decimal(10000),
+        physical_stock=1,
+    )
+    uow.products.add(product)
+    create_offer(
+        uow,
+        OfferInput(
+            customer_name="Ek Hakediş Müşterisi",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+            extra_share_amount=Decimal("100.00"),
+            extra_share_note="Harici hakediş",
+        ),
+    )
+
+    data = export_offers_xlsx(uow)
+    workbook = load_workbook(io.BytesIO(data))
+    sheet = workbook["Teklifler"]
+    headers = [
+        sheet.cell(row=1, column=index).value
+        for index in range(1, sheet.max_column + 1)
+    ]
+    extra_column = headers.index("Ek Hakediş") + 1
+    assert float(sheet.cell(row=2, column=extra_column).value) == 100.0
+
+    preview = preview_offer_import(uow, data)
+    assert preview.rows[0].decision == "skip"
+
+
 def test_offer_round_trip_skips_unchanged_draft() -> None:
     uow, offer_id = _fixture()
     data = export_offers_xlsx(uow)

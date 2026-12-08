@@ -119,6 +119,9 @@
         {% if offer.cash_total_override is not none or offer.card_total_override is not none %}
         <div class="kv-row"><dt>Manuel Toplam</dt><dd>Nakit: {% if offer.cash_total_override is not none %}{{ offer.cash_total_override | tr_money }} TL{% else %}—{% endif %} · Kart: {% if offer.card_total_override is not none %}{{ offer.card_total_override | tr_money }} TL{% else %}—{% endif %}</dd></div>
         {% endif %}
+        {% if offer.extra_share_amount %}
+        <div class="kv-row"><dt>Ek Hakediş</dt><dd>{{ offer.extra_share_amount | tr_money }} TL{% if offer.extra_share_note %} <span class="muted small">· {{ offer.extra_share_note }}</span>{% endif %}</dd></div>
+        {% endif %}
       </dl>
     </div>
   </section>
@@ -206,6 +209,7 @@
       <span>Komisyon Sonrası: <strong>{{ profit_summary.total_net_after_commission | tr_money }} TL</strong></span>
       <span>Toplam Kampanya Hakedişi: <strong>{{ profit_summary.total_campaign_share | tr_money }} TL</strong></span>
       {% if ns.has_oliz %}<span>Toplam Oliz Hakedişi: <strong>{{ profit_summary.total_oliz_share | tr_money }} TL</strong></span>{% endif %}
+      {% if profit_summary.extra_share %}<span>Ek Hakediş: <strong>{{ profit_summary.extra_share | tr_money }} TL</strong>{% if offer.extra_share_note %} <span class="muted small">({{ offer.extra_share_note }})</span>{% endif %}</span>{% endif %}
       <span>Toplam Gelir: <strong>{{ profit_summary.total_revenue | tr_money }} TL</strong></span>
       <span>Toplam Maliyet: <strong>{{ profit_summary.total_cost | tr_money }} TL</strong></span>
       <span>Toplam Kâr: <strong>{{ profit_summary.total_profit | tr_money }} TL</strong></span>

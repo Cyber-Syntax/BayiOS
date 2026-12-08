@@ -41,6 +41,8 @@ from bayios.application.offers import (
 )
 from bayios.application.offers.io import export_offers_xlsx
 from bayios.application.offers.json_io import export_offers_json
+from bayios.application.offers.reporting import build_feasibility_report
+from bayios.application.offers.reporting_io import export_feasibility_xlsx
 from bayios.application.products import search_products
 from bayios.domain.commissions import (
     CARD_NETWORKS,
@@ -184,6 +186,147 @@ def export_offers_json_route(
         content=content,
         media_type="application/json",
         headers=attachment_headers("bayios-teklifler", "json"),
+    )
+
+
+def _feasibility_period_label(selected_date: str, window: object) -> str:
+    if selected_date == "custom":
+        start_date = getattr(window, "start_date", None)
+        end_date = getattr(window, "end_date", None)
+        if start_date is not None and end_date is not None:
+            return f"{start_date:%d.%m.%Y} - {end_date:%d.%m.%Y}"
+        if start_date is not None:
+            return f"{start_date:%d.%m.%Y} - ..."
+        if end_date is not None:
+            return f"... - {end_date:%d.%m.%Y}"
+        return "Özel Aralık"
+    return dict(DATE_FILTER_OPTIONS).get(selected_date, "Tüm Tarihler")
+
+
+def _feasibility_context(
+    uow: UnitOfWorkDep,
+    *,
+    status: str,
+    date_filter: str,
+    date_start: str | None,
+    date_end: str | None,
+    group_by: str,
+) -> dict[str, object]:
+    selected = status if status in {value for value, _ in STATUS_FILTERS} else ""
+    selected_date = (
+        date_filter if date_filter in DATE_FILTER_VALUES else ""
+    )
+    selected_group = group_by if group_by in {"day", "month"} else "day"
+    window = resolve_date_filter(selected_date, date_start, date_end)
+    report = build_feasibility_report(
+        uow,
+        status=selected or None,
+        created_from=window.start_at if window is not None else None,
+        created_to=window.end_at if window is not None else None,
+        group_by=selected_group,
+    )
+    return {
+        "active_nav": "offers",
+        "report": report,
+        "status": selected,
+        "status_options": STATUS_FILTERS,
+        "status_label": dict(STATUS_FILTERS).get(selected, "Tümü"),
+        "status_labels": OFFER_STATUS_LABELS,
+        "payment_labels": PAYMENT_TYPE_LABELS,
+        "date_filter": selected_date,
+        "date_start": date_start or "",
+        "date_end": date_end or "",
+        "date_filter_options": DATE_FILTER_OPTIONS,
+        "group_by": selected_group,
+        "period_label": _feasibility_period_label(selected_date, window),
+        "has_filters": bool(selected) or bool(selected_date),
+        "filter_query": urlencode(
+            {
+                key: value
+                for key, value in {
+                    "status": selected,
+                    "date_filter": selected_date,
+                    "date_start": date_start or "",
+                    "date_end": date_end or "",
+                    "group_by": selected_group,
+                }.items()
+                if value
+            }
+        ),
+    }
+
+
+@router.get("/feasibility", response_class=HTMLResponse)
+def feasibility_page(
+    request: Request,
+    uow: UnitOfWorkDep,
+    status: Annotated[str, Query()] = "accepted",
+    date_filter: Annotated[str, Query()] = "month",
+    date_start: Annotated[str | None, Query()] = None,
+    date_end: Annotated[str | None, Query()] = None,
+    group_by: Annotated[str, Query()] = "day",
+) -> HTMLResponse:
+    context = _feasibility_context(
+        uow,
+        status=status,
+        date_filter=date_filter,
+        date_start=date_start,
+        date_end=date_end,
+        group_by=group_by,
+    )
+    return templates.TemplateResponse(request, "offers/feasibility.html", context)
+
+
+@router.get("/feasibility/export/xlsx")
+def feasibility_export_route(
+    uow: UnitOfWorkDep,
+    status: Annotated[str, Query()] = "accepted",
+    date_filter: Annotated[str, Query()] = "month",
+    date_start: Annotated[str | None, Query()] = None,
+    date_end: Annotated[str | None, Query()] = None,
+    group_by: Annotated[str, Query()] = "day",
+) -> Response:
+    context = _feasibility_context(
+        uow,
+        status=status,
+        date_filter=date_filter,
+        date_start=date_start,
+        date_end=date_end,
+        group_by=group_by,
+    )
+    report = context["report"]
+    content = export_feasibility_xlsx(
+        report,  # type: ignore[arg-type]
+        period_label=str(context["period_label"]),
+        status_label=str(context["status_label"]),
+    )
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers=attachment_headers("bayios-fizibilite", "xlsx"),
+    )
+
+
+@router.get("/feasibility/print", response_class=HTMLResponse)
+def feasibility_print_page(
+    request: Request,
+    uow: UnitOfWorkDep,
+    status: Annotated[str, Query()] = "accepted",
+    date_filter: Annotated[str, Query()] = "month",
+    date_start: Annotated[str | None, Query()] = None,
+    date_end: Annotated[str | None, Query()] = None,
+    group_by: Annotated[str, Query()] = "day",
+) -> HTMLResponse:
+    context = _feasibility_context(
+        uow,
+        status=status,
+        date_filter=date_filter,
+        date_start=date_start,
+        date_end=date_end,
+        group_by=group_by,
+    )
+    return templates.TemplateResponse(
+        request, "offers/feasibility_print.html", context
     )
 
 
@@ -902,6 +1045,8 @@ def _render_form(
         "dealer_discount_cash_percent": str(default_discount),
         "cash_total_override": "",
         "card_total_override": "",
+        "extra_share_amount": "",
+        "extra_share_note": "",
     }
     if form is None and detail is None and prefill_product_id is not None:
         dealer_discount = _percent_value(str(values["dealer_discount_percent"])) or Decimal(10)
@@ -952,6 +1097,10 @@ def _render_form(
                 "card_total_override": format_money_input(
                     offer.card_total_override
                 ),
+                "extra_share_amount": format_money_input(
+                    offer.extra_share_amount
+                ),
+                "extra_share_note": offer.extra_share_note or "",
             }
         )
         dealer_discount = _percent_value(
@@ -1039,6 +1188,8 @@ def _form_state_from_form(
         ),
         "cash_total_override": str(get("cash_total_override") or ""),
         "card_total_override": str(get("card_total_override") or ""),
+        "extra_share_amount": str(get("extra_share_amount") or ""),
+        "extra_share_note": str(get("extra_share_note") or ""),
     }
     product_ids = [str(value) for value in getlist("product_id")]
     quantities = [str(value) for value in getlist("quantity")]
@@ -1176,6 +1327,10 @@ def _offer_input_from_form(form: object) -> OfferInput:
         card_total_override=_money_value(
             str(get("card_total_override") or "")
         ),
+        extra_share_amount=(
+            _money_value(str(get("extra_share_amount") or "")) or Decimal(0)
+        ),
+        extra_share_note=str(get("extra_share_note") or "") or None,
         items=tuple(items),
     )
 

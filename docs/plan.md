@@ -689,6 +689,63 @@ Not: Hakedişler yalnız kampanya indiriminden hesaplanır; bayi indirimi hakedi
 
 Oliz’siz ürünlerde kâr/zarar yalnız gerçek indirim sonrası satış, komisyon ve varsa gerçek hakediş üzerinden hesaplanır; kampanya + bayi indirimi sırası doğrudur; tüm taksit ve senaryolar tek ekranda canlı görünür; sıfır Oliz verisi temizlenmiştir; eski teklif snapshot’ları korunur.
 
+### Milestone 5.3 — Teklif fizibilite raporu ve ek hakediş
+
+**Durum:** Uygulandı (2026-12-08).
+
+**Kapsam ve kararlar**
+
+- Teklif bazında **Ek Hakediş** alanı: Bayios'ta modellenemeyen kampanya/hakedişler için elle girilen tutar. Bu tutar bayi payı (%85) çarpanına tabi değildir; **tamamı (%100) kazanılan hak** olarak teklif gelirine ve kârına eklenir.
+- Ek hakediş için opsiyonel not tutulur; tutar negatif olamaz.
+- Ek hakediş yalnızca teklif oluşturma/düzenleme akışında girilir; teklif snapshot'ının parçasıdır. Teklif kabul edildikten sonra değiştirilmez.
+- Teklifler altında read-only **Fizibilite** görünümü: tarih aralığı, durum filtresi, günlük/aylık gruplama, teklif detayları, toplamlar ve uyarılar.
+- Rapor Excel'e ve yazdırma/PDF görünümüne aktarılır. PDF, mevcut tarayıcı yazdırma akışıyla üretilir; sunucu tarafı PDF bağımlılığı eklenmez.
+- Yeni üst seviye "Raporlar" modülü açılmaz; fizibilite teklif modülünün alt sayfasıdır.
+
+**Veri ve migration**
+
+- Migration `0031_offer_extra_share`:
+  - `offers.extra_share_amount` NUMERIC(12,2), NOT NULL, server default 0, check >= 0.
+  - `offers.extra_share_note` TEXT, nullable.
+- Eski tekliflerde ek hakediş 0'dır; snapshot'lar geriye dönük değişmez.
+- `OfferProfitSummary` yeni `extra_share` alanı taşır; toplam gelir ve toplam kâr ek hakedişi %100 olarak içerir.
+- Teklif Excel/JSON dışa ve içe aktarımları ek hakediş tutarı ve notunu taşır; alan yoksa 0/null kabul edilir.
+
+**Use-case ve akışlar**
+
+- `BuildOfferFeasibilityReport` benzeri sorgu:
+  - Teklifleri tarih/durum filtresiyle çeker, satırları toplu getirir.
+  - Her teklif için `build_offer_profit_summary` çalıştırır.
+  - Europe/Istanbul yerel gününe veya ayına göre gruplar.
+  - Teklif sayısı, satış, komisyon, kampanya hakedişi, Oliz hakedişi, ek hakediş, maliyet, kâr, marj, manuel fark ve eksik maliyet sayısını döndürür.
+- Rapor varsayılan olarak **Kabul edildi** durumunu gösterir; kullanıcı tüm durumları seçebilir. Rapor tarihi teklif oluşturma tarihidir; satış/teslim tarihi değildir.
+- Eksik maliyetli tekliflerin kârı toplanırken sessizce yutulmaz; raporda sayı ve uyarı olarak görünür ve toplam marj gösterilmez.
+
+**UI**
+
+- Teklif formunda "Ek Hakediş (TL)" ve "Ek Hakediş Notu"; açıklama "Tutar tamamı (%100) kâra eklenir".
+- Teklif detayında kâr özeti toplamlarında "Ek Hakediş" satırı.
+- `/offers/feasibility`:
+  - tarih filtresi (Bugün, 7 gün, 30 gün, Bu Ay, Özel Aralık)
+  - durum filtresi
+  - Günlük/Aylık gruplama
+  - özet kartları, grup tablosu, teklif tablosu, uyarılar
+  - Excel Dışa Aktar ve PDF / Yazdır bağlantıları
+- `/offers/feasibility/print`: A4 yatay, temiz özet + grup + teklif tabloları; ekran eylem çubuğu yazdırmada gizlenir.
+
+**Testler**
+
+- Ek hakediş %100 olarak gelir/kâr toplamına eklenir; %85 ile çarpılmaz.
+- Negatif ek hakediş reddedilir.
+- Ek hakedişli teklif Excel/JSON round-trip'te korunur.
+- Fizibilite raporu tarih/durum filtrelerini, günlük/aylık gruplamayı ve Istanbul gün sınırlarını doğru uygular.
+- Eksik maliyetli tekliflerde toplam kâr/marj davranışı ve uyarı sayısı doğrudur.
+- Excel export başlıkları/toplamları ve yazdırma görünümü doğrudur.
+
+**Çıkış kriteri**
+
+Ek hakediş teklif kârına %100 olarak yansır; filtrelenmiş günlük/aylık fizibilite raporu Excel ve yazdır/PDF çıktısıyla birlikte çalışır; rapor yalnızca Bayios'taki verileri yansıttığını açıkça belirtir.
+
 ### Milestone 6 — Scraper ürün ID'si, JSON detayları ve çoklu import ID desteği
 
 **Kapsam ve kararlar**

@@ -1260,6 +1260,7 @@ PDF/ek dosya tablosu MVP'de bulunmaz. Dosya özelliği sonraki fazda eklendiğin
 - Tamamlanan rezervasyonlar.
 - Kampanya rehberi.
 - Teklif listesi ve durumları.
+- Teklif fizibilite raporu (tarih/durum filtresi, günlük/aylık gruplama, Excel ve yazdır/PDF).
 - Ürün stok hareket geçmişi.
 
 ### 8.2 Arama ve filtreler
@@ -1273,6 +1274,18 @@ PDF/ek dosya tablosu MVP'de bulunmaz. Dosya özelliği sonraki fazda eklendiğin
 - Stok sayım oturumu durumu filtresi.
 
 Filtrelenmiş ürün sonuçlarını dışa aktarma MVP dışında tutulur; tüm ürünleri dışa aktarma zorunludur.
+
+### 8.3 Teklif fizibilite raporu ve ek hakediş
+
+**FR-REPORT-01 (P1):** Teklifte opsiyonel **Ek Hakediş (TL)** ve notu bulunmalıdır. Ek hakediş, Bayios'ta modellenemeyen kampanya/hakedişler için kullanılır; tutarın tamamı (%100) kazanılan hak olarak teklif gelirine ve kârına eklenir, %85 bayi payı ile çarpılmaz. Negatif olamaz. Değer teklif snapshot'ında saklanır; kabul edilmiş teklifte değiştirilmez.
+
+**FR-REPORT-02 (P1):** Teklifler altında fizibilite raporu bulunmalıdır. Rapor teklif oluşturma tarihine göre Bugün, son 7 gün, son 30 gün, bu ay ve özel tarih aralığı; durum; günlük/aylık gruplama filtrelerini desteklemelidir. Teklif sayısı, satış, komisyon, kampanya hakedişi, Oliz hakedişi, ek hakediş, maliyet, kâr, marj ve eksik maliyet uyarıları gösterilmelidir.
+
+**FR-REPORT-03 (P1):** Fizibilite raporu aynı filtrelerle Excel'e aktarılabilmelidir. Excel'de grup özeti ve teklif detayı ayrı sayfalarda yer almalı; para alanları Decimal'den iki ondalıkla yazılmalıdır.
+
+**FR-REPORT-04 (P1):** Fizibilite raporu için yazdırma/PDF görünümü bulunmalıdır. Görünüm A4 yatay, temiz ve okunabilir olmalı; ekran eylemleri yazdırmada gizlenmeli ve tarayıcının "PDF olarak kaydet" akışı desteklenmelidir. Ayrı bir sunucu tarafı PDF bağımlılığı eklenmemelidir.
+
+
 
 ---
 

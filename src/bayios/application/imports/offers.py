@@ -78,6 +78,16 @@ OFFER_HEADERS = {
         "Kart Toplam Manuel",
         "card_total_override",
     ),
+    "extra_share_amount": (
+        "Ek Hakediş",
+        "Ek Hakedis",
+        "extra_share_amount",
+    ),
+    "extra_share_note": (
+        "Ek Hakediş Notu",
+        "Ek Hakedis Notu",
+        "extra_share_note",
+    ),
     "product_id": ("Ürün ID", "Urun ID", "product_id", "external_id"),
     "product_name": ("Ürün Adı", "Urun Adi", "product_name"),
     "quantity": ("Adet", "Miktar", "quantity"),
@@ -266,6 +276,8 @@ def _parse_offers(
     )
     flat = "product_name" in offer_layout.indexes
     has_phone_column = "customer_phone" in offer_layout.indexes
+    has_extra_share_column = "extra_share_amount" in offer_layout.indexes
+    has_extra_share_note_column = "extra_share_note" in offer_layout.indexes
     item_sheet = sheet_named(
         sheets, ("Teklif Satırları", "Teklif Satirlari", "Offer Items")
     )
@@ -462,6 +474,34 @@ def _parse_offers(
                 errors.append(str(exc))
                 cash_override = None
                 card_override = None
+            if has_extra_share_column:
+                try:
+                    extra_share = parse_decimal(
+                        row_value(raw, offer_layout, "extra_share_amount"),
+                        "Ek hakediş",
+                    ) or Decimal(0)
+                except ValueError as exc:
+                    errors.append(str(exc))
+                    extra_share = Decimal(0)
+                if extra_share < 0:
+                    errors.append("Ek hakediş negatif olamaz.")
+            elif existing is not None:
+                extra_share = (
+                    getattr(existing, "extra_share_amount", None) or Decimal(0)
+                )
+            else:
+                extra_share = Decimal(0)
+            if has_extra_share_note_column:
+                extra_share_note = (
+                    str(
+                        row_value(raw, offer_layout, "extra_share_note") or ""
+                    ).strip()
+                    or None
+                )
+            elif existing is not None:
+                extra_share_note = getattr(existing, "extra_share_note", None)
+            else:
+                extra_share_note = None
             bank_name = str(row_value(raw, offer_layout, "bank") or "").strip()
             normalized_bank = normalize_name(bank_name) if bank_name else ""
             bank = (
@@ -596,6 +636,8 @@ def _parse_offers(
                 note=str(row_value(raw, offer_layout, "note") or "").strip() or None,
                 cash_total_override=cash_override,
                 card_total_override=card_override,
+                extra_share_amount=extra_share,
+                extra_share_note=extra_share_note,
             )
             changed = False
             if (

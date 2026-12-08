@@ -147,9 +147,14 @@ def test_offer_json_reimport_of_same_draft_is_unchanged() -> None:
             dealer_discount_percent=Decimal(10),
             items=(OfferItemInput(product.id, 2),),
             note="JSON notu",
+            extra_share_amount=Decimal("100.00"),
+            extra_share_note="Harici hakediş",
         ),
     )
     exported = export_offers_json(uow)
+    payload = json.loads(exported)
+    assert payload["offers"][0]["extra_share_amount"] == "100.00"
+    assert payload["offers"][0]["extra_share_note"] == "Harici hakediş"
 
     preview = preview_offer_json(uow, exported)
 

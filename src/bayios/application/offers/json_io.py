@@ -99,6 +99,8 @@ def export_offers_json(
                     if offer.card_total_override is not None
                     else None
                 ),
+                "extra_share_amount": str(offer.extra_share_amount or 0),
+                "extra_share_note": offer.extra_share_note or "",
                 "note": offer.note or "",
                 "items": [
                     {

@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Teklif Fizibilitesi{% endblock %}
+{% block content %}
+  <div class="page-header list-page-header">
+    <div class="page-heading">
+      <a class="breadcrumb" href="/offers">{{ icon("arrow-left", "icon icon-sm") }} Teklifler</a>
+      <h1>Teklif Fizibilitesi</h1>
+      <p class="page-subtitle">{{ period_label }} · {{ status_label }} · {{ report.totals.offer_count }} teklif</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-primary" target="_blank" rel="noopener" href="/offers/feasibility/print{% if filter_query %}?{{ filter_query }}{% endif %}">{{ icon("print") }} PDF / Yazdır</a>
+      <div class="desktop-actions">
+        <a class="btn" href="/offers/feasibility/export/xlsx{% if filter_query %}?{{ filter_query }}{% endif %}">{{ icon("download") }} Excel</a>
+        <a class="btn" href="/offers">Teklifler</a>
+      </div>
+      <details class="menu mobile-actions">
+        <summary class="btn" aria-label="Diğer işlemler" title="Diğer işlemler">{{ icon("more") }}</summary>
+        <div class="menu-panel">
+          <a href="/offers/feasibility/export/xlsx{% if filter_query %}?{{ filter_query }}{% endif %}">Excel Dışa Aktar</a>
+          <a href="/offers">Teklifler</a>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div class="panel" style="margin: 14px 0 16px;">
+      <div class="panel-body" style="padding: 12px;">
+        <form method="get" action="/offers/feasibility" x-data="{ customRange: {{ 'true' if date_filter == 'custom' else 'false' }} }">
+          <div class="search-toolbar">
+            <div class="filter-row">
+              <select name="status" class="form-control" aria-label="Durum filtresi">
+                {% for value, label in status_options %}
+                <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <select name="date_filter" class="form-control" aria-label="Tarih filtresi" @change="customRange = $event.target.value === 'custom'">
+                {% for value, label in date_filter_options %}
+                <option value="{{ value }}" {% if date_filter == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <span class="filter-date-field" x-show="customRange" x-cloak>
+                <input type="date" name="date_start" class="form-control search-filter" value="{{ date_start }}" data-date-picker aria-label="Başlangıç tarihi">
+              </span>
+              <span class="filter-date-field" x-show="customRange" x-cloak>
+                <input type="date" name="date_end" class="form-control search-filter" value="{{ date_end }}" data-date-picker aria-label="Bitiş tarihi">
+              </span>
+              <select name="group_by" class="form-control" aria-label="Gruplama">
+                <option value="day" {% if group_by == 'day' %}selected{% endif %}>Günlük</option>
+                <option value="month" {% if group_by == 'month' %}selected{% endif %}>Aylık</option>
+              </select>
+              <button type="submit" class="btn btn-primary">{{ icon("search") }} Raporla</button>
+              <a href="/offers/feasibility" class="btn">Sıfırla</a>
+            </div>
+          </div>
+        </form>
+      </div>
+  </div>
+
+  {% if report.totals.missing_cost_count %}
+  <div class="alert alert-warning" style="margin-top: 14px;">
+    <span><strong>Eksik maliyet:</strong> {{ report.totals.missing_cost_count }} teklifte maliyet yok. Bu tekliflerin kârı toplama dahil edilmez; marj gösterilmez.</span>
+  </div>
+  {% endif %}
+  {% if report.totals.manual_adjustment %}
+  <div class="alert alert-info" style="margin-top: 14px;">
+    <span><strong>Manuel toplam farkı:</strong> {{ report.totals.manual_adjustment | tr_money }} TL. Bu fark teklif kârına dahil edildi.</span>
+  </div>
+  {% endif %}
+
+  <div class="grid-stats" style="margin-top: 16px;">
+    <div class="stat-box"><div class="stat-label">Teklif</div><div class="stat-value">{{ report.totals.offer_count }}</div></div>
+    <div class="stat-box"><div class="stat-label">Satış</div><div class="stat-value">{{ report.totals.total_sale | tr_money }} TL</div></div>
+    <div class="stat-box"><div class="stat-label">Komisyon</div><div class="stat-value">{{ report.totals.total_commission | tr_money }} TL</div></div>
+    <div class="stat-box"><div class="stat-label">Kampanya Hakedişi</div><div class="stat-value">{{ report.totals.total_campaign_share | tr_money }} TL</div></div>
+    <div class="stat-box"><div class="stat-label">Oliz Hakedişi</div><div class="stat-value">{{ report.totals.total_oliz_share | tr_money }} TL</div></div>
+    <div class="stat-box"><div class="stat-label">Ek Hakediş</div><div class="stat-value">{{ report.totals.total_extra_share | tr_money }} TL</div></div>
+    <div class="stat-box"><div class="stat-label">Maliyet</div><div class="stat-value">{{ report.totals.total_cost | tr_money }} TL</div></div>
+    <div class="stat-box"><div class="stat-label">Kâr</div><div class="stat-value" style="color: {% if report.totals.total_profit < 0 %}var(--danger){% else %}var(--success){% endif %};">{{ report.totals.total_profit | tr_money }} TL</div></div>
+    <div class="stat-box"><div class="stat-label">Marj</div><div class="stat-value">{% if report.totals.margin_percent is not none %}{{ report.totals.margin_percent | tr_percent }}{% else %}—{% endif %}</div></div>
+  </div>
+
+  <section class="panel" style="margin-top: 16px;">
+    <div class="panel-header">
+      <div>
+        <h2>Grup Özeti</h2>
+        <p>Seçilen dönemde günlük veya aylık toplamlar.</p>
+      </div>
+    </div>
+    <div class="panel-body" style="padding: 0;">
+      <div class="table-container" style="border: 0; margin: 0;">
+        <table class="data-table" style="min-width: 900px;">
+          <thead>
+            <tr>
+              <th>Dönem</th>
+              <th>Teklif</th>
+              <th>Satış</th>
+              <th>Komisyon</th>
+              <th>Kampanya</th>
+              <th>Oliz</th>
+              <th>Ek Hakediş</th>
+              <th>Maliyet</th>
+              <th>Kâr</th>
+              <th>Marj</th>
+              <th>Eksik Maliyet</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for group in report.groups %}
+            <tr>
+              <td><strong>{{ group.label }}</strong></td>
+              <td>{{ group.totals.offer_count }}</td>
+              <td class="mono">{{ group.totals.total_sale | tr_money }} TL</td>
+              <td class="mono">{{ group.totals.total_commission | tr_money }} TL</td>
+              <td class="mono">{{ group.totals.total_campaign_share | tr_money }} TL</td>
+              <td class="mono">{{ group.totals.total_oliz_share | tr_money }} TL</td>
+              <td class="mono">{{ group.totals.total_extra_share | tr_money }} TL</td>
+              <td class="mono">{{ group.totals.total_cost | tr_money }} TL</td>
+              <td class="mono"><strong style="color: {% if group.totals.total_profit < 0 %}var(--danger){% else %}var(--success){% endif %};">{{ group.totals.total_profit | tr_money }} TL</strong></td>
+              <td>{% if group.totals.margin_percent is not none %}{{ group.totals.margin_percent | tr_percent }}{% else %}—{% endif %}</td>
+              <td>{% if group.totals.missing_cost_count %}{{ group.totals.missing_cost_count }}{% else %}—{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="11" class="muted">Seçilen filtrelerde teklif bulunmuyor.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top: 16px;">
+    <div class="panel-header">
+      <div>
+        <h2>Teklif Detayları</h2>
+        <p>Fizibilite hesabına giren teklifler; satış tarihi değil, teklif oluşturma tarihi kullanılır.</p>
+      </div>
+    </div>
+    <div class="panel-body" style="padding: 0;">
+      <div class="table-container mobile-cards-container" style="border: 0; margin: 0;">
+        <table class="data-table mobile-cards" style="min-width: 1100px;">
+          <thead>
+            <tr>
+              <th>Tarih</th>
+              <th>Teklif</th>
+              <th>Müşteri</th>
+              <th>Durum</th>
+              <th>Ödeme</th>
+              <th>Satış</th>
+              <th>Komisyon</th>
+              <th>Kampanya</th>
+              <th>Oliz</th>
+              <th>Ek Hakediş</th>
+              <th>Maliyet</th>
+              <th>Kâr</th>
+              <th>Marj</th>
+              <th>Uyarı</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in report.rows %}
+            <tr>
+              <td data-label="Tarih">{{ row.offer.created_at | tr_date }}</td>
+              <td data-label="Teklif"><a href="/offers/{{ row.offer.id }}">#{{ row.offer.offer_number }}</a></td>
+              <td data-label="Müşteri">{{ row.offer.customer_name or '—' }}</td>
+              <td data-label="Durum">{{ status_labels.get(row.offer.status, row.offer.status) }}</td>
+              <td data-label="Ödeme">{{ payment_labels.get(row.offer.payment_type, row.offer.payment_type) }}</td>
+              <td data-label="Satış" class="mono">{{ row.offer.selected_total | tr_money }} TL</td>
+              <td data-label="Komisyon" class="mono">{{ row.summary.total_commission_amount | tr_money }} TL</td>
+              <td data-label="Kampanya" class="mono">{{ row.summary.total_campaign_share | tr_money }} TL</td>
+              <td data-label="Oliz" class="mono">{{ row.summary.total_oliz_share | tr_money }} TL</td>
+              <td data-label="Ek Hakediş" class="mono">{{ row.summary.extra_share | tr_money }} TL{% if row.offer.extra_share_note %}<div class="muted small">{{ row.offer.extra_share_note }}</div>{% endif %}</td>
+              <td data-label="Maliyet" class="mono">{{ row.summary.total_cost | tr_money }} TL</td>
+              <td data-label="Kâr" class="mono"><strong style="color: {% if row.summary.total_profit < 0 %}var(--danger){% else %}var(--success){% endif %};">{{ row.summary.total_profit | tr_money }} TL</strong></td>
+              <td data-label="Marj">{% if row.summary.margin_percent is not none %}{{ row.summary.margin_percent | tr_percent }}{% else %}—{% endif %}</td>
+              <td data-label="Uyarı">{% if row.summary.has_missing_cost %}<span class="badge badge-warning">Maliyet eksik</span>{% elif row.summary.manual_adjustment %}<span class="badge badge-info">Manuel fark</span>{% else %}—{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="14" class="muted">Seçilen filtrelerde teklif bulunmuyor.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <p class="muted small" style="margin-top: 12px;">Bu rapor yalnızca Bayios'a girilmiş teklif ve hakediş verilerini yansıtır. Bayios'ta modellenmeyen kampanya/hakedişler için teklifte Ek Hakediş alanını kullanın.</p>
+{% endblock %}
