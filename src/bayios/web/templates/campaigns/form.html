@@ -190,7 +190,7 @@
     <div class="card" style="padding: 1rem; margin-bottom: 1rem;">
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
         <h2 style="margin: 0; font-size: 1.1rem;">Ürünler</h2>
-        <span class="muted" style="font-size: .85rem;">Şart, fayda, hediye ve ilgili ürünleri buradan ilişkilendirin.</span>
+        <span class="muted" style="font-size: .85rem;">Şart ürünü alım koşuludur; fayda ürününde satır indirimi uygulanır. Gerekli adet, şart ürünü için minimum alım miktarıdır.</span>
       </div>
 
       <div style="margin-top: .75rem; display: grid; gap: .5rem;">
@@ -219,21 +219,21 @@
                   <small class="muted mono" style="display: block; font-weight: 400;"
                          x-show="product.external_id" x-text="product.external_id"></small>
                 </span>
-                <select name="relation_type" class="form-control" style="max-width: 11rem;" x-model="product.relation_type">
+                <select name="relation_type" class="form-control" style="max-width: 11rem;" x-model="product.relation_type" aria-label="Ürün ilişki türü">
                   {% for value, label in relation_type_options %}
                   <option value="{{ value }}">{{ label }}</option>
                   {% endfor %}
                 </select>
                 <input type="number" name="quantity_required" class="form-control" style="max-width: 7rem;"
-                       min="1" placeholder="Adet (ops.)" x-model="product.quantity_required">
-                <select name="product_discount_type" class="form-control" style="max-width: 10rem;" x-model="product.discount_type">
+                       min="1" placeholder="Adet (ops.)" x-model="product.quantity_required" aria-label="Gerekli adet">
+                <select name="product_discount_type" class="form-control" style="max-width: 10rem;" x-model="product.discount_type" aria-label="Ürün satır indirim tipi">
                   <option value="">Varsayılan indirim</option>
                   {% for value, label in discount_type_options %}
                   <option value="{{ value }}">{{ label }}</option>
                   {% endfor %}
                 </select>
                 <input type="text" name="product_discount_value" class="form-control" style="max-width: 7rem;"
-                       placeholder="Değer" x-model="product.discount_value" x-show="product.discount_type">
+                       placeholder="Değer" x-model="product.discount_value" x-show="product.discount_type" aria-label="Ürün satır indirim değeri">
                 <select name="product_base_price_type" class="form-control" style="max-width: 10rem;" x-model="product.base_price_type">
                   <option value="">Varsayılan taban</option>
                   {% for value, label in base_price_options %}

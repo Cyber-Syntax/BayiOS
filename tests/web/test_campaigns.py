@@ -868,6 +868,21 @@ def test_campaign_rejects_more_than_two_thousand_products(
 
 
 
+def test_campaign_form_exposes_role_quantity_and_row_discount_fields(
+    client: TestClient,
+) -> None:
+    page = client.get("/campaigns/new")
+
+    assert page.status_code == 200
+    assert 'name="relation_type"' in page.text
+    assert 'name="quantity_required"' in page.text
+    assert 'name="product_discount_type"' in page.text
+    assert 'name="product_discount_value"' in page.text
+    assert "Şart ürünü" in page.text
+    assert "Fayda ürünü" in page.text
+    assert "Gerekli adet, şart ürünü için minimum alım miktarıdır." in page.text
+
+
 def test_campaign_accepts_products_json_with_relation_and_quantity(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:
