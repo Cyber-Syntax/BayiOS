@@ -183,7 +183,13 @@
         <tbody>
           {% for line in profit_summary.lines %}
           <tr>
-            <td data-label="Ürün">{{ line.item.product_name_snapshot }}</td>
+            <td data-label="Ürün">
+              {% if line.item.product_id %}
+              <a href="/products/{{ line.item.product_id }}" title="Ürün detayını aç">{{ line.item.product_name_snapshot }}</a>
+              {% else %}
+              {{ line.item.product_name_snapshot }}
+              {% endif %}
+            </td>
             <td class="mono" data-label="Adet">{{ line.quantity }}</td>
             <td class="mono" data-label="Satış Fiyatı">{{ line.sale_price | tr_money }} TL</td>
             <td data-label="Taksit">{% if line.installment_count == 0 %}Nakit{% else %}{{ line.installment_count }}{% endif %}</td>
@@ -238,7 +244,11 @@
           {% for item in detail.items %}
           <tr>
             <td data-label="Ürün">
+              {% if item.product_id %}
+              <strong><a href="/products/{{ item.product_id }}" title="Ürün detayını aç">{{ item.product_name_snapshot }}</a></strong>
+              {% else %}
               <strong>{{ item.product_name_snapshot }}</strong>
+              {% endif %}
               {% if item.campaign_snapshot and item.campaign_snapshot.get('is_gift') %}<span class="badge badge-success">Hediye</span>{% endif %}
               {% if external_ids.get(item.product_id) %}<div class="muted small mono">ID: {{ external_ids.get(item.product_id) }}</div>{% endif %}
               {% if item.warning_text %}<div class="form-error">{{ item.warning_text }}</div>{% endif %}

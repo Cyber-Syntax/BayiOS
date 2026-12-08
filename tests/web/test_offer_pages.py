@@ -1036,3 +1036,25 @@ def test_feasibility_page_exports_and_prints(
     workbook = load_workbook(BytesIO(exported.content))
     assert workbook.sheetnames == ["Bilgi", "Özet", "Teklifler"]
     assert "Ek Hakediş" in [cell.value for cell in workbook["Özet"][1]]
+
+
+def test_offer_detail_product_names_link_to_product_page(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    offer_id = create_offer(
+        fake_uow,
+        OfferInput(
+            customer_name="Ürün Bağlantısı",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+        ),
+    )
+
+    detail = client.get(f"/offers/{offer_id}")
+
+    assert detail.status_code == 200
+    assert f'href="/products/{product.id}"' in detail.text
+    assert "Ürün detayını aç" in detail.text

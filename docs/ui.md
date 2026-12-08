@@ -363,6 +363,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Satır: ürün, miktar, kampanya, hediye, normal/Oliz/kampanya fiyatı, maliyet, nakit/kart birim fiyatı.
 - Sticky eylem çubuğu: Vazgeç / Kaydet.
 - Detay: toplamlar, kâr/komisyon kartı, durum geçmişi, A5, rezervasyon/teslim eylemleri, silme (iki onay). Mobilde kâr/komisyon ve teklif satırları tablo değil karttır; yatay kaydırma yoktur.
+- Teklif satırlarındaki ürün adları, ürün kaydı hâlâ mevcutsa ürün detayına bağlantıdır; silinmiş ürün adı düz metin kalır.
 - Telefonda “fiyat verme” odaklı akış; iç kâr/komisyon ilk ekranda değil, kapalı “İç bilgiler” bölümünde.
 
 ### 6.6 Rezervasyonlar
