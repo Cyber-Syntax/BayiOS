@@ -948,6 +948,8 @@ def test_new_product_modal_contains_all_edit_product_fields(
     assert "Nakit Taban (TL)" in page.text
     assert "Kart Taban (TL)" in page.text
     assert "Bayi Notu" in page.text
+    assert 'x-ref="newProductReturnTo"' in page.text
+    assert "window.location.pathname + window.location.search" in page.text
 
 
 def test_post_create_manual_product_route(client: TestClient, fake_uow: FakeUnitOfWork) -> None:
@@ -979,6 +981,89 @@ def test_post_create_manual_product_route(client: TestClient, fake_uow: FakeUnit
     assert pricing.cash_floor_price == Decimal(20000)
     assert pricing.card_floor_price == Decimal(21000)
     assert pricing.note == "Test bayi notu"
+
+
+def test_new_product_form_renders_current_list_url(
+    client: TestClient,
+) -> None:
+    page = client.get("/products?q=07325&status=all&limit=100")
+
+    assert (
+        'value="/products?q=07325&amp;status=all&amp;limit=100"'
+        in page.text
+    )
+
+
+def test_create_product_redirect_keeps_list_context(
+    client: TestClient,
+) -> None:
+    return_to = (
+        "/products?q=07325&status=all"
+        "&category_id=00000000-0000-0000-0000-000000000001"
+        "&price_changed=7d&stock_status=in_stock"
+        "&sort=price_changed_asc&page=2&limit=50"
+    )
+
+    response = client.post(
+        "/products",
+        data={"name": "Bağlam Ürünü", "return_to": return_to},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    location = unescape(response.headers["location"])
+    parsed = urlsplit(location)
+    params = parse_qs(parsed.query)
+    assert parsed.path == "/products"
+    assert params["q"] == ["07325"]
+    assert params["status"] == ["all"]
+    assert params["category_id"] == ["00000000-0000-0000-0000-000000000001"]
+    assert params["price_changed"] == ["7d"]
+    assert params["stock_status"] == ["in_stock"]
+    assert params["sort"] == ["price_changed_asc"]
+    assert params["page"] == ["2"]
+    assert params["limit"] == ["50"]
+    assert params["msg"] == ["product_created"]
+
+
+def test_create_product_error_redirect_keeps_list_context(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/products",
+        data={
+            "name": "07325 a",
+            "return_to": "/products?q=stok&status=archived&page=3&limit=100",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    location = unescape(response.headers["location"])
+    params = parse_qs(urlsplit(location).query)
+    assert params["q"] == ["stok"]
+    assert params["status"] == ["archived"]
+    assert params["page"] == ["3"]
+    assert params["limit"] == ["100"]
+    assert "adında bir ürün zaten mevcut." in params["msg"][0]
+
+
+def test_create_product_rejects_external_return_to(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/products",
+        data={
+            "name": "Güvenli Ürün",
+            "return_to": "https://evil.example/steal?q=secret",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert unescape(response.headers["location"]) == (
+        "/products?msg=product_created"
+    )
 
 
 def test_post_create_duplicate_external_id_shows_turkish_error(

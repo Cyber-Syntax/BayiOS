@@ -254,7 +254,9 @@
         {{ icon("close") }}
       </button>
     </div>
-    <form method="post" action="/products">
+    <form method="post" action="/products"
+          @submit="$refs.newProductReturnTo.value = window.location.pathname + window.location.search">
+      <input type="hidden" x-ref="newProductReturnTo" name="return_to" value="{{ list_url }}">
       <h3 class="form-section-title">Ürün</h3>
       <div class="form-group">
         <label for="new-product-name">Ürün Adı *</label>
