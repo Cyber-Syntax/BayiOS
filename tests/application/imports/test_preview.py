@@ -215,6 +215,29 @@ def test_preview_marks_unchanged_catalog_row_as_skip() -> None:
     assert row.status_label == "Değişiklik yok"
 
 
+def test_manual_product_external_id_is_used_for_import_matching() -> None:
+    from bayios.application.products import create_manual_product
+
+    uow = FakeUnitOfWork()
+    create_manual_product(
+        uow,
+        name="Manuel Ürün",
+        regular_price=Decimal("100.00"),
+        external_id="7188220260",
+    )
+
+    preview = preview_product_import(
+        b"external_id,product_name,regular_price\n"
+        b"7188220260,Farkli Ad,120\n",
+        index=ProductIndex.load(uow),
+    )
+
+    row = preview.rows[0]
+    assert row.decision == "update"
+    assert row.existing_regular_price == Decimal("100.00")
+    assert "Perakende fiyat" in row.changes
+
+
 def test_preview_marks_real_catalog_change_as_update() -> None:
     uow, _source = _indexed_catalog_uow()
     changed = _catalog_bytes(

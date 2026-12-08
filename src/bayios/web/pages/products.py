@@ -412,7 +412,13 @@ def create_product_route(
     cost_price: Annotated[str | None, Form()] = None,
     physical_stock: Annotated[int, Form()] = 0,
     category_id: Annotated[str | None, Form()] = None,
+    external_id: Annotated[str | None, Form()] = None,
+    cash_floor_price: Annotated[str | None, Form()] = None,
+    card_floor_price: Annotated[str | None, Form()] = None,
+    dealer_note: Annotated[str | None, Form()] = None,
+    return_to: Annotated[str | None, Form()] = None,
 ) -> Response:
+    target = _sanitize_return_to(return_to) or LIST_PATH
     try:
         reg = _parse_decimal_form(regular_price)
         disc = _parse_decimal_form(website_discounted_price)
@@ -426,15 +432,23 @@ def create_product_route(
             physical_stock=physical_stock,
             category_id=_parse_uuid_form(category_id),
             actor=actor,
+            external_id=external_id,
+            dealer_pricing=DealerPricingInput(
+                cash_floor_price=_parse_decimal_form(cash_floor_price),
+                card_floor_price=_parse_decimal_form(card_floor_price),
+                note=dealer_note,
+            ),
         )
     except ProductAlreadyExistsError as exc:
-        return _error_redirect("/products", str(exc))
+        return _error_redirect(target, str(exc))
     except HTTPException as exc:
-        return _error_redirect("/products", str(exc.detail))
+        return _error_redirect(target, str(exc.detail))
     except (ValueError, ValidationError) as exc:
-        return _error_redirect("/products", str(exc))
+        return _error_redirect(target, str(exc))
 
-    return RedirectResponse(url="/products?msg=product_created", status_code=303)
+    return RedirectResponse(
+        url=_with_msg(target, "product_created"), status_code=303
+    )
 
 
 @router.post("/bulk-archive")

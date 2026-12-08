@@ -196,6 +196,26 @@ def test_offer_json_changed_customer_updates_draft() -> None:
     assert result.updated_count == 1
     imported = next(iter(uow.offers.offers.values()))
     assert imported.customer_name == "Yeni Müşteri"
+    assert imported.customer_phone == "555"
+
+
+def test_offer_json_export_omits_customer_phone() -> None:
+    uow, product = _product_uow()
+    create_offer(
+        uow,
+        OfferInput(
+            customer_name="Telefon Gizli",
+            customer_phone="555",
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+        ),
+    )
+
+    payload = json.loads(export_offers_json(uow))
+
+    assert "customer_phone" not in payload["offers"][0]
+    assert "555" not in json.dumps(payload, ensure_ascii=False)
 
 
 def test_reservation_json_export_and_import_round_trip() -> None:

@@ -265,6 +265,7 @@ def _parse_offers(
         sheet_label=offer_sheet.name,
     )
     flat = "product_name" in offer_layout.indexes
+    has_phone_column = "customer_phone" in offer_layout.indexes
     item_sheet = sheet_named(
         sheets, ("Teklif Satırları", "Teklif Satirlari", "Offer Items")
     )
@@ -569,12 +570,20 @@ def _parse_offers(
                         unit_price_card=unit_card,
                     )
                 )
+            if has_phone_column:
+                customer_phone = (
+                    str(row_value(raw, offer_layout, "customer_phone") or "").strip()
+                    or None
+                )
+            else:
+                # An export without the phone column must not erase the stored
+                # number when it is re-imported.
+                customer_phone = (
+                    existing.customer_phone if existing is not None else None
+                )
             data = OfferInput(
                 customer_name=customer_name or None,
-                customer_phone=str(
-                    row_value(raw, offer_layout, "customer_phone") or ""
-                ).strip()
-                or None,
+                customer_phone=customer_phone,
                 payment_type=payment_type,
                 dealer_discount_percent=discount,
                 dealer_discount_cash_percent=cash_discount,

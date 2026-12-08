@@ -392,9 +392,16 @@ def _parse_one(
     created_at = _datetime(raw.get("created_at"), warnings)
     data = None
     if not errors:
+        if "customer_phone" in raw:
+            customer_phone = _text(raw.get("customer_phone")) or None
+        else:
+            # JSON exports omit the phone; re-importing must retain it.
+            customer_phone = (
+                existing.customer_phone if existing is not None else None
+            )
         data = OfferInput(
             customer_name=customer_name or None,
-            customer_phone=_text(raw.get("customer_phone")) or None,
+            customer_phone=customer_phone,
             payment_type=payment_type,
             channel=channel,
             bank_id=bank_id,

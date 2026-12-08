@@ -58,7 +58,6 @@ def export_offers_json(
                 "offer_number": offer.offer_number,
                 "offer_key": f"#{offer.offer_number}",
                 "customer_name": offer.customer_name or "",
-                "customer_phone": offer.customer_phone or "",
                 "created_at": offer.created_at.isoformat(),
                 "status": offer.status,
                 "status_label": OFFER_STATUS_LABELS.get(
