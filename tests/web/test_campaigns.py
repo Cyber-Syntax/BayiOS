@@ -964,6 +964,87 @@ def test_campaign_accepts_products_json_with_row_discount(
     assert "19.499,25 TL" in product_page.text
 
 
+def test_campaign_accepts_same_product_as_qualifying_and_benefit(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = _product(fake_uow)
+    rows = [
+        {
+            "product_id": str(product.id),
+            "relation_type": "qualifying",
+            "quantity_required": "2",
+            "discount_type": "",
+            "discount_value": "",
+            "base_price_type": "",
+            "applies_per_unit": "1",
+            "gift_price": "",
+        },
+        {
+            "product_id": str(product.id),
+            "relation_type": "benefit",
+            "quantity_required": "1",
+            "discount_type": "fixed_amount",
+            "discount_value": "1000",
+            "base_price_type": "regular",
+            "applies_per_unit": "0",
+            "gift_price": "",
+        },
+    ]
+
+    response = client.post(
+        "/campaigns",
+        data={
+            "name": "Aynı Ürün Şart ve Fayda",
+            "campaign_type": "bundle",
+            "starts_at": "2026-01-01",
+            "ends_at": "2027-12-31",
+            "base_price_type": "regular",
+            "discount_type": "info_only",
+            "products_json": json.dumps(rows),
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    detail = client.get(response.headers["location"])
+    assert "Şart ürünü" in detail.text
+    assert "Fayda ürünü" in detail.text
+    assert "1.000,00 TL" in detail.text
+
+
+def test_campaign_rejects_duplicate_product_relation(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = _product(fake_uow)
+    row = {
+        "product_id": str(product.id),
+        "relation_type": "qualifying",
+        "quantity_required": "2",
+        "discount_type": "",
+        "discount_value": "",
+        "base_price_type": "",
+        "applies_per_unit": "1",
+        "gift_price": "",
+    }
+
+    response = client.post(
+        "/campaigns",
+        data={
+            "name": "Aynı Rol İki Kez",
+            "campaign_type": "bundle",
+            "starts_at": "2026-01-01",
+            "ends_at": "2027-12-31",
+            "base_price_type": "regular",
+            "discount_type": "info_only",
+            "products_json": json.dumps([row, row]),
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 400
+    assert "Aynı ürün aynı ilişki türüyle birden fazla eklenemez." in response.text
+
+
 def test_campaign_rejects_invalid_products_json(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

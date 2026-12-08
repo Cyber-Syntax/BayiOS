@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Campaign product role reuse** — the same product can be both a qualifying and a benefit product. A one-time fixed or percentage benefit models second-unit discounts such as “buy two, get 1.000 TL off”.
+
 ## [0.4.0-alpha] - 2026-12-08
 
 Offer feasibility reporting and extra hakediş.

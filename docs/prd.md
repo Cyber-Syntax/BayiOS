@@ -576,6 +576,8 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 
 **FR-CAMP-20 (P0):** Kampanya JSON importunda Bayios kataloğunda bulunmayan ürünler otomatik oluşturulmalıdır. Ürün adı `product_name`, scraper ID'si varsa `external_id` olarak yazılmalı; fiyat, maliyet ve stok boş/0 bırakılmalıdır. Çalışan ürün detayından fiyat ve diğer bilgileri daha sonra girebilmelidir. Aynı ürün birden fazla kampanyada geçerse tek ürün oluşturulmalı; kampanya ürün ilişkisi bu ürüne bağlanmalıdır. Ürün oluşturma yalnızca commit aşamasında yapılmalı, önizleme veritabanına yazmamalıdır.
 
+**FR-CAMP-21 (P0):** Aynı ürün bir kampanyada hem şart hem fayda ilişkisiyle yer alabilmelidir (örn. iki adet alımda ikinci adet için sabit/yüzde indirim). Aynı ürün-ilişki türü çifti tekrar edemez. Fayda satırı "sepette bir kez" uygulandığında indirim satır toplamına bir kez uygulanmalı; satır başına uygulandığında indirim her adede yansımalıdır.
+
 ### 5.5 Banka komisyonları ve fiyat referansı
 
 **FR-FIN-01 (P0):** Banka tanımlanabilmeli ve formdan hızlıca eklenebilmelidir. Banka adı büyük/küçük harf ve Türkçe `İ/ı` duyarsız tekil olmalıdır (`AKBANK` = `akbank` = `Akbank`); görünen ad canonical biçimde (`Akbank`) saklanır. Komisyon ve teklif formlarında listede olmayan banka, formdan ayrılmadan hızlıca eklenebilmeli ve eklenen banka anında seçilebilmelidir; var olan banka yeniden yazılırsa yeni kayıt açılmaz, mevcut kayıt seçilir.

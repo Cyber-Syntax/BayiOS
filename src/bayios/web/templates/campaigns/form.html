@@ -554,7 +554,11 @@
               : 'Önizleme alınamadı.';
             return;
           }
-          const existing = new Set(this.products.map((product) => product.product_id));
+          const existing = new Set(
+            this.products
+              .filter((product) => product.relation_type === this.pasteRelation)
+              .map((product) => product.product_id)
+          );
           const items = data.items.map((item) => ({
             ...item,
             already: existing.has(item.product_id),
@@ -617,7 +621,13 @@
         }
         let added = 0;
         for (const item of selected) {
-          if (this.products.some((product) => product.product_id === item.product_id)) {
+          if (
+            this.products.some(
+              (product) =>
+                product.product_id === item.product_id &&
+                product.relation_type === this.pasteRelation
+            )
+          ) {
             continue;
           }
           this.products.push({
@@ -650,7 +660,12 @@
         this.pasteError = '';
       },
       addProduct(id, name, code = '') {
-        if (this.products.some((product) => product.product_id === id)) {
+        if (
+          this.products.some(
+            (product) =>
+              product.product_id === id && product.relation_type === 'related'
+          )
+        ) {
           return;
         }
         this.products.push({

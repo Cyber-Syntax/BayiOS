@@ -206,6 +206,59 @@ def test_campaign_applies_benefit_row_discount_only_with_qualifying_line(
     assert unstaged.campaign_name is None
 
 
+def test_same_product_can_be_qualifying_and_benefit_with_one_time_discount() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="1002 KMX",
+        name_normalized="1002 kmx",
+        regular_price=Decimal("1000.00"),
+        physical_stock=10,
+    )
+    uow.products.add(product)
+    create_campaign(
+        uow,
+        CampaignInput(
+            name="İkinci Ürüne İndirim",
+            campaign_type=CampaignType.BUNDLE,
+            starts_at=NOW,
+            ends_at=END,
+            base_price_type=BasePriceType.REGULAR,
+            discount_type=DiscountType.INFO_ONLY,
+            products=(
+                CampaignProductInput(
+                    product.id,
+                    ProductRelationType.QUALIFYING,
+                    quantity_required=2,
+                ),
+                CampaignProductInput(
+                    product.id,
+                    ProductRelationType.BENEFIT,
+                    quantity_required=1,
+                    discount_type=DiscountType.FIXED_AMOUNT,
+                    discount_value=Decimal(1000),
+                    base_price_type=BasePriceType.REGULAR,
+                    applies_per_unit=False,
+                ),
+            ),
+        ),
+    )
+
+    two_units = _cash_preview(
+        uow, (OfferItemInput(product.id, 2, auto_campaign=True),)
+    )
+    line = two_units.lines[0]
+    assert line.campaign_name == "İkinci Ürüne İndirim"
+    assert line.unit_price_cash == Decimal("500.00")
+    assert line.line_total_cash == Decimal("1000.00")
+
+    one_unit = _cash_preview(
+        uow, (OfferItemInput(product.id, 1, auto_campaign=True),)
+    )
+    assert one_unit.lines[0].campaign_name is None
+    assert one_unit.lines[0].unit_price_cash == Decimal("1000.00")
+
+
 def test_campaign_qualifying_quantity_is_enforced() -> None:
     uow = FakeUnitOfWork()
     qualifying, benefit = _role_products()

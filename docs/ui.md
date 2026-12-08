@@ -251,7 +251,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 
 - Bağımsız ürün listesi ekranı yoktur.
 - Arama kutusu yazdıkça sonuçları getirir; her sonuçta “Ekle” bulunur.
-- Ekle, ürünü satır olarak forma ekler; aynı ürün tekrar eklenmez.
+- Ekle, ürünü satır olarak forma ekler; aynı ürün aynı ilişki türüyle tekrar eklenmez. Ürün farklı rollerle (şart + fayda) ikinci kez eklenebilir.
 - Sonuç yoksa “Eşleşen ürün bulunamadı” metni ve arama temizleme eylemi gösterilir.
 - Mobilde sonuçlar kompakt kart; laptopta 4 kolonlu tablo.
 
