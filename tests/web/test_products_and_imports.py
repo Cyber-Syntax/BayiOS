@@ -922,11 +922,25 @@ def test_export_endpoints(client: TestClient) -> None:
     assert xlsx_res.content.startswith(b"PK")
 
 
+def test_new_product_modal_has_optional_scraper_id_field(
+    client: TestClient,
+) -> None:
+    page = client.get("/products")
+
+    assert 'id="new-product-external-id"' in page.text
+    assert 'name="external_id"' in page.text
+    assert (
+        "Boş bırakılabilir. Girilirse aynı ID ile ikinci ürün eklenemez."
+        in page.text
+    )
+
+
 def test_post_create_manual_product_route(client: TestClient, fake_uow: FakeUnitOfWork) -> None:
     res = client.post(
         "/products",
         data={
             "name": "Yeni Manuel Ürün",
+            "external_id": "7188220260",
             "regular_price": "25.000 TL",
             "website_discounted_price": "22.500 TL",
             "cost_price": "18.000 TL",
@@ -939,8 +953,32 @@ def test_post_create_manual_product_route(client: TestClient, fake_uow: FakeUnit
     assert "Yeni ürün kataloğa eklendi." in client.get(res.headers["location"]).text
     prod = fake_uow.products.get_by_normalized_name("yeni manuel ürün")
     assert prod is not None
+    assert prod.external_id == "7188220260"
     assert prod.regular_price == Decimal(25000)
     assert prod.physical_stock == 4
+
+
+def test_post_create_duplicate_external_id_shows_turkish_error(
+    client: TestClient,
+) -> None:
+    client.post(
+        "/products",
+        data={"name": "İlk Ürün", "external_id": "7188220260"},
+        follow_redirects=False,
+    )
+
+    response = client.post(
+        "/products",
+        data={"name": "İkinci Ürün", "external_id": "7188220260"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert "application/json" not in response.headers.get("content-type", "")
+    page = client.get(response.headers["location"])
+    assert page.status_code == 200
+    assert "İşlem yapılamadı:" in page.text
+    assert "Ürün ID başka bir üründe kullanılıyor: 7188220260" in page.text
 
 
 def test_post_create_duplicate_product_shows_turkish_error_not_json(

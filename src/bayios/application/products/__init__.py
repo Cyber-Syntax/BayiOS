@@ -94,12 +94,15 @@ def create_manual_product(
     physical_stock: int = 0,
     category_id: uuid.UUID | None = None,
     actor: ActorContext | None = None,
+    *,
+    external_id: str | None = None,
 ) -> Product:
     clean_name = name.strip()
     if not clean_name:
         raise ValueError("Ürün adı boş olamaz.")
     website_discounted_price = normalize_website_price(website_discounted_price)
     norm_name = normalize_product_name(clean_name)
+    new_external_id = (external_id or "").strip() or None
     now = datetime.now(UTC)
     actor = actor or ActorContext()
 
@@ -109,6 +112,12 @@ def create_manual_product(
             raise ProductAlreadyExistsError(
                 f"'{clean_name}' adında bir ürün zaten mevcut."
             )
+        if new_external_id is not None:
+            owner = uow.products.get_by_external_id_including_history(new_external_id)
+            if owner is not None:
+                raise ProductAlreadyExistsError(
+                    f"Ürün ID başka bir üründe kullanılıyor: {new_external_id}"
+                )
         if category_id is not None and uow.products.get_category(category_id) is None:
             raise ValueError("Seçilen kategori bulunamadı.")
 
@@ -117,6 +126,7 @@ def create_manual_product(
             id=prod_id,
             name=clean_name,
             name_normalized=norm_name,
+            external_id=new_external_id,
             regular_price=regular_price,
             website_discounted_price=website_discounted_price,
             cost_price=cost_price,

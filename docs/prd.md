@@ -404,7 +404,7 @@ Bu hesap, POS komisyonu kesintisi sonrasında maliyet + seçilen hedef kârı ka
 
 **FR-PROD-03 (P0):** Ürün detayında aktif kampanyalar ve bayi özel fiyatları gösterilmelidir.
 
-**FR-PROD-04 (P0):** Ürün oluşturma ve düzenleme manuel olarak yapılabilmelidir. Ürünler sekmesinde "Yeni Ürün Ekle" butonu bulunmalı; kullanıcı ürün adı, normal fiyat, web indirimli fiyatı, maliyet, kategori ve başlangıç fiziksel stok miktarını girerek manuel ürün oluşturabilmelidir. Manuel eklenen ürün için başlangıç fiyat geçmişi ve stok hareketi otomatik kaydedilmelidir.
+**FR-PROD-04 (P0):** Ürün oluşturma ve düzenleme manuel olarak yapılabilmelidir. Ürünler sekmesinde "Yeni Ürün Ekle" butonu bulunmalı; kullanıcı ürün adı, opsiyonel scraper ID'si, normal fiyat, web indirimli fiyatı, maliyet, kategori ve başlangıç fiziksel stok miktarını girerek manuel ürün oluşturabilmelidir. Scraper ID'si boş bırakılabilir; doluysa başka bir ürünün güncel veya eski ID'siyle aynı olamaz ve aynı ID ile ikinci ürün oluşturulamaz. Manuel eklenen ürün için başlangıç fiyat geçmişi ve stok hareketi otomatik kaydedilmelidir.
 
 **FR-PROD-05 (P0):** CSV ve Excel dosyasıyla toplu ürün aktarımı desteklenmelidir.
 

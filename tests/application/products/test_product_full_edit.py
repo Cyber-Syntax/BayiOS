@@ -198,6 +198,44 @@ def test_external_id_alias_roundtrip_and_clear() -> None:
     assert product.external_id is None
 
 
+def test_create_manual_product_stores_trimmed_external_id() -> None:
+    uow = FakeUnitOfWork()
+
+    product = create_manual_product(
+        uow, name="Manuel Ürün", external_id=" 00123 "
+    )
+
+    assert uow.committed
+    assert product.external_id == "00123"
+
+
+def test_create_manual_product_treats_blank_external_id_as_none() -> None:
+    uow = FakeUnitOfWork()
+
+    product = create_manual_product(uow, name="Manuel Ürün", external_id="   ")
+
+    assert product.external_id is None
+
+
+def test_create_manual_product_rejects_external_id_of_another_product() -> None:
+    uow = FakeUnitOfWork()
+    first = create_manual_product(uow, name="Ürün 1", external_id="SHARED")
+
+    with pytest.raises(
+        ProductAlreadyExistsError, match="başka bir üründe kullanılıyor"
+    ):
+        create_manual_product(uow, name="Ürün 2", external_id="SHARED")
+
+    assert [product.name for product in uow.products.get_all()] == ["Ürün 1"]
+
+    # Başka ürünün alias'ı da çakışma sayılır.
+    update_product(uow, first.id, name=first.name, external_id="SHARED-NEW")
+    with pytest.raises(
+        ProductAlreadyExistsError, match="başka bir üründe kullanılıyor"
+    ):
+        create_manual_product(uow, name="Ürün 2", external_id="SHARED")
+
+
 def test_external_id_of_another_product_is_rejected() -> None:
     uow = FakeUnitOfWork()
     first = create_manual_product(uow, name="Ürün 1")
