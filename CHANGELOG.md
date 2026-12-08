@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0-alpha] - 2026-12-08
+
+Manual product entry parity, list-context preservation, and safer offer exports.
+
+### Added
+
+- **Scraper ID on manual products** — the new-product form accepts the external scraper ID, stores it as the product's `external_id`, preserves leading zeros, rejects IDs already used by another current or historical product, and uses the ID for import matching.
+- **Full manual product fields** — new-product creation now supports cash/card floor prices and a dealer note, with dealer pricing history created when values are supplied.
+
+### Changed
+
+- The new-product modal mirrors the product edit modal: the same Ürün / Fiyatlar / Bayi Fiyatı / Stok sections, field layout, and responsive behavior.
+- Offer Excel/JSON exports and the Excel import template no longer include customer phone numbers. Re-importing an export without the phone column preserves the stored phone.
+
+### Fixed
+
+- Creating a product from a searched or filtered list now keeps the same `q`, status, category, price/stock filters, sort, page, and page size after success and validation errors, including searches performed through HTMX.
+
 ## [0.2.0-alpha] - 2026-12-07
 
 Campaign bulk entry and campaign-aware offer pricing.
