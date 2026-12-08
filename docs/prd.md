@@ -576,6 +576,8 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 
 **FR-CAMP-20 (P0):** Kampanya JSON importunda Bayios kataloğunda bulunmayan ürünler otomatik oluşturulmalıdır. Ürün adı `product_name`, scraper ID'si varsa `external_id` olarak yazılmalı; fiyat, maliyet ve stok boş/0 bırakılmalıdır. Çalışan ürün detayından fiyat ve diğer bilgileri daha sonra girebilmelidir. Aynı ürün birden fazla kampanyada geçerse tek ürün oluşturulmalı; kampanya ürün ilişkisi bu ürüne bağlanmalıdır. Ürün oluşturma yalnızca commit aşamasında yapılmalı, önizleme veritabanına yazmamalıdır.
 
+**FR-CAMP-21 (P0):** Aynı ürün bir kampanyada hem şart hem fayda ilişkisiyle yer alabilmelidir (örn. iki adet alımda ikinci adet için sabit/yüzde indirim). Aynı ürün-ilişki türü çifti tekrar edemez. Fayda satırı "sepette bir kez" uygulandığında indirim satır toplamına bir kez uygulanmalı; satır başına uygulandığında indirim her adede yansımalıdır.
+
 ### 5.5 Banka komisyonları ve fiyat referansı
 
 **FR-FIN-01 (P0):** Banka tanımlanabilmeli ve formdan hızlıca eklenebilmelidir. Banka adı büyük/küçük harf ve Türkçe `İ/ı` duyarsız tekil olmalıdır (`AKBANK` = `akbank` = `Akbank`); görünen ad canonical biçimde (`Akbank`) saklanır. Komisyon ve teklif formlarında listede olmayan banka, formdan ayrılmadan hızlıca eklenebilmeli ve eklenen banka anında seçilebilmelidir; var olan banka yeniden yazılırsa yeni kayıt açılmaz, mevcut kayıt seçilir.
@@ -1260,6 +1262,7 @@ PDF/ek dosya tablosu MVP'de bulunmaz. Dosya özelliği sonraki fazda eklendiğin
 - Tamamlanan rezervasyonlar.
 - Kampanya rehberi.
 - Teklif listesi ve durumları.
+- Teklif fizibilite raporu (tarih/durum filtresi, günlük/aylık gruplama, Excel ve yazdır/PDF).
 - Ürün stok hareket geçmişi.
 
 ### 8.2 Arama ve filtreler
@@ -1273,6 +1276,18 @@ PDF/ek dosya tablosu MVP'de bulunmaz. Dosya özelliği sonraki fazda eklendiğin
 - Stok sayım oturumu durumu filtresi.
 
 Filtrelenmiş ürün sonuçlarını dışa aktarma MVP dışında tutulur; tüm ürünleri dışa aktarma zorunludur.
+
+### 8.3 Teklif fizibilite raporu ve ek hakediş
+
+**FR-REPORT-01 (P1):** Teklifte opsiyonel **Ek Hakediş (TL)** ve notu bulunmalıdır. Ek hakediş, Bayios'ta modellenemeyen kampanya/hakedişler için kullanılır; tutarın tamamı (%100) kazanılan hak olarak teklif gelirine ve kârına eklenir, bayi hakediş payı ile çarpılmaz. Negatif olamaz. Değer teklif snapshot'ında saklanır; kabul edilmiş teklifte değiştirilmez.
+
+**FR-REPORT-02 (P1):** Teklifler altında fizibilite raporu bulunmalıdır. Rapor teklif oluşturma tarihine göre Bugün, son 7 gün, son 30 gün, bu ay ve özel tarih aralığı; durum; günlük/aylık gruplama filtrelerini desteklemelidir. Teklif sayısı, satış, komisyon, kampanya hakedişi, Oliz hakedişi, ek hakediş, maliyet, kâr, marj ve eksik maliyet uyarıları gösterilmelidir.
+
+**FR-REPORT-03 (P1):** Fizibilite raporu aynı filtrelerle Excel'e aktarılabilmelidir. Excel'de grup özeti ve teklif detayı ayrı sayfalarda yer almalı; para alanları Decimal'den iki ondalıkla yazılmalıdır.
+
+**FR-REPORT-04 (P1):** Fizibilite raporu için yazdırma/PDF görünümü bulunmalıdır. Görünüm A4 yatay, temiz ve okunabilir olmalı; ekran eylemleri yazdırmada gizlenmeli ve tarayıcının "PDF olarak kaydet" akışı desteklenmelidir. Ayrı bir sunucu tarafı PDF bağımlılığı eklenmemelidir.
+
+
 
 ---
 

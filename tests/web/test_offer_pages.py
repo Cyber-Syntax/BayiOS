@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 import uuid
 from decimal import Decimal
+from io import BytesIO
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 
 from bayios.adapters.db.models.products import Product
 from bayios.application.offers import (
@@ -13,6 +15,7 @@ from bayios.application.offers import (
     OfferItemInput,
     create_offer,
     get_offer_detail,
+    set_offer_status,
 )
 from bayios.application.offers.json_io import export_offers_json
 from bayios.bootstrap import ApplicationSettings
@@ -941,3 +944,117 @@ def test_edit_offer_without_campaign_preserves_empty_selection(
 
     assert edit.status_code == 200
     assert '"campaign_id": ""' in edit.text
+
+def test_offer_extra_share_is_saved_and_shown(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+
+    created = client.post(
+        "/offers",
+        data={
+            "customer_name": "Ek Hakediş Müşterisi",
+            "payment_type": "cash",
+            "dealer_discount_percent": "10",
+            "dealer_discount_cash_percent": "10",
+            "product_id": str(product.id),
+            "quantity": "1",
+            "campaign_id": "",
+            "gift_present": "",
+            "unit_price_cash": "",
+            "unit_price_card": "",
+            "extra_share_amount": "100,00",
+            "extra_share_note": "Harici kampanya",
+        },
+        follow_redirects=False,
+    )
+
+    assert created.status_code == 303
+    offer_id = (
+        created.headers["location"].split("?")[0].rstrip("/").split("/")[-1]
+    )
+    detail = client.get(f"/offers/{offer_id}")
+    assert detail.status_code == 200
+    assert "Ek Hakediş" in detail.text
+    assert "100,00 TL" in detail.text
+    assert "Harici kampanya" in detail.text
+
+    stored = get_offer_detail(fake_uow, uuid.UUID(offer_id))
+    assert stored is not None
+    assert stored.offer.extra_share_amount == Decimal("100.00")
+    assert stored.offer.extra_share_note == "Harici kampanya"
+
+    edit = client.get(f"/offers/{offer_id}/edit")
+    assert edit.status_code == 200
+    assert 'name="extra_share_amount"' in edit.text
+    assert 'name="extra_share_note"' in edit.text
+
+
+def test_feasibility_page_exports_and_prints(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    offer_id = create_offer(
+        fake_uow,
+        OfferInput(
+            customer_name="Fizibilite Müşterisi",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+            extra_share_amount=Decimal("100.00"),
+        ),
+    )
+    set_offer_status(fake_uow, offer_id, "presented")
+    set_offer_status(fake_uow, offer_id, "accepted")
+
+    page = client.get(
+        "/offers/feasibility?status=accepted&date_filter=month&group_by=day"
+    )
+    assert page.status_code == 200
+    assert "Teklif Fizibilitesi" in page.text
+    assert "Grup Özeti" in page.text
+    assert "Ek Hakediş" in page.text
+    assert "PDF / Yazdır" in page.text
+    assert "Bu rapor yalnızca Bayios" in page.text
+
+    printed = client.get(
+        "/offers/feasibility/print?status=accepted&date_filter=month&group_by=day"
+    )
+    assert printed.status_code == 200
+    assert "BayiOS Teklif Fizibilitesi" in printed.text
+    assert "PDF / Yazdır" in printed.text
+    assert "Bu rapor yalnızca Bayios" not in printed.text
+
+    exported = client.get(
+        "/offers/feasibility/export/xlsx?status=accepted&date_filter=month&group_by=day"
+    )
+    assert exported.status_code == 200
+    assert exported.headers["content-type"].startswith(
+        "application/vnd.openxmlformats"
+    )
+    workbook = load_workbook(BytesIO(exported.content))
+    assert workbook.sheetnames == ["Bilgi", "Özet", "Teklifler"]
+    assert "Ek Hakediş" in [cell.value for cell in workbook["Özet"][1]]
+
+
+def test_offer_detail_product_names_link_to_product_page(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    offer_id = create_offer(
+        fake_uow,
+        OfferInput(
+            customer_name="Ürün Bağlantısı",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+        ),
+    )
+
+    detail = client.get(f"/offers/{offer_id}")
+
+    assert detail.status_code == 200
+    assert f'href="/products/{product.id}"' in detail.text
+    assert "Ürün detayını aç" in detail.text

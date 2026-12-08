@@ -251,7 +251,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 
 - Bağımsız ürün listesi ekranı yoktur.
 - Arama kutusu yazdıkça sonuçları getirir; her sonuçta “Ekle” bulunur.
-- Ekle, ürünü satır olarak forma ekler; aynı ürün tekrar eklenmez.
+- Ekle, ürünü satır olarak forma ekler; aynı ürün aynı ilişki türüyle tekrar eklenmez. Ürün farklı rollerle (şart + fayda) ikinci kez eklenebilir.
 - Sonuç yoksa “Eşleşen ürün bulunamadı” metni ve arama temizleme eylemi gösterilir.
 - Mobilde sonuçlar kompakt kart; laptopta 4 kolonlu tablo.
 
@@ -345,6 +345,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 ### 6.5 Teklifler
 
 - Liste: arama, durum/tarih filtresi, tablo (laptop) / kart (telefon); Ürünler tek sütun.
+- Başlıkta **Fizibilite** bağlantısı; tarih/durum filtresi, günlük/aylık gruplama, Excel ve A4 yatay yazdır/PDF görünümü. Rapor yalnızca Bayios verisini yansıtır.
 - Telefonda (<600 px) filtre satırı kapalıdır; başlıktaki ⋯ → **Filtreler** açar/kapatır, filtre etkinken ⋯ üzerinde nokta görünür. "Yeni Teklif" ve ⋯ başlığın sağındadır.
 - Tarih filtresi “Tüm Tarihler / Bugün / Son 7 Gün / Son 30 Gün / Bu Ay / Özel Aralık” seçenekleridir. “Özel Aralık” seçilince iki tarih girişi görünür (Flatpickr, YYYY-MM-DD sunulur); diğer seçeneklerde gizlidir. Seçilen tarih aralığı sayfalama, Excel/JSON dışa aktarma ve A5 liste bağlantısına taşınır.
 - Mobil teklif kartı: 1. satır teklif no + müşteri + durum; 2. satır ürün özeti (tek satır, ellipsis); 3. satır tarih · ödeme · toplam; altta aksiyonlar. Gereksiz sütun etiketleri gösterilmez.
@@ -352,6 +353,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Müşteri bölümünde yalnız ad ve not; telefon alanı gösterilmez, düzenlemede mevcut değer gizli alanla korunur. Müşteri açıklama metni yoktur.
 - Ürün ekleme sepetin içindedir; arama en fazla 3 sonuç gösterir. Sonuçta kampanya rozeti yoktur; “Ekle” her zaman görünür.
 - Ödeme ve indirimler ayrı kart değil, sepet içinde açılır bölümdür.
+- Sepet içinde **Ek Hakediş (TL)** ve notu bulunur; tutar %100 kazanç olarak kâra eklenir, bayi hakediş payıyla çarpılmaz.
 - Sepet toplamları kart değil, ince bir özet satırıdır; manuel nakit/kart toplamı alanları hemen üstündedir.
 - Senaryo Özeti toplamların hemen altında, açılır-kapanır ve varsayılan açık; ürün/ödeme değişince otomatik güncellenir.
 - Taksit Seçenekleri sepetin altında, kapalı başlayan açılır bölümdür. Seçim kolonu masaüstünde sağa sabittir; mobilde her seçenek kart olur, ikincil kolonlar gizlenir ve “Seç” butonu tam genişliktedir. Seçim yapıldığında bölüm otomatik kapanır.
@@ -361,6 +363,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Satır: ürün, miktar, kampanya, hediye, normal/Oliz/kampanya fiyatı, maliyet, nakit/kart birim fiyatı.
 - Sticky eylem çubuğu: Vazgeç / Kaydet.
 - Detay: toplamlar, kâr/komisyon kartı, durum geçmişi, A5, rezervasyon/teslim eylemleri, silme (iki onay). Mobilde kâr/komisyon ve teklif satırları tablo değil karttır; yatay kaydırma yoktur.
+- Teklif satırlarındaki ürün adları, ürün kaydı hâlâ mevcutsa ürün detayına bağlantıdır; silinmiş ürün adı düz metin kalır.
 - Telefonda “fiyat verme” odaklı akış; iç kâr/komisyon ilk ekranda değil, kapalı “İç bilgiler” bölümünde.
 
 ### 6.6 Rezervasyonlar

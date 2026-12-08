@@ -105,7 +105,7 @@ Fiyat geçmişi ve ürünün **Son Fiyat Değişimi** değeri, dosyadaki `scrape
 
 ## Teklifler
 
-**Teklifler sayfası:** `Teklif No, Teklif Anahtarı, Müşteri Adı, Oluşturma Tarihi, Durum, Ödeme Türü, Kanal, Banka, Taksit, Kart Tipi, Kart Bayi İndirimi %, Nakit Bayi İndirimi %, Komisyon Dönemi, Komisyon %, Nakit Toplam, Kart Toplam, Seçili Toplam, Nakit Toplam (Manuel), Kart Toplam (Manuel), Not, Rezervasyon No, Oluşturan, Ürünler`
+**Teklifler sayfası:** `Teklif No, Teklif Anahtarı, Müşteri Adı, Oluşturma Tarihi, Durum, Ödeme Türü, Kanal, Banka, Taksit, Kart Tipi, Kart Bayi İndirimi %, Nakit Bayi İndirimi %, Komisyon Dönemi, Komisyon %, Nakit Toplam, Kart Toplam, Seçili Toplam, Nakit Toplam (Manuel), Kart Toplam (Manuel), Ek Hakediş, Ek Hakediş Notu, Not, Rezervasyon No, Oluşturan, Ürünler`
 
 **Teklif Satırları:** `Teklif No, Teklif Anahtarı, Sıra, Ürün ID, Ürün Adı, Adet, Normal Fiyat, Oliz Fiyatı, Maliyet, Kampanya, Hediye Durumu, Hediye Ürün, Fiyat Tabanı, Önerilen Nakit, Önerilen Kart, Nakit Birim Fiyat, Kart Birim Fiyat, Satır Toplam Nakit, Satır Toplam Kart, Uyarı`
 
@@ -115,12 +115,13 @@ Fiyat geçmişi ve ürünün **Son Fiyat Değişimi** değeri, dosyadaki `scrape
 - Yeni tekliflerde `Teklif Anahtarı` satırları gruplar; mevcut taslaklar `Teklif No` ile güncellenir.
 - Kartta kanal, taksit, kart tipi zorunlu; banka isteğe bağlıdır (boşsa genel oran kullanılır). Kart ve nakit bayi indirimi ayrı kolonlardadır; boş bırakılan nakit indirimi kart indirimini kullanır.
 - `Nakit Toplam (Manuel)` / `Kart Toplam (Manuel)` boşsa otomatik hesap kullanılır; doluysa toplam, mevcut satır satış toplamlarına göre orantılı olarak satır birim fiyatlarına dağıtılır. Kuruş yuvarlama artığı kalırsa kâr özetinde manuel fark olarak gösterilir.
+- `Ek Hakediş` Bayios'ta modellenemeyen kampanya/hakedişler için kullanılır; tutarın tamamı (%100) kâra eklenir, bayi hakediş payı ile çarpılmaz. Boş/0 kabul edilir; negatif olamaz.
 - `Ürünler` sütunu **export-only**'dir; import'ta okunmaz veya opsiyonel olarak yok sayılır. Ürün satırları `Teklif Satırları` sayfasından gelir.
 - Müşteri telefonu teklif Excel/JSON dışa aktarımlarında ve Excel şablonunda yer almaz. Telefon kolonu/alanı olmayan bir dosya geri yüklenirse mevcut telefon korunur.
 
 ### Teklifler JSON
 
-`schema_version` 1.0, `offers[]`. Her teklifte müşteri, tarih, durum, ödeme/kanal/banka/taksit/kart tipi, indirimler, nakit/kart/seçili toplamlar, manuel toplamlar, not ve `items[]` bulunur. `items[]`: `product_id` (önce scraper ID/alias, sonra iç UUID; ID doluysa bulunamazsa satır hata verir — ada göre fallback yapılmaz; ID boşsa adla eşleşir), `product_name`, `quantity`, `campaign_id` (opsiyonel; dışa aktarımda doldurulur), `campaign_name`, `unit_price_cash`, `unit_price_card`.
+`schema_version` 1.0, `offers[]`. Her teklifte müşteri, tarih, durum, ödeme/kanal/banka/taksit/kart tipi, indirimler, nakit/kart/seçili toplamlar, manuel toplamlar, ek hakediş, not ve `items[]` bulunur. `items[]`: `product_id` (önce scraper ID/alias, sonra iç UUID; ID doluysa bulunamazsa satır hata verir — ada göre fallback yapılmaz; ID boşsa adla eşleşir), `product_name`, `quantity`, `campaign_id` (opsiyonel; dışa aktarımda doldurulur), `campaign_name`, `unit_price_cash`, `unit_price_card`.
 
 - JSON import önce `offer_number` ile eşleşir; yalnızca taslak teklif güncellenir. JSON'daki `status`, yeni tekliflerde ve izin verilen taslak durum geçişlerinde uygulanır (taslak → sunuldu → kabul); Excel/CSV'deki durum alanı ise salt okunurdur.
 - Aynı taslak teklif değişmeden tekrar yüklenirse satır "Değişiklik yok" olarak atlanır; güncellenen sayısına eklenmez. `campaign_id` dışa aktarımda yazılır ve geri yüklemede aynı kampanyayı eşler.

@@ -139,6 +139,54 @@ def test_zero_website_price_does_not_create_phantom_oliz_share() -> None:
     assert line.profit == Decimal("550.00")
 
 
+def test_extra_share_is_added_at_full_value() -> None:
+    uow, product, offer_id = _quick_offer_fixture(stock=5, quantity=1)
+    baseline_detail = get_offer_detail(uow, offer_id)
+    assert baseline_detail is not None
+    baseline = build_offer_profit_summary(baseline_detail)
+
+    update_offer(
+        uow,
+        offer_id,
+        OfferInput(
+            customer_name="Ayşe",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+            extra_share_amount=Decimal("100.00"),
+            extra_share_note="Harici kampanya hakedişi",
+        ),
+    )
+
+    detail = get_offer_detail(uow, offer_id)
+    assert detail is not None
+    assert detail.offer.extra_share_amount == Decimal("100.00")
+    assert detail.offer.extra_share_note == "Harici kampanya hakedişi"
+    summary = build_offer_profit_summary(detail)
+    assert summary.extra_share == Decimal("100.00")
+    assert summary.total_revenue == baseline.total_revenue + Decimal("100.00")
+    assert summary.total_profit == baseline.total_profit + Decimal("100.00")
+
+
+def test_negative_extra_share_is_rejected() -> None:
+    uow, product, offer_id = _quick_offer_fixture(stock=5, quantity=1)
+
+    with pytest.raises(ValidationError, match="Ek hakediş negatif olamaz"):
+        update_offer(
+            uow,
+            offer_id,
+            OfferInput(
+                customer_name="Ayşe",
+                customer_phone=None,
+                payment_type=PaymentType.CASH,
+                dealer_discount_percent=Decimal(10),
+                items=(OfferItemInput(product.id, 1),),
+                extra_share_amount=Decimal("-0.01"),
+            ),
+        )
+
+
 def test_category_cap_applies_to_card_offer() -> None:
     from bayios.adapters.db.models.commissions import CommissionLimit
     from bayios.adapters.db.models.products import ProductCategory

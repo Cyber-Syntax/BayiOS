@@ -393,7 +393,7 @@ Kategori sayımı uygulamaya işlenir, fark ve actor/time history görünür, mo
 
 **MVP sınırı**
 
-Campaign modeli basit ve ürün ilişkili rehberdir: ad, açıklama, geçerlilik, active/history, şart ürünleri, fayda ürünleri, indirim türü/oranı/tutarı, fiyat tabanı ve hediye notu. Ürün bazlı “A alınca B indirimli” gibi ilişkiler saklanabilir.
+Campaign modeli basit ve ürün ilişkili rehberdir: ad, açıklama, geçerlilik, active/history, şart ürünleri, fayda ürünleri, indirim türü/oranı/tutarı, fiyat tabanı ve hediye notu. Aynı ürün farklı rollerde (şart + fayda) yer alabilir; ürün bazlı “A alınca B indirimli” ve “iki adet alınca aynı üründe indirim” gibi ilişkiler saklanabilir.
 
 Genel rule engine, optimal sepet seçimi, WMS/POS entegrasyonu ve otomatik satış fiyatı uygulaması yapılmaz. Çalışan campaign'i rehberden seçer ve Offer snapshot'ına alır.
 
@@ -401,7 +401,7 @@ Genel rule engine, optimal sepet seçimi, WMS/POS entegrasyonu ve otomatik satı
 
 - **Sürümleme:** `campaigns` yalnızca kimliği, arşiv durumunu ve `current_version_id` işaretçisini taşır. Kampanya alanları ve ürün ilişkileri `campaign_versions` / `campaign_version_products` içinde değişmez sürümler olarak tutulur. Her düzenleme yeni sürüm üretir; eski sürüm hiçbir zaman güncellenmez. Fiili değişiklik yoksa yeni sürüm oluşturulmaz. Kampanya kalıcı silinmez, arşivlenir; sürüm geçmişi audit amaçlı korunur.
 - **Ürün ilişkisi:** Sürüm ürünlerinde `relation_type` (`qualifying`, `benefit`, `gift`, `related`) ve isteğe bağlı `quantity_required` bulunur. `product_id` nullable ve `ON DELETE SET NULL`'dır; `product_name_snapshot` sayesinde ürün silinse de sürüm geçmişi okunabilir kalır. Ürün grubu, aynı sürümde birden fazla ürün ilişkisiyle temsil edilir; kategori bazlı toplu ilişki kapsam dışıdır.
-- **Toplu ürün ekleme:** Kampanya formunda ürün ID'leri (`external_id`) çok satırlı yapıştırılabilir. Eşleşme güncel ID ve eski ID alias'ları üzerinden birebir yapılır; isim eşleştirmesi kullanılmaz. Eşleşenler seçilen ilişki türü, adet, satır indirimi (yüzde/sabit/özel), taban fiyat ve uygulama ile forma eklenir; bulunamayanlar satır numarasıyla raporlanır. Aynı ürün hangi ilişki türüyle olursa olsun ikinci kez eklenmez. Tek yapıştırma 2.000 ID, kampanya 2.000 ürün ilişkisiyle sınırlıdır.
+- **Toplu ürün ekleme:** Kampanya formunda ürün ID'leri (`external_id`) çok satırlı yapıştırılabilir. Eşleşme güncel ID ve eski ID alias'ları üzerinden birebir yapılır; isim eşleştirmesi kullanılmaz. Eşleşenler seçilen ilişki türü, adet, satır indirimi (yüzde/sabit/özel), taban fiyat ve uygulama ile forma eklenir; bulunamayanlar satır numarasıyla raporlanır. Aynı ürün farklı ilişki türleriyle (ör. şart + fayda) eklenebilir; aynı ürün aynı ilişki türüyle ikinci kez eklenmez. Tek yapıştırma 2.000 ID, kampanya 2.000 ürün ilişkisiyle sınırlıdır.
 - **Tipler:** `general`, `product_discount`, `bundle`, `gift`, `coupon`, `special` tiplerinin tamamı kaydedilebilir. İndirim türleri `percent`, `fixed_amount`, `special_price`, `gift`, `info_only`'dir. Fiyat senaryosu yalnızca yüzde, sabit tutar, özel fiyat ve hediye tiplerinde hesaplanır; `info_only` ve kupon tipi açıklama olarak gösterilir.
 - **Takvim:** `starts_at`–`ends_at` aralığı ve arşiv durumu aktif/geçmiş filtresini belirler. Tarihi geçmiş veya arşivlenmiş kampanya aktif listede görünmez, geçmiş filtresinde görünür. Aktif kampanya sorgusu güncel sürümün tarihleriyle yapılır; eski sürümler sorgu için zaman makinesi değildir.
 - **Senaryo:** Hediye varsa bayi indirimi normal fiyat üzerinden; hediye yoksa Oliz fiyatı varsa Oliz, yoksa normal fiyat üzerinden hesaplanır. Varsayılan oran `dealer_discount_settings` içinden gelir ve başlangıç değeri %10'dur; çalışan oranı %0–100 aralığında değiştirebilir. Hesap `Decimal` ve `ROUND_HALF_UP` ile iki hanede yapılır. Çalışanın girdiği oran yalnızca ekrandaki senaryoda kalır; kalıcı snapshot M5 teklifinde alınır.
@@ -605,7 +605,7 @@ Nakit ve tüm kanal/banka/taksit kombinasyonları kâr-zararla görülebilir; ka
 
 **Sorun**
 
-- Ürünün Oliz fiyatı `0.00` ise kod bunu “Oliz fiyatı var” kabul ediyor. `base_price` sıfıra düşüyor ve kâra `(normal - 0) x %85` “Oliz hakedişi” ekleniyor. Bu, satış fiyatı ne olursa olsun hayali gelir ve tamamen yanlış kâr/zarar demektir. Aynı sorun veritabanındaki 1.470 üründe vardır.
+- Ürünün Oliz fiyatı `0.00` ise kod bunu “Oliz fiyatı var” kabul ediyor. `base_price` sıfıra düşüyor ve kâra hayali bir “Oliz hakedişi” ekleniyor. Bu, satış fiyatı ne olursa olsun hayali gelir ve tamamen yanlış kâr/zarar demektir. Aynı sorun veritabanındaki 1.470 üründe vardır.
 - Kampanya fiyatı `campaign_scenarios` içinde kampanyanın kendi yüzdesi yerine bayi indirimi oranını kullanıyordu; bu düzeltildi. Doğru sıra: 40.000 → %10 kampanya → 36.000 → %10 bayi → 32.400.
 - Kampanya hakedişi nihai satış fiyatı üzerinden hesaplanıyor; kampanya indirim tutarı üzerinden hesaplanmalı. Bayi indirimi hakediş üretmez.
 - Teklif formunda sepet toplamları, normal/Oliz toplamı ve kampanya etkisi görünmüyor; taksit tablosu yalnız “Gör”e basılınca ve yalnız bir kez hesaplanıyor.
@@ -615,7 +615,7 @@ Nakit ve tüm kanal/banka/taksit kombinasyonları kâr-zararla görülebilir; ka
 1. **Sıfır Oliz yoktur.** `website_discounted_price` ve `website_price_snapshot` için `0` değeri `NULL` kabul edilir; veri temizlenir ve yeni kayıtlarda sıfır kabul edilmez. Oliz yoksa Oliz hakedişi gösterilmez; kâr normal fiyat üzerinden bayi indirimiyle hesaplanır.
 2. **İndirim sırası:** normal fiyat -> şirket indirimi (kampanya veya Oliz) -> bayi indirimi -> varsa elle girilen nihai fiyat. Kampanya ve bayi indirimi üst üste uygulanır: `40.000 -> düğün %10 -> 36.000 -> bayi %10 -> 32.400`.
 3. **Şirket indirimi seçimi:** kampanya varsa ve Oliz de varsa, normal fiyattan en yüksek indirimi veren kaynak seçilir (`normal - kampanya fiyatı` ile `normal - Oliz` karşılaştırılır). Çalışan belirli bir kampanyayı seçerse yalnızca o kampanya aday olur; Oliz yine değerlendirilir ve en yüksek indirim kazanır. “Kampanya yok” seçilirse yalnız Oliz değerlendirilir.
-4. **Hakediş:** seçilen şirket indiriminin `%85`’i bayi geliridir. Kampanya seçildiyse kampanya indirim tutarının, Oliz seçildiyse `normal - Oliz` farkının `%85`’i; ikisi aynı anda ödenmez. Hakediş, bayi indiriminden veya elle girilen fiyattan bağımsızdır; bu indirimleri bayi kendi marjından yapar.
+4. **Hakediş:** seçilen şirket indiriminin bayi hakediş payı kadarı bayi geliridir. Kampanya seçildiyse kampanya indirim tutarının, Oliz seçildiyse `normal - Oliz` farkının bayi hakediş payı kadarı hesaplanır; ikisi aynı anda ödenmez. Hakediş, bayi indiriminden veya elle girilen fiyattan bağımsızdır; bu indirimleri bayi kendi marjından yapar.
 5. **Kâr/zarar:** nakit için `satış + hakediş - maliyet`; kart için `satış x (1 - komisyon/100) + hakediş - maliyet`. Marj, gelir (komisyon sonrası satış + hakediş) üzerinden hesaplanır. Maliyet yoksa kâr/marj gösterilmez.
 6. **Senaryolar:** normal fiyat, bayi indirimi, Oliz (varsa), kampanya, kampanya + bayi indirimi ve elle girilen fiyat ayrı senaryolar olarak gösterilir. Üstte senaryo özeti, altta seçili teklifin tüm nakit/kart/kanal/banka/taksit detayı yer alır.
 7. **Canlı güncelleme:** taksit tablosu formun en üstünde, “Gör” butonu olmadan; bayi indirimi, ürün, miktar, kampanya veya ödeme alanı değiştiğinde otomatik yenilenir. Seçim tablodan yapılır ve form alanlarını doldurur.
@@ -678,7 +678,7 @@ Not: Hakedişler yalnız kampanya indiriminden hesaplanır; bayi indirimi hakedi
 
 - `OfferPriceLayers(website_price=0)` -> `base_price` normal fiyat; Oliz hakedişi 0.
 - Senaryo tablosu sembolik değerlerle üretilir; kampanyasız elle girilen düşük fiyatta kâr negatiftir.
-- `%10 kampanya + %10 bayi` -> 32.400; kampanya hakedişi 4.000 x %85 = 3.400; bayi indirimi hakediş üretmez.
+- `%10 kampanya + %10 bayi` -> 32.400; kampanya hakedişi, kampanya indirim tutarı üzerinden bayi hakediş payı kadar hesaplanır; bayi indirimi hakediş üretmez.
 - Kampanya ve Oliz birlikteyken en yüksek indirim kazanır; açık kampanya seçimi yalnızca adayı belirler, Oliz'i dışlamaz.
 - Sıfır Oliz içeren ürün içe aktarma ve ürün kaydı `NULL` üretir; migration sonrası 1.470 ürün temizlenir.
 - Karşılaştırma tablosu bayi indirimi değişince yenilenir; formda toplam normal/Oliz/maliyet/kâr görünür.
@@ -688,6 +688,63 @@ Not: Hakedişler yalnız kampanya indiriminden hesaplanır; bayi indirimi hakedi
 **Çıkış kriteri**
 
 Oliz’siz ürünlerde kâr/zarar yalnız gerçek indirim sonrası satış, komisyon ve varsa gerçek hakediş üzerinden hesaplanır; kampanya + bayi indirimi sırası doğrudur; tüm taksit ve senaryolar tek ekranda canlı görünür; sıfır Oliz verisi temizlenmiştir; eski teklif snapshot’ları korunur.
+
+### Milestone 5.3 — Teklif fizibilite raporu ve ek hakediş
+
+**Durum:** Uygulandı (2026-12-08).
+
+**Kapsam ve kararlar**
+
+- Teklif bazında **Ek Hakediş** alanı: Bayios'ta modellenemeyen kampanya/hakedişler için elle girilen tutar. Bu tutar bayi hakediş payı çarpanına tabi değildir; **tamamı (%100) kazanılan hak** olarak teklif gelirine ve kârına eklenir.
+- Ek hakediş için opsiyonel not tutulur; tutar negatif olamaz.
+- Ek hakediş yalnızca teklif oluşturma/düzenleme akışında girilir; teklif snapshot'ının parçasıdır. Teklif kabul edildikten sonra değiştirilmez.
+- Teklifler altında read-only **Fizibilite** görünümü: tarih aralığı, durum filtresi, günlük/aylık gruplama, teklif detayları, toplamlar ve uyarılar.
+- Rapor Excel'e ve yazdırma/PDF görünümüne aktarılır. PDF, mevcut tarayıcı yazdırma akışıyla üretilir; sunucu tarafı PDF bağımlılığı eklenmez.
+- Yeni üst seviye "Raporlar" modülü açılmaz; fizibilite teklif modülünün alt sayfasıdır.
+
+**Veri ve migration**
+
+- Migration `0031_offer_extra_share`:
+  - `offers.extra_share_amount` NUMERIC(12,2), NOT NULL, server default 0, check >= 0.
+  - `offers.extra_share_note` TEXT, nullable.
+- Eski tekliflerde ek hakediş 0'dır; snapshot'lar geriye dönük değişmez.
+- `OfferProfitSummary` yeni `extra_share` alanı taşır; toplam gelir ve toplam kâr ek hakedişi %100 olarak içerir.
+- Teklif Excel/JSON dışa ve içe aktarımları ek hakediş tutarı ve notunu taşır; alan yoksa 0/null kabul edilir.
+
+**Use-case ve akışlar**
+
+- `BuildOfferFeasibilityReport` benzeri sorgu:
+  - Teklifleri tarih/durum filtresiyle çeker, satırları toplu getirir.
+  - Her teklif için `build_offer_profit_summary` çalıştırır.
+  - Europe/Istanbul yerel gününe veya ayına göre gruplar.
+  - Teklif sayısı, satış, komisyon, kampanya hakedişi, Oliz hakedişi, ek hakediş, maliyet, kâr, marj, manuel fark ve eksik maliyet sayısını döndürür.
+- Rapor varsayılan olarak **Kabul edildi** durumunu gösterir; kullanıcı tüm durumları seçebilir. Rapor tarihi teklif oluşturma tarihidir; satış/teslim tarihi değildir.
+- Eksik maliyetli tekliflerin kârı toplanırken sessizce yutulmaz; raporda sayı ve uyarı olarak görünür ve toplam marj gösterilmez.
+
+**UI**
+
+- Teklif formunda "Ek Hakediş (TL)" ve "Ek Hakediş Notu"; açıklama "Tutar tamamı (%100) kâra eklenir".
+- Teklif detayında kâr özeti toplamlarında "Ek Hakediş" satırı.
+- `/offers/feasibility`:
+  - tarih filtresi (Bugün, 7 gün, 30 gün, Bu Ay, Özel Aralık)
+  - durum filtresi
+  - Günlük/Aylık gruplama
+  - özet kartları, grup tablosu, teklif tablosu, uyarılar
+  - Excel Dışa Aktar ve PDF / Yazdır bağlantıları
+- `/offers/feasibility/print`: A4 yatay, temiz özet + grup + teklif tabloları; ekran eylem çubuğu yazdırmada gizlenir.
+
+**Testler**
+
+- Ek hakediş %100 olarak gelir/kâr toplamına eklenir; bayi hakediş payı ile çarpılmaz.
+- Negatif ek hakediş reddedilir.
+- Ek hakedişli teklif Excel/JSON round-trip'te korunur.
+- Fizibilite raporu tarih/durum filtrelerini, günlük/aylık gruplamayı ve Istanbul gün sınırlarını doğru uygular.
+- Eksik maliyetli tekliflerde toplam kâr/marj davranışı ve uyarı sayısı doğrudur.
+- Excel export başlıkları/toplamları ve yazdırma görünümü doğrudur.
+
+**Çıkış kriteri**
+
+Ek hakediş teklif kârına %100 olarak yansır; filtrelenmiş günlük/aylık fizibilite raporu Excel ve yazdır/PDF çıktısıyla birlikte çalışır; rapor yalnızca Bayios'taki verileri yansıttığını açıkça belirtir.
 
 ### Milestone 6 — Scraper ürün ID'si, JSON detayları ve çoklu import ID desteği
 

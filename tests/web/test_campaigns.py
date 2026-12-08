@@ -868,6 +868,21 @@ def test_campaign_rejects_more_than_two_thousand_products(
 
 
 
+def test_campaign_form_exposes_role_quantity_and_row_discount_fields(
+    client: TestClient,
+) -> None:
+    page = client.get("/campaigns/new")
+
+    assert page.status_code == 200
+    assert 'name="relation_type"' in page.text
+    assert 'name="quantity_required"' in page.text
+    assert 'name="product_discount_type"' in page.text
+    assert 'name="product_discount_value"' in page.text
+    assert "Şart ürünü" in page.text
+    assert "Fayda ürünü" in page.text
+    assert "Gerekli adet, şart ürünü için minimum alım miktarıdır." in page.text
+
+
 def test_campaign_accepts_products_json_with_relation_and_quantity(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:
@@ -947,6 +962,87 @@ def test_campaign_accepts_products_json_with_row_discount(
     product_page = client.get(f"/products/{product.id}")
     assert "25,00 % indirim" in product_page.text
     assert "19.499,25 TL" in product_page.text
+
+
+def test_campaign_accepts_same_product_as_qualifying_and_benefit(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = _product(fake_uow)
+    rows = [
+        {
+            "product_id": str(product.id),
+            "relation_type": "qualifying",
+            "quantity_required": "2",
+            "discount_type": "",
+            "discount_value": "",
+            "base_price_type": "",
+            "applies_per_unit": "1",
+            "gift_price": "",
+        },
+        {
+            "product_id": str(product.id),
+            "relation_type": "benefit",
+            "quantity_required": "1",
+            "discount_type": "fixed_amount",
+            "discount_value": "1000",
+            "base_price_type": "regular",
+            "applies_per_unit": "0",
+            "gift_price": "",
+        },
+    ]
+
+    response = client.post(
+        "/campaigns",
+        data={
+            "name": "Aynı Ürün Şart ve Fayda",
+            "campaign_type": "bundle",
+            "starts_at": "2026-01-01",
+            "ends_at": "2027-12-31",
+            "base_price_type": "regular",
+            "discount_type": "info_only",
+            "products_json": json.dumps(rows),
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    detail = client.get(response.headers["location"])
+    assert "Şart ürünü" in detail.text
+    assert "Fayda ürünü" in detail.text
+    assert "1.000,00 TL" in detail.text
+
+
+def test_campaign_rejects_duplicate_product_relation(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = _product(fake_uow)
+    row = {
+        "product_id": str(product.id),
+        "relation_type": "qualifying",
+        "quantity_required": "2",
+        "discount_type": "",
+        "discount_value": "",
+        "base_price_type": "",
+        "applies_per_unit": "1",
+        "gift_price": "",
+    }
+
+    response = client.post(
+        "/campaigns",
+        data={
+            "name": "Aynı Rol İki Kez",
+            "campaign_type": "bundle",
+            "starts_at": "2026-01-01",
+            "ends_at": "2027-12-31",
+            "base_price_type": "regular",
+            "discount_type": "info_only",
+            "products_json": json.dumps([row, row]),
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 400
+    assert "Aynı ürün aynı ilişki türüyle birden fazla eklenemez." in response.text
 
 
 def test_campaign_rejects_invalid_products_json(

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 
 from bayios.application.offers import (
     OfferDetail,
@@ -84,6 +85,8 @@ def export_offers_xlsx(
                 "selected_total": offer.selected_total,
                 "cash_total_override": offer.cash_total_override,
                 "card_total_override": offer.card_total_override,
+                "extra_share_amount": offer.extra_share_amount or Decimal(0),
+                "extra_share_note": offer.extra_share_note or "",
                 "note": offer.note or "",
                 "reservation_number": "",
                 "created_by": offer.created_by_name or "",
@@ -167,6 +170,8 @@ def export_offers_xlsx(
             ColumnSpec("Seçili Toplam", "selected_total", "money", 16),
             ColumnSpec("Nakit Toplam (Manuel)", "cash_total_override", "money", 20),
             ColumnSpec("Kart Toplam (Manuel)", "card_total_override", "money", 20),
+            ColumnSpec("Ek Hakediş", "extra_share_amount", "money", 16),
+            ColumnSpec("Ek Hakediş Notu", "extra_share_note", "text", 24),
             ColumnSpec("Not", "note", "text", 30),
             ColumnSpec("Rezervasyon No", "reservation_number", "text", 16),
             ColumnSpec("Oluşturan", "created_by", "text", 18),
@@ -253,6 +258,8 @@ def offer_import_template() -> bytes:
             ColumnSpec("Kart Tipi", "card_type", "text", 12),
             ColumnSpec("Kart Bayi İndirimi %", "dealer_discount_percent", "percent", 16),
             ColumnSpec("Nakit Bayi İndirimi %", "dealer_discount_cash_percent", "percent", 18),
+            ColumnSpec("Ek Hakediş", "extra_share_amount", "money", 16),
+            ColumnSpec("Ek Hakediş Notu", "extra_share_note", "text", 24),
             ColumnSpec("Not", "note", "text", 30),
             ColumnSpec("Ürün ID", "external_id", "text", 18),
             ColumnSpec("Ürün Adı", "product_name", "text", 34),

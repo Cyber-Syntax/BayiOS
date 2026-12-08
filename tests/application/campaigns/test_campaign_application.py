@@ -19,12 +19,18 @@ from bayios.application.campaigns import (
     update_campaign,
 )
 from bayios.application.errors import ValidationError
+from bayios.application.offers import (
+    OfferInput,
+    OfferItemInput,
+    preview_offer_basket,
+)
 from bayios.domain.campaigns import (
     BasePriceType,
     CampaignType,
     DiscountType,
     ProductRelationType,
 )
+from bayios.domain.offers import PaymentType
 from tests.fakes import FakeUnitOfWork
 
 NOW = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
@@ -78,6 +84,224 @@ def setup() -> tuple[FakeUnitOfWork, Product]:
         )
     )
     return uow, product
+
+
+def _role_products() -> tuple[Product, Product]:
+    qualifying = Product(
+        id=uuid.uuid4(),
+        name="Şart Ürünü",
+        name_normalized="şart ürünü",
+        regular_price=Decimal("1000.00"),
+        physical_stock=10,
+    )
+    benefit = Product(
+        id=uuid.uuid4(),
+        name="Fayda Ürünü",
+        name_normalized="fayda ürünü",
+        regular_price=Decimal("2000.00"),
+        physical_stock=10,
+    )
+    return qualifying, benefit
+
+
+def _role_campaign_input(
+    qualifying: Product,
+    benefit: Product,
+    *,
+    discount_type: DiscountType,
+    discount_value: Decimal,
+    qualifying_quantity: int = 1,
+) -> CampaignInput:
+    return CampaignInput(
+        name="Şart + Fayda",
+        campaign_type=CampaignType.BUNDLE,
+        starts_at=NOW,
+        ends_at=END,
+        base_price_type=BasePriceType.REGULAR,
+        discount_type=DiscountType.INFO_ONLY,
+        products=(
+            CampaignProductInput(
+                qualifying.id,
+                ProductRelationType.QUALIFYING,
+                quantity_required=qualifying_quantity,
+            ),
+            CampaignProductInput(
+                benefit.id,
+                ProductRelationType.BENEFIT,
+                quantity_required=1,
+                discount_type=discount_type,
+                discount_value=discount_value,
+                base_price_type=BasePriceType.REGULAR,
+                applies_per_unit=True,
+            ),
+        ),
+    )
+
+
+def _cash_preview(
+    uow: FakeUnitOfWork, items: tuple[OfferItemInput, ...]
+) -> object:
+    return preview_offer_basket(
+        uow,
+        OfferInput(
+            customer_name="Fizibilite",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(0),
+            dealer_discount_cash_percent=Decimal(0),
+            items=items,
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("discount_type", "discount_value", "expected"),
+    [
+        (DiscountType.PERCENT, Decimal(25), Decimal("1500.00")),
+        (DiscountType.FIXED_AMOUNT, Decimal(300), Decimal("1700.00")),
+    ],
+)
+def test_campaign_applies_benefit_row_discount_only_with_qualifying_line(
+    discount_type: DiscountType,
+    discount_value: Decimal,
+    expected: Decimal,
+) -> None:
+    uow = FakeUnitOfWork()
+    qualifying, benefit = _role_products()
+    uow.products.add(qualifying)
+    uow.products.add(benefit)
+    create_campaign(
+        uow,
+        _role_campaign_input(
+            qualifying,
+            benefit,
+            discount_type=discount_type,
+            discount_value=discount_value,
+        ),
+    )
+
+    both = _cash_preview(
+        uow,
+        (
+            OfferItemInput(qualifying.id, 1, auto_campaign=True),
+            OfferItemInput(benefit.id, 1, auto_campaign=True),
+        ),
+    )
+    benefit_line = next(
+        line for line in both.lines if line.product_name == "Fayda Ürünü"
+    )
+    assert benefit_line.unit_price_cash == expected
+    assert benefit_line.campaign_name == "Şart + Fayda"
+
+    only_benefit = _cash_preview(
+        uow,
+        (OfferItemInput(benefit.id, 1, auto_campaign=True),),
+    )
+    unstaged = next(
+        line
+        for line in only_benefit.lines
+        if line.product_name == "Fayda Ürünü"
+    )
+    assert unstaged.unit_price_cash == Decimal("2000.00")
+    assert unstaged.campaign_name is None
+
+
+def test_same_product_can_be_qualifying_and_benefit_with_one_time_discount() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="1002 KMX",
+        name_normalized="1002 kmx",
+        regular_price=Decimal("1000.00"),
+        physical_stock=10,
+    )
+    uow.products.add(product)
+    create_campaign(
+        uow,
+        CampaignInput(
+            name="İkinci Ürüne İndirim",
+            campaign_type=CampaignType.BUNDLE,
+            starts_at=NOW,
+            ends_at=END,
+            base_price_type=BasePriceType.REGULAR,
+            discount_type=DiscountType.INFO_ONLY,
+            products=(
+                CampaignProductInput(
+                    product.id,
+                    ProductRelationType.QUALIFYING,
+                    quantity_required=2,
+                ),
+                CampaignProductInput(
+                    product.id,
+                    ProductRelationType.BENEFIT,
+                    quantity_required=1,
+                    discount_type=DiscountType.FIXED_AMOUNT,
+                    discount_value=Decimal(1000),
+                    base_price_type=BasePriceType.REGULAR,
+                    applies_per_unit=False,
+                ),
+            ),
+        ),
+    )
+
+    two_units = _cash_preview(
+        uow, (OfferItemInput(product.id, 2, auto_campaign=True),)
+    )
+    line = two_units.lines[0]
+    assert line.campaign_name == "İkinci Ürüne İndirim"
+    assert line.unit_price_cash == Decimal("500.00")
+    assert line.line_total_cash == Decimal("1000.00")
+
+    one_unit = _cash_preview(
+        uow, (OfferItemInput(product.id, 1, auto_campaign=True),)
+    )
+    assert one_unit.lines[0].campaign_name is None
+    assert one_unit.lines[0].unit_price_cash == Decimal("1000.00")
+
+
+def test_campaign_qualifying_quantity_is_enforced() -> None:
+    uow = FakeUnitOfWork()
+    qualifying, benefit = _role_products()
+    uow.products.add(qualifying)
+    uow.products.add(benefit)
+    create_campaign(
+        uow,
+        _role_campaign_input(
+            qualifying,
+            benefit,
+            discount_type=DiscountType.PERCENT,
+            discount_value=Decimal(25),
+            qualifying_quantity=2,
+        ),
+    )
+
+    short = _cash_preview(
+        uow,
+        (
+            OfferItemInput(qualifying.id, 1, auto_campaign=True),
+            OfferItemInput(benefit.id, 1, auto_campaign=True),
+        ),
+    )
+    short_line = next(
+        line for line in short.lines if line.product_name == "Fayda Ürünü"
+    )
+    assert short_line.unit_price_cash == Decimal("2000.00")
+    assert short_line.campaign_name is None
+
+    satisfied = _cash_preview(
+        uow,
+        (
+            OfferItemInput(qualifying.id, 2, auto_campaign=True),
+            OfferItemInput(benefit.id, 1, auto_campaign=True),
+        ),
+    )
+    satisfied_line = next(
+        line
+        for line in satisfied.lines
+        if line.product_name == "Fayda Ürünü"
+    )
+    assert satisfied_line.unit_price_cash == Decimal("1500.00")
+    assert satisfied_line.campaign_name == "Şart + Fayda"
 
 
 def test_create_campaign_builds_v1_and_gift_scenarios(

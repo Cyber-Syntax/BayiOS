@@ -85,9 +85,10 @@ where the PRD disagrees, code/plan.md wins.
 ### Data policy (public repo)
 
 - Never publish actual or database-derived `cost_price` values or bank installment commission data, including rates, percentages, fees, amounts, limits, and thresholds. Development database values are not safe sources; never use database records for public financial examples or fixtures.
+- Dealer hakediş data is private. Never publish the dealer-share ratio, hakediş percentages or amounts, or derived examples in public changelogs, release notes, PR descriptions, docs, examples, fixtures, tests, or commit messages. Refer to it only as "bayi hakediş payı" without a numeric value or formula.
 - Use intentionally synthetic values, created independently of database records, in public documentation, examples, fixtures, tests, mocks, and demo data. Prefer symbolic placeholders for commissions and limits; if numeric values are needed, label them fictional and make them clearly non-operational.
 - Protect customer PII. This policy does not classify already-public product names or regular/discounted prices, ordinary stock counts, inventory quantities, dealer floor prices, or revenue as confidential.
-- Before committing any new cost-price, commission, or bank-limit-like number, stop and verify that it is intentionally synthetic and was not sourced or derived from any database.
+- Before committing any new cost-price, commission, bank-limit-like, or dealer-share/hakediş-like number, stop and verify that it is intentionally synthetic and was not sourced or derived from any database. Dealer-share/hakediş values should normally not be published at all.
 
 ## Agent skills
 

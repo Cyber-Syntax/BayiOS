@@ -32,6 +32,7 @@
       Yeni Teklif
     </a>
     <div class="desktop-actions">
+      <a class="btn" href="/offers/feasibility">{{ icon("chart") }} Fizibilite</a>
       <a class="btn" href="/imports/offers">{{ icon("upload") }} İçe Aktar</a>
       <details class="menu">
         <summary class="btn">{{ icon("download") }} Dışa Aktar {{ icon("chevron-down", "icon icon-sm") }}</summary>
@@ -51,6 +52,7 @@
           {{ icon("filter", "icon icon-sm") }}
           Filtreler
         </button>
+        <a href="/offers/feasibility">Fizibilite</a>
         <a href="/imports/offers">İçe Aktar</a>
         <a data-list-link="/offers/export/xlsx" href="/offers/export/xlsx{% if filter_query %}?{{ filter_query }}{% endif %}">Excel Dışa Aktar</a>
         <a data-list-link="/offers/export/json" href="/offers/export/json{% if filter_query %}?{{ filter_query }}{% endif %}">JSON Dışa Aktar</a>

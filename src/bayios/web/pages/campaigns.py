@@ -777,6 +777,7 @@ def _product_rows_from_form(form: object) -> list[dict[str, str]]:
 
 def _parse_product_inputs(form: object) -> tuple[CampaignProductInput, ...]:
     items: list[CampaignProductInput] = []
+    seen: set[tuple[uuid.UUID, ProductRelationType]] = set()
     for index, row in enumerate(_product_rows_from_form(form)):
         raw_id = row["product_id"]
         if not raw_id.strip():
@@ -790,6 +791,12 @@ def _parse_product_inputs(form: object) -> tuple[CampaignProductInput, ...]:
             ProductRelationType.RELATED,
             "ürün ilişkisi",
         )
+        duplicate_key = (product_id, relation)
+        if duplicate_key in seen:
+            raise ValidationError(
+                "Aynı ürün aynı ilişki türüyle birden fazla eklenemez."
+            )
+        seen.add(duplicate_key)
         quantity = _parse_optional_int(row["quantity_required"] or None)
         discount_type, discount_value, base_type, applies_per_unit = (
             _parse_rule_fields(
@@ -844,6 +851,7 @@ def _parse_category_inputs(form: object) -> tuple[CampaignProductInput, ...]:
         for value in form.getlist("category_gift_price")  # type: ignore[attr-defined]
     ]
     items: list[CampaignProductInput] = []
+    seen: set[tuple[uuid.UUID, ProductRelationType]] = set()
     for index, raw_id in enumerate(category_ids):
         if not raw_id.strip():
             continue
@@ -856,6 +864,12 @@ def _parse_category_inputs(form: object) -> tuple[CampaignProductInput, ...]:
             ProductRelationType.BENEFIT,
             "kategori ilişkisi",
         )
+        duplicate_key = (category_id, relation)
+        if duplicate_key in seen:
+            raise ValidationError(
+                "Aynı kategori aynı ilişki türüyle birden fazla eklenemez."
+            )
+        seen.add(duplicate_key)
         discount_type, discount_value, base_type, applies_per_unit = (
             _parse_rule_fields(
                 index,

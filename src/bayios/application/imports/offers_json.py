@@ -389,6 +389,25 @@ def _parse_one(
     ):
         errors.append("Taksit sayısı pozitif tam sayı olmalıdır.")
 
+    if "extra_share_amount" in raw:
+        extra_share_amount = (
+            _optional_decimal(raw, "extra_share_amount", errors) or Decimal(0)
+        )
+        if extra_share_amount < 0:
+            errors.append("Ek hakediş negatif olamaz.")
+    elif existing is not None:
+        extra_share_amount = (
+            getattr(existing, "extra_share_amount", None) or Decimal(0)
+        )
+    else:
+        extra_share_amount = Decimal(0)
+    if "extra_share_note" in raw:
+        extra_share_note = _text(raw.get("extra_share_note")) or None
+    elif existing is not None:
+        extra_share_note = getattr(existing, "extra_share_note", None)
+    else:
+        extra_share_note = None
+
     created_at = _datetime(raw.get("created_at"), warnings)
     data = None
     if not errors:
@@ -421,6 +440,8 @@ def _parse_one(
             note=_text(raw.get("note")) or None,
             cash_total_override=cash_total_override,
             card_total_override=card_total_override,
+            extra_share_amount=extra_share_amount,
+            extra_share_note=extra_share_note,
             created_at=created_at,
             items=tuple(items),
         )
