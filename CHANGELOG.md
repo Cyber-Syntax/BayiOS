@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0-alpha] - 2026-12-08
+
+Offer feasibility reporting and extra hakediş.
+
+### Added
+
+- **Offer extra share** — optional offer-level extra share amount and note for campaigns or hakediş not modelled in Bayios. The full amount is added to revenue and profit at 100%.
+- **Offer feasibility report** — filter offers by status and date, group daily or monthly, and see sale, commission, campaign/Oliz/extra shares, cost, profit, margin, and missing-cost warnings. Export the same report to Excel or print it to PDF.
+
+### Changed
+
+- The feasibility print/PDF view omits the internal data-completeness disclaimer; the on-screen report keeps it for internal use.
+
 ## [0.3.0-alpha] - 2026-12-08
 
 Manual product entry parity, list-context preservation, and safer offer exports.

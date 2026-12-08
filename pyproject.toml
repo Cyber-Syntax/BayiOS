@@ -1,6 +1,6 @@
 [project]
 name = "bayios"
-version = "0.3.0"
+version = "0.4.0"
 description = "BayiOS — bayi operasyon sistemi"
 readme = "README.md"
 authors = [
