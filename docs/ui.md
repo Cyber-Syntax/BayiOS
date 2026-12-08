@@ -353,7 +353,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Müşteri bölümünde yalnız ad ve not; telefon alanı gösterilmez, düzenlemede mevcut değer gizli alanla korunur. Müşteri açıklama metni yoktur.
 - Ürün ekleme sepetin içindedir; arama en fazla 3 sonuç gösterir. Sonuçta kampanya rozeti yoktur; “Ekle” her zaman görünür.
 - Ödeme ve indirimler ayrı kart değil, sepet içinde açılır bölümdür.
-- Sepet içinde **Ek Hakediş (TL)** ve notu bulunur; tutar %100 kazanç olarak kâra eklenir, %85 bayi payıyla çarpılmaz.
+- Sepet içinde **Ek Hakediş (TL)** ve notu bulunur; tutar %100 kazanç olarak kâra eklenir, bayi hakediş payıyla çarpılmaz.
 - Sepet toplamları kart değil, ince bir özet satırıdır; manuel nakit/kart toplamı alanları hemen üstündedir.
 - Senaryo Özeti toplamların hemen altında, açılır-kapanır ve varsayılan açık; ürün/ödeme değişince otomatik güncellenir.
 - Taksit Seçenekleri sepetin altında, kapalı başlayan açılır bölümdür. Seçim kolonu masaüstünde sağa sabittir; mobilde her seçenek kart olur, ikincil kolonlar gizlenir ve “Seç” butonu tam genişliktedir. Seçim yapıldığında bölüm otomatik kapanır.

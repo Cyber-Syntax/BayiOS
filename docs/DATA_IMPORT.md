@@ -115,7 +115,7 @@ Fiyat geçmişi ve ürünün **Son Fiyat Değişimi** değeri, dosyadaki `scrape
 - Yeni tekliflerde `Teklif Anahtarı` satırları gruplar; mevcut taslaklar `Teklif No` ile güncellenir.
 - Kartta kanal, taksit, kart tipi zorunlu; banka isteğe bağlıdır (boşsa genel oran kullanılır). Kart ve nakit bayi indirimi ayrı kolonlardadır; boş bırakılan nakit indirimi kart indirimini kullanır.
 - `Nakit Toplam (Manuel)` / `Kart Toplam (Manuel)` boşsa otomatik hesap kullanılır; doluysa toplam, mevcut satır satış toplamlarına göre orantılı olarak satır birim fiyatlarına dağıtılır. Kuruş yuvarlama artığı kalırsa kâr özetinde manuel fark olarak gösterilir.
-- `Ek Hakediş` Bayios'ta modellenemeyen kampanya/hakedişler için kullanılır; tutarın tamamı (%100) kâra eklenir, %85 bayi payı ile çarpılmaz. Boş/0 kabul edilir; negatif olamaz.
+- `Ek Hakediş` Bayios'ta modellenemeyen kampanya/hakedişler için kullanılır; tutarın tamamı (%100) kâra eklenir, bayi hakediş payı ile çarpılmaz. Boş/0 kabul edilir; negatif olamaz.
 - `Ürünler` sütunu **export-only**'dir; import'ta okunmaz veya opsiyonel olarak yok sayılır. Ürün satırları `Teklif Satırları` sayfasından gelir.
 - Müşteri telefonu teklif Excel/JSON dışa aktarımlarında ve Excel şablonunda yer almaz. Telefon kolonu/alanı olmayan bir dosya geri yüklenirse mevcut telefon korunur.
 

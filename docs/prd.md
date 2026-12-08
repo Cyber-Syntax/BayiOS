@@ -1279,7 +1279,7 @@ Filtrelenmiş ürün sonuçlarını dışa aktarma MVP dışında tutulur; tüm 
 
 ### 8.3 Teklif fizibilite raporu ve ek hakediş
 
-**FR-REPORT-01 (P1):** Teklifte opsiyonel **Ek Hakediş (TL)** ve notu bulunmalıdır. Ek hakediş, Bayios'ta modellenemeyen kampanya/hakedişler için kullanılır; tutarın tamamı (%100) kazanılan hak olarak teklif gelirine ve kârına eklenir, %85 bayi payı ile çarpılmaz. Negatif olamaz. Değer teklif snapshot'ında saklanır; kabul edilmiş teklifte değiştirilmez.
+**FR-REPORT-01 (P1):** Teklifte opsiyonel **Ek Hakediş (TL)** ve notu bulunmalıdır. Ek hakediş, Bayios'ta modellenemeyen kampanya/hakedişler için kullanılır; tutarın tamamı (%100) kazanılan hak olarak teklif gelirine ve kârına eklenir, bayi hakediş payı ile çarpılmaz. Negatif olamaz. Değer teklif snapshot'ında saklanır; kabul edilmiş teklifte değiştirilmez.
 
 **FR-REPORT-02 (P1):** Teklifler altında fizibilite raporu bulunmalıdır. Rapor teklif oluşturma tarihine göre Bugün, son 7 gün, son 30 gün, bu ay ve özel tarih aralığı; durum; günlük/aylık gruplama filtrelerini desteklemelidir. Teklif sayısı, satış, komisyon, kampanya hakedişi, Oliz hakedişi, ek hakediş, maliyet, kâr, marj ve eksik maliyet uyarıları gösterilmelidir.
 
