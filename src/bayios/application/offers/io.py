@@ -60,7 +60,6 @@ def export_offers_xlsx(
                 "offer_number": offer.offer_number,
                 "offer_key": f"#{offer.offer_number}",
                 "customer_name": offer.customer_name or "",
-                "customer_phone": offer.customer_phone or "",
                 "created_at": offer.created_at,
                 "status": OFFER_STATUS_LABELS.get(
                     offer.status, offer.status
@@ -151,7 +150,6 @@ def export_offers_xlsx(
             ColumnSpec("Teklif No", "offer_number", "int", 12),
             ColumnSpec("Teklif Anahtarı", "offer_key", "text", 16),
             ColumnSpec("Müşteri Adı", "customer_name", "text", 28),
-            ColumnSpec("Telefon", "customer_phone", "text", 16),
             ColumnSpec("Oluşturma Tarihi", "created_at", "datetime", 18),
             ColumnSpec("Durum", "status", "text", 14),
             ColumnSpec("Ödeme Türü", "payment_type", "text", 12),
@@ -247,7 +245,6 @@ def offer_import_template() -> bytes:
             ColumnSpec("Teklif No", "offer_number", "int", 12),
             ColumnSpec("Teklif Anahtarı", "offer_key", "text", 16),
             ColumnSpec("Müşteri Adı", "customer_name", "text", 28),
-            ColumnSpec("Telefon", "customer_phone", "text", 16),
             ColumnSpec("Ödeme Türü", "payment_type", "text", 12),
             ColumnSpec("Kanal", "channel", "text", 18),
             ColumnSpec("Banka", "bank", "text", 18),

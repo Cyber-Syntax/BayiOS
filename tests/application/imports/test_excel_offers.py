@@ -204,6 +204,28 @@ def test_offer_export_has_three_sheets_and_profit_rows() -> None:
     assert "Kart Birim Fiyat" in item_headers
 
 
+def test_offer_export_and_template_omit_customer_phone() -> None:
+    uow, _offer_id = _fixture()
+    workbook = load_workbook(io.BytesIO(export_offers_xlsx(uow)))
+    sheet = workbook["Teklifler"]
+    headers = [
+        sheet.cell(row=1, column=index).value
+        for index in range(1, sheet.max_column + 1)
+    ]
+    assert "Telefon" not in headers
+    assert all(
+        "555" not in str(cell.value or "")
+        for row in sheet.iter_rows()
+        for cell in row
+    )
+
+    template = load_workbook(io.BytesIO(offer_import_template()))
+    template_headers = [
+        cell.value for cell in template["Teklifler"][1]
+    ]
+    assert "Telefon" not in template_headers
+
+
 def test_offer_round_trip_skips_unchanged_draft() -> None:
     uow, offer_id = _fixture()
     data = export_offers_xlsx(uow)
@@ -223,6 +245,7 @@ def test_offer_round_trip_skips_unchanged_draft() -> None:
     assert result.skipped_count == 1
     assert len(uow.offers.offers) == 1
     assert offer_id in uow.offers.offers
+    assert uow.offers.get(offer_id).customer_phone == "555"
 
 
 def test_offer_import_replay_does_not_parse_retried_upload() -> None:
