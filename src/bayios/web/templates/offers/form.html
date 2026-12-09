@@ -26,10 +26,14 @@
         </div>
       </div>
       <div class="panel-body">
-        <div class="form-grid-2">
+        <div class="form-grid-3">
           <div class="form-group">
             <label for="offer-customer">Müşteri Adı</label>
             <input type="text" id="offer-customer" name="customer_name" class="form-control" value="{{ values.customer_name }}" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="offer-date">Teklif Tarihi</label>
+            <input type="date" id="offer-date" name="offer_date" class="form-control" value="{{ values.created_at }}" data-date-picker required>
           </div>
           <div class="form-group">
             <label for="offer-note">Not</label>

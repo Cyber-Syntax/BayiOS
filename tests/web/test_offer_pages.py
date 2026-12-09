@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import date
 from decimal import Decimal
 from io import BytesIO
 
@@ -776,6 +777,64 @@ def _post_offer(
     }
     data.update(overrides)
     return client.post("/offers", data=data, follow_redirects=False)
+
+
+def test_offer_date_can_be_changed_without_touching_line_snapshots(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    created = _post_offer(
+        client, product.id, offer_date="2026-01-02"
+    )
+    assert created.status_code == 303
+    offer_id = _offer_id_from_location(created.headers["location"])
+
+    client.post(
+        f"/offers/{offer_id}/status", data={"target_status": "presented"}
+    )
+    client.post(
+        f"/offers/{offer_id}/status", data={"target_status": "accepted"}
+    )
+
+    before = get_offer_detail(fake_uow, offer_id)
+    assert before is not None
+    before_prices = (
+        before.items[0].unit_price_cash,
+        before.items[0].unit_price_card,
+        before.items[0].cost_price_snapshot,
+    )
+
+    edited = client.get(f"/offers/{offer_id}/edit")
+    assert edited.status_code == 200
+    assert 'name="offer_date"' in edited.text
+
+    response = client.post(
+        f"/offers/{offer_id}/date",
+        data={"offer_date": "2026-02-03"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    page = client.get(response.headers["location"])
+    assert "Teklif tarihi güncellendi" in page.text
+    assert "03.02.2026" in page.text
+
+    after = get_offer_detail(fake_uow, offer_id)
+    assert after is not None
+    assert after.offer.created_at.date() == date(2026, 2, 3)
+    assert (
+        after.items[0].unit_price_cash,
+        after.items[0].unit_price_card,
+        after.items[0].cost_price_snapshot,
+    ) == before_prices
+
+    invalid = client.post(
+        f"/offers/{offer_id}/date",
+        data={"offer_date": "bozuk"},
+        follow_redirects=False,
+    )
+    assert invalid.status_code == 303
+    invalid_page = client.get(invalid.headers["location"])
+    assert "Teklif tarihi geçersiz." in invalid_page.text
 
 
 def test_offer_accepts_turkish_money_amounts(

@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from enum import StrEnum
 
@@ -14,6 +14,7 @@ from bayios.application.commissions import (
     _domain_rates,
     _resolve_commission_in_uow,
 )
+from bayios.application.date_filters import ISTANBUL
 from bayios.application.errors import NotFoundError, ValidationError
 from bayios.application.ports.unit_of_work import UnitOfWork
 from bayios.application.reservations import (
@@ -1550,11 +1551,73 @@ def update_offer(
     offer_id: uuid.UUID,
     data: OfferInput,
     actor: ActorContext | None = None,
+    *,
+    update_created_at: bool = False,
 ) -> uuid.UUID:
     with uow:
-        result = _update_offer_in_uow(uow, offer_id, data, actor)
+        result = _update_offer_in_uow(
+            uow,
+            offer_id,
+            data,
+            actor,
+            update_created_at=update_created_at,
+        )
         uow.commit()
         return result
+
+
+def _set_offer_date(
+    uow: UnitOfWork,
+    offer: Offer,
+    new_date: date,
+    *,
+    actor: ActorContext,
+    now: datetime,
+) -> bool:
+    current = offer.created_at
+    if current is None:
+        return False
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=UTC)
+    current_local = current.astimezone(ISTANBUL)
+    if current_local.date() == new_date:
+        return False
+    old_label = current_local.strftime("%d.%m.%Y")
+    offer.created_at = datetime.combine(
+        new_date, time(12, 0), tzinfo=ISTANBUL
+    ).astimezone(UTC)
+    uow.offers.add_history(
+        OfferHistory(
+            id=uuid.uuid4(),
+            offer_id=offer.id,
+            old_status=offer.status,
+            new_status=offer.status,
+            note=(
+                "Teklif tarihi değiştirildi: "
+                f"{old_label} → {new_date:%d.%m.%Y}"
+            ),
+            changed_at=now,
+            changed_by_name=actor.worker_name,
+            changed_by_device=actor.device_name,
+        )
+    )
+    return True
+
+
+def update_offer_date(
+    uow: UnitOfWork,
+    offer_id: uuid.UUID,
+    new_date: date,
+    actor: ActorContext | None = None,
+) -> None:
+    actor = actor or ActorContext()
+    now = datetime.now(UTC)
+    with uow:
+        offer = uow.offers.get_for_update(offer_id)
+        if offer is None:
+            raise NotFoundError("Teklif bulunamadı.")
+        _set_offer_date(uow, offer, new_date, actor=actor, now=now)
+        uow.commit()
 
 
 def _update_offer_in_uow(
@@ -1562,6 +1625,8 @@ def _update_offer_in_uow(
     offer_id: uuid.UUID,
     data: OfferInput,
     actor: ActorContext | None = None,
+    *,
+    update_created_at: bool = False,
 ) -> uuid.UUID:
     actor = actor or ActorContext()
     now = datetime.now(UTC)
@@ -1667,6 +1732,17 @@ def _update_offer_in_uow(
     offer.cash_total = totals.cash_total
     offer.card_total = totals.card_total
     offer.selected_total = totals.selected_total
+    if update_created_at and data.created_at is not None:
+        new_date = data.created_at
+        if new_date.tzinfo is None:
+            new_date = new_date.replace(tzinfo=UTC)
+        _set_offer_date(
+            uow,
+            offer,
+            new_date.astimezone(ISTANBUL).date(),
+            actor=actor,
+            now=now,
+        )
     uow.offers.save(offer)
     return offer.id
 

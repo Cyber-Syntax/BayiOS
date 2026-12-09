@@ -13,6 +13,8 @@
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif için rezervasyon açıldı.</span></div>
 {% elif msg == 'sold' %}
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif teslim edildi; fiziksel stok düşüldü.</span></div>
+{% elif msg == 'date_updated' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif tarihi güncellendi; fiyat ve maliyet kayıtları değişmedi.</span></div>
 {% elif msg and msg.startswith('error:') %}
 <div class="alert alert-danger"><span><strong>İşlem yapılamadı:</strong> {{ msg[6:] }}</span></div>
 {% endif %}
@@ -134,6 +136,14 @@
       </div>
     </div>
     <div class="panel-body">
+      <form method="post" action="/offers/{{ offer.id }}/date" class="form-group" style="margin-bottom: 14px;">
+        <label for="offer-date">Teklif Tarihi</label>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <input type="date" id="offer-date" name="offer_date" class="form-control" value="{{ offer.created_at | iso_date }}" data-date-picker required>
+          <button type="submit" class="btn btn-sm">Tarihi Güncelle</button>
+        </div>
+        <span class="form-hint">Yalnızca teklif tarihi değişir; fiyat ve maliyet snapshot'ları korunur.</span>
+      </form>
       {% if offer.converted_reservation_id %}
       <a class="btn btn-block" href="/reservations/{{ offer.converted_reservation_id }}">{{ icon("reservations") }} Rezervasyonu Gör</a>
       {% endif %}

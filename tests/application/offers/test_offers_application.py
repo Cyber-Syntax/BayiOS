@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -28,6 +28,7 @@ from bayios.application.offers import (
     preview_offer_line,
     set_offer_status,
     update_offer,
+    update_offer_date,
 )
 from bayios.domain.campaigns import (
     BasePriceType,
@@ -137,6 +138,55 @@ def test_zero_website_price_does_not_create_phantom_oliz_share() -> None:
     assert line.campaign_share == Decimal("0.00")
     assert line.net_after_commission == Decimal("8550.00")
     assert line.profit == Decimal("550.00")
+
+
+def test_update_offer_date_preserves_snapshots_and_writes_history() -> None:
+    uow, _product, offer_id = _quick_offer_fixture(stock=5, quantity=1)
+    before = get_offer_detail(uow, offer_id)
+    assert before is not None
+    before_item = before.items[0]
+    before_prices = (
+        before_item.unit_price_cash,
+        before_item.unit_price_card,
+        before_item.cost_price_snapshot,
+        before_item.regular_price_snapshot,
+    )
+
+    update_offer_date(uow, offer_id, date(2026, 1, 2))
+
+    after = get_offer_detail(uow, offer_id)
+    assert after is not None
+    assert after.offer.created_at.date() == date(2026, 1, 2)
+    after_item = after.items[0]
+    assert (
+        after_item.unit_price_cash,
+        after_item.unit_price_card,
+        after_item.cost_price_snapshot,
+        after_item.regular_price_snapshot,
+    ) == before_prices
+    history = uow.offers.get_history(offer_id)
+    assert any("Teklif tarihi değiştirildi" in row.note for row in history)
+
+
+def test_update_offer_can_change_date_with_flag() -> None:
+    uow, product, offer_id = _quick_offer_fixture(stock=5, quantity=1)
+    update_offer(
+        uow,
+        offer_id,
+        OfferInput(
+            customer_name="Ayşe",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+            created_at=datetime(2026, 2, 3, 12, tzinfo=UTC),
+        ),
+        update_created_at=True,
+    )
+
+    detail = get_offer_detail(uow, offer_id)
+    assert detail is not None
+    assert detail.offer.created_at.date() == date(2026, 2, 3)
 
 
 def test_extra_share_is_added_at_full_value() -> None:

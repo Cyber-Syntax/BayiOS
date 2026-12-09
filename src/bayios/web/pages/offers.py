@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal, InvalidOperation
 from typing import Annotated
 from urllib.parse import urlencode
@@ -15,6 +15,7 @@ from bayios.application.commissions import list_banks
 from bayios.application.date_filters import (
     DATE_FILTER_OPTIONS,
     DATE_FILTER_VALUES,
+    ISTANBUL,
     resolve_date_filter,
 )
 from bayios.application.dealer_pricing import get_default_dealer_discount
@@ -38,6 +39,7 @@ from bayios.application.offers import (
     sell_offer,
     set_offer_status,
     update_offer,
+    update_offer_date,
 )
 from bayios.application.offers.io import export_offers_xlsx
 from bayios.application.offers.json_io import export_offers_json
@@ -498,7 +500,7 @@ async def update_offer_route(
     form = await request.form(max_fields=MAX_FORM_FIELDS)
     try:
         data = _offer_input_from_form(form)
-        update_offer(uow, offer_id, data, actor)
+        update_offer(uow, offer_id, data, actor, update_created_at=True)
     except (ValidationError, ValueError, NotFoundError) as exc:
         detail = get_offer_detail(uow, offer_id)
         return _render_form(
@@ -512,6 +514,29 @@ async def update_offer_route(
         )
     return RedirectResponse(
         url=f"/offers/{offer_id}?{urlencode({'msg': 'updated'})}",
+        status_code=303,
+    )
+
+
+@router.post("/{offer_id}/date")
+def update_offer_date_route(
+    offer_id: uuid.UUID,
+    uow: UnitOfWorkDep,
+    actor: ActorDep,
+    offer_date: Annotated[str | None, Form()] = None,
+) -> RedirectResponse:
+    try:
+        day = _offer_day(offer_date)
+        if day is None:
+            raise ValidationError("Teklif tarihi zorunludur.")
+        update_offer_date(uow, offer_id, day, actor)
+    except (ValidationError, NotFoundError) as exc:
+        return RedirectResponse(
+            url=f"/offers/{offer_id}?{urlencode({'msg': f'error:{exc}'})}",
+            status_code=303,
+        )
+    return RedirectResponse(
+        url=f"/offers/{offer_id}?{urlencode({'msg': 'date_updated'})}",
         status_code=303,
     )
 
@@ -1047,6 +1072,7 @@ def _render_form(
         "card_total_override": "",
         "extra_share_amount": "",
         "extra_share_note": "",
+        "created_at": datetime.now(ISTANBUL).date().isoformat(),
     }
     if form is None and detail is None and prefill_product_id is not None:
         dealer_discount = _percent_value(str(values["dealer_discount_percent"])) or Decimal(10)
@@ -1101,6 +1127,9 @@ def _render_form(
                     offer.extra_share_amount
                 ),
                 "extra_share_note": offer.extra_share_note or "",
+                "created_at": offer.created_at.astimezone(ISTANBUL).strftime(
+                    "%Y-%m-%d"
+                ),
             }
         )
         dealer_discount = _percent_value(
@@ -1190,6 +1219,7 @@ def _form_state_from_form(
         "card_total_override": str(get("card_total_override") or ""),
         "extra_share_amount": str(get("extra_share_amount") or ""),
         "extra_share_note": str(get("extra_share_note") or ""),
+        "created_at": str(get("offer_date") or ""),
     }
     product_ids = [str(value) for value in getlist("product_id")]
     quantities = [str(value) for value in getlist("quantity")]
@@ -1331,8 +1361,25 @@ def _offer_input_from_form(form: object) -> OfferInput:
             _money_value(str(get("extra_share_amount") or "")) or Decimal(0)
         ),
         extra_share_note=str(get("extra_share_note") or "") or None,
+        created_at=_offer_date_value(str(get("offer_date") or "")),
         items=tuple(items),
     )
+
+
+def _offer_day(value: str | None) -> date | None:
+    if not value or not value.strip():
+        return None
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError as exc:
+        raise ValidationError("Teklif tarihi geçersiz.") from exc
+
+
+def _offer_date_value(value: str | None) -> datetime | None:
+    day = _offer_day(value)
+    if day is None:
+        return None
+    return datetime.combine(day, time(12, 0), tzinfo=ISTANBUL).astimezone(UTC)
 
 
 def _optional_uuid(value: str | None) -> uuid.UUID | None:
