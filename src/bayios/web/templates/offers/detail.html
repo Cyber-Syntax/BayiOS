@@ -15,6 +15,8 @@
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif teslim edildi; fiziksel stok düşüldü.</span></div>
 {% elif msg == 'date_updated' %}
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif tarihi güncellendi; fiyat ve maliyet kayıtları değişmedi.</span></div>
+{% elif msg == 'costs_updated' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> {{ request.query_params.get('count', '0') }} eksik maliyet satırı güncellendi.</span></div>
 {% elif msg and msg.startswith('error:') %}
 <div class="alert alert-danger"><span><strong>İşlem yapılamadı:</strong> {{ msg[6:] }}</span></div>
 {% endif %}
@@ -179,7 +181,14 @@
     <p class="muted small">Manuel toplam farkı: <strong>{{ profit_summary.manual_adjustment | tr_money }} TL</strong></p>
     {% endif %}
     {% if profit_summary.has_missing_cost %}
-    <div class="alert alert-warning" style="margin-bottom: 12px;"><span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span></div>
+    <div class="alert alert-warning" style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+      <span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span>
+      {% if offer.status == 'accepted' %}
+      <form method="post" action="/offers/{{ offer.id }}/refresh-costs">
+        <button type="submit" class="btn btn-sm btn-warning">Eksik Maliyeti Güncelle</button>
+      </form>
+      {% endif %}
+    </div>
     {% endif %}
     <div class="table-container mobile-cards-container profit-table-container">
       <table class="data-table mobile-cards profit-table">

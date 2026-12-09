@@ -1747,6 +1747,85 @@ def _update_offer_in_uow(
     return offer.id
 
 
+def refresh_offer_missing_costs(
+    uow: UnitOfWork,
+    offer_id: uuid.UUID,
+    actor: ActorContext | None = None,
+) -> int:
+    """Fill only missing cost snapshots on an accepted offer.
+
+    Existing cost, price and stock data are never touched. If any missing line
+    still has no product cost, the whole operation is rejected before writes.
+    """
+    actor = actor or ActorContext()
+    now = datetime.now(UTC)
+    with uow:
+        offer = uow.offers.get_for_update(offer_id)
+        if offer is None:
+            raise NotFoundError("Teklif bulunamadı.")
+        if offer.status != OfferStatus.ACCEPTED.value:
+            raise ValidationError(
+                "Yalnızca kabul edilmiş tekliflerde maliyet güncellenebilir."
+            )
+        items = list(uow.offers.get_items(offer_id))
+        missing = [
+            item for item in items if item.cost_price_snapshot is None
+        ]
+        if not missing:
+            raise ValidationError("Teklifte maliyeti eksik satır yok.")
+
+        product_ids = [
+            item.product_id for item in missing if item.product_id is not None
+        ]
+        products = {
+            product.id: product
+            for product in uow.products.get_by_ids(product_ids)
+        }
+        unresolved: list[str] = []
+        resolved: list[tuple[OfferItem, Decimal]] = []
+        for item in missing:
+            product = (
+                products.get(item.product_id)
+                if item.product_id is not None
+                else None
+            )
+            if product is None or product.cost_price is None:
+                unresolved.append(item.product_name_snapshot)
+                continue
+            resolved.append((item, product.cost_price))
+        if unresolved:
+            raise ValidationError(
+                "Şu ürünlerde hâlâ maliyet yok: " + ", ".join(unresolved)
+            )
+
+        parts: list[str] = []
+        for item, cost in resolved:
+            item.cost_price_snapshot = cost
+            parts.append(f"{item.product_name_snapshot}: {cost}")
+        offer.cost_total = quantize_money(
+            sum(
+                (item.cost_price_snapshot or Decimal(0)) * item.quantity
+                for item in items
+            )
+        )
+        offer.updated_at = now
+        uow.offers.save(offer)
+        uow.offers.add_history(
+            OfferHistory(
+                id=uuid.uuid4(),
+                offer_id=offer.id,
+                old_status=offer.status,
+                new_status=offer.status,
+                note="Eksik maliyet güncellendi: " + "; ".join(parts),
+                changed_at=now,
+                changed_by_name=actor.worker_name,
+                changed_by_device=actor.device_name,
+            )
+        )
+        uow.commit()
+        return len(resolved)
+
+
 def delete_offer(
     uow: UnitOfWork,
     offer_id: uuid.UUID,
