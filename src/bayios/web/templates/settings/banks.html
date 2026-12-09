@@ -104,7 +104,7 @@
                   <button type="submit" class="btn btn-sm">{% if row.bank.is_active %}Pasifleştir{% else %}Aktifleştir{% endif %}</button>
                 </form>
                 {% if rows | length > 1 %}
-                <form method="post" action="/settings/banks/{{ row.bank.id }}/merge" style="display: flex; gap: .35rem; flex-wrap: wrap;" onsubmit="return confirm('Kaynak banka hedefe birleştirilecek. Emin misiniz?');">
+                <form method="post" action="/settings/banks/{{ row.bank.id }}/merge" style="display: flex; gap: .35rem; flex-wrap: wrap;" onsubmit="return window.confirm('Kaynak banka hedefe birleştirilecek. Emin misiniz?');">
                   <select name="target_id" class="form-control" required style="max-width: 12rem;">
                     <option value="">Hedef banka...</option>
                     {% for other in all_rows if other.bank.id != row.bank.id %}<option value="{{ other.bank.id }}">{{ other.bank.name }}</option>{% endfor %}
@@ -114,7 +114,7 @@
                 {% endif %}
                 {% if row.offer_count == 0 %}
                 <form method="post" action="/settings/banks/{{ row.bank.id }}/delete"
-                      onsubmit="return confirm('{% if row.rate_count or row.limit_count %}Bu bankaya bağlı {{ row.rate_count }} oran ve {{ row.limit_count }} limit kaydı da silinecek. Devam edilsin mi?{% else %}Banka kalıcı olarak silinecek. Emin misiniz?{% endif %}') && confirm('Son onay: geri alınamaz. Silinsin mi?');">
+                      onsubmit="return window.confirm('{% if row.rate_count or row.limit_count %}Bu bankaya bağlı {{ row.rate_count }} oran ve {{ row.limit_count }} limit kaydı da silinecek. Devam edilsin mi?{% else %}Banka kalıcı olarak silinecek. Emin misiniz?{% endif %}') && window.confirm('Son onay: geri alınamaz. Silinsin mi?');">
                   <input type="hidden" name="confirm" value="1">
                   {% if row.rate_count or row.limit_count %}<input type="hidden" name="force" value="1">{% endif %}
                   <button type="submit" class="btn btn-sm btn-danger">{% if row.rate_count or row.limit_count %}Sil (bağlı oran/limitlerle){% else %}Sil (kullanılmıyor){% endif %}</button>

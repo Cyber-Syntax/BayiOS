@@ -26,7 +26,7 @@
 
 <div class="page-header">
   <div class="page-heading">
-    <a class="breadcrumb" href="/offers">{{ icon("arrow-left", "icon icon-sm") }} Teklifler</a>
+    <a class="breadcrumb" href="{{ return_to }}">{{ icon("arrow-left", "icon icon-sm") }} Teklifler</a>
     <h1>Teklif #{{ offer.offer_number }}</h1>
     <div class="product-heading-meta">
       <span class="badge {% if offer.status == 'accepted' %}badge-success{% elif offer.status == 'lost' or offer.status == 'expired' %}badge-danger{% elif offer.status == 'presented' %}badge-info{% else %}badge-neutral{% endif %}">
@@ -52,8 +52,9 @@
         <form method="post" action="/offers/{{ offer.id }}/status"><input type="hidden" name="target_status" value="expired"><button type="submit">Geçersiz</button></form>
         {% endif %}
         <form method="post" action="/offers/{{ offer.id }}/delete"
-              onsubmit="return confirm('{% if offer.converted_reservation_id %}Teklif silinecek; bağlı rezervasyon geçmiş için korunacak, açık miktarlar iptal edilecek ve teslim edilen ürünler stoğa iade edilecek. Devam edilsin mi?{% else %}Teklif kalıcı olarak silinecek. Emin misiniz?{% endif %}') && confirm('Son onay: teklif, satırları ve durum geçmişi silinecek. Geri alınamaz.');">
+              onsubmit="return window.confirm('{% if offer.converted_reservation_id %}Teklif silinecek; bağlı rezervasyon geçmiş için korunacak, açık miktarlar iptal edilecek ve teslim edilen ürünler stoğa iade edilecek. Devam edilsin mi?{% else %}Teklif kalıcı olarak silinecek. Emin misiniz?{% endif %}') && window.confirm('Son onay: teklif, satırları ve durum geçmişi silinecek. Geri alınamaz.');">
           <input type="hidden" name="confirm" value="1">
+          <input type="hidden" name="return_to" value="{{ return_to }}">
           <button type="submit" class="danger">Teklifi Sil</button>
         </form>
       </div>

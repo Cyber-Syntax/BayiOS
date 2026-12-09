@@ -1289,6 +1289,17 @@ def test_product_list_has_mobile_filter_menu_and_compact_card_badges(
     assert 'class="col-stock" data-label="Fiziksel Stok"' in html
     assert 'class="muted category-empty"' in html
 
+def test_product_list_out_of_range_page_redirects_to_last_page(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/products?page=99&limit=25", follow_redirects=False
+    )
+
+    assert response.status_code == 303
+    assert "page=1" in response.headers["location"]
+
+
 def test_product_list_links_carry_filtered_return_to(client: TestClient) -> None:
     response = client.get("/products?q=07325&status=all&limit=50")
     assert response.status_code == 200

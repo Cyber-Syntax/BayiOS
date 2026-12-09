@@ -92,7 +92,7 @@
                   <button type="submit" class="btn btn-sm">Grubu Kaydet</button>
                 </form>
                 {% if rows | length > 1 %}
-                <form method="post" action="/settings/categories/{{ row.category.id }}/merge" style="display: flex; gap: .35rem; flex-wrap: wrap;" onsubmit="return confirm('Kaynak kategori hedefe birleştirilecek. Emin misiniz?');">
+                <form method="post" action="/settings/categories/{{ row.category.id }}/merge" style="display: flex; gap: .35rem; flex-wrap: wrap;" onsubmit="return window.confirm('Kaynak kategori hedefe birleştirilecek. Emin misiniz?');">
                   <select name="target_id" class="form-control" required style="max-width: 12rem;">
                     <option value="">Hedef kategori...</option>
                     {% for other in all_rows if other.category.id != row.category.id %}<option value="{{ other.category.id }}">{{ other.category.name }}</option>{% endfor %}
@@ -101,7 +101,7 @@
                 </form>
                 {% endif %}
                 {% if row.product_count == 0 and row.limit_count == 0 %}
-                <form method="post" action="/settings/categories/{{ row.category.id }}/delete" onsubmit="return confirm('Kategori kalıcı olarak silinecek. Emin misiniz?') && confirm('Son onay: geri alınamaz. Silinsin mi?');">
+                <form method="post" action="/settings/categories/{{ row.category.id }}/delete" onsubmit="return window.confirm('Kategori kalıcı olarak silinecek. Emin misiniz?') && window.confirm('Son onay: geri alınamaz. Silinsin mi?');">
                   <input type="hidden" name="confirm" value="1">
                   <button type="submit" class="btn btn-sm btn-danger">Sil (kullanılmıyor)</button>
                 </form>

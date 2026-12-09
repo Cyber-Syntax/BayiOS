@@ -55,7 +55,7 @@
     <details class="menu">
       <summary class="btn">{{ icon("more") }}</summary>
       <div class="menu-panel">
-        <form method="post" action="/commissions/{{ detail.period.id }}/delete" onsubmit="return confirm('Bu dönem ve tüm oran/limit kayıtları silinecek. Emin misiniz?');">
+        <form method="post" action="/commissions/{{ detail.period.id }}/delete" onsubmit="return window.confirm('Bu dönem ve tüm oran/limit kayıtları silinecek. Emin misiniz?');">
           <button type="submit" class="danger">Dönemi Sil</button>
         </form>
       </div>
@@ -160,7 +160,7 @@
             </td>
             <td class="col-actions rate-actions" data-label="İşlem">
               {% if detail.period.status != 'archived' %}
-              <form method="post" action="/commissions/{{ detail.period.id }}/rates/{{ rate.id }}/delete" onsubmit="return confirm('Bu komisyon oranı silinecek. Emin misiniz?');">
+              <form method="post" action="/commissions/{{ detail.period.id }}/rates/{{ rate.id }}/delete" onsubmit="return window.confirm('Bu komisyon oranı silinecek. Emin misiniz?');">
                 <button type="submit" class="btn btn-sm btn-danger" title="Sil">{{ icon("trash", "icon icon-sm") }}</button>
               </form>
               {% endif %}
@@ -222,7 +222,7 @@
               </td>
               <td class="col-actions limit-actions" data-label="İşlem">
                 {% if detail.period.status != 'archived' %}
-                <form method="post" action="/commissions/{{ detail.period.id }}/limits/{{ limit.id }}/delete" onsubmit="return confirm('Bu taksit limiti silinecek. Emin misiniz?');">
+                <form method="post" action="/commissions/{{ detail.period.id }}/limits/{{ limit.id }}/delete" onsubmit="return window.confirm('Bu taksit limiti silinecek. Emin misiniz?');">
                   <button type="submit" class="btn btn-sm btn-danger" title="Sil">{{ icon("trash", "icon icon-sm") }}</button>
                 </form>
                 {% endif %}
@@ -278,7 +278,7 @@
               </td>
               <td class="col-actions limit-actions" data-label="İşlem">
                 {% if detail.period.status != 'archived' %}
-                <form method="post" action="/commissions/{{ detail.period.id }}/limits/{{ limit.id }}/delete" onsubmit="return confirm('Bu taksit limiti silinecek. Emin misiniz?');">
+                <form method="post" action="/commissions/{{ detail.period.id }}/limits/{{ limit.id }}/delete" onsubmit="return window.confirm('Bu taksit limiti silinecek. Emin misiniz?');">
                   <button type="submit" class="btn btn-sm btn-danger" title="Sil">{{ icon("trash", "icon icon-sm") }}</button>
                 </form>
                 {% endif %}

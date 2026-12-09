@@ -307,19 +307,10 @@ def list_products(
 
     total_pages = max(1, math.ceil(total_count / limit))
     if page > total_pages:
-        page = total_pages
-        offset = (page - 1) * limit
-        products, total_count = search_products(
-            uow,
-            query=q,
-            category_id=selected_category,
-            limit=limit,
-            offset=offset,
-            include_archived=include_archived,
-            only_archived=only_archived,
-            price_changed_since=price_since,
-            stock_status=selected_stock or None,
-            sort=selected_sort or None,
+        params = dict(request.query_params)
+        params["page"] = str(total_pages)
+        return RedirectResponse(
+            url=f"{request.url.path}?{urlencode(params)}", status_code=303
         )
 
     categories = list_categories(uow)

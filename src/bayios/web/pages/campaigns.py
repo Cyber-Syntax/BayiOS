@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -154,19 +154,27 @@ def list_campaigns_route(
     )
     total_pages = max(1, math.ceil(total_count / limit))
     if page > total_pages:
-        page = total_pages
-        offset = (page - 1) * limit
-        rows, total_count = list_campaigns(
-            uow,
-            query=q,
-            campaign_type=selected_type or None,
-            state=selected_state or None,
-            date_from=from_moment,
-            date_to=to_moment,
-            limit=limit,
-            offset=offset,
+        params = dict(request.query_params)
+        params["page"] = str(total_pages)
+        return RedirectResponse(
+            url=f"{request.url.path}?{urlencode(params)}", status_code=303
         )
 
+    list_query = urlencode(
+        {
+            key: value
+            for key, value in {
+                "q": q or "",
+                "campaign_type": selected_type,
+                "state": selected_state,
+                "date_from": date_from or "",
+                "date_to": date_to or "",
+                "page": page,
+                "limit": limit,
+            }.items()
+            if value
+        }
+    )
     context = {
         "active_nav": "campaigns",
         "rows": rows,
@@ -183,6 +191,7 @@ def list_campaigns_route(
         "total_count": total_count,
         "error": error,
         "dealer_setting": get_default_dealer_discount(uow),
+        "list_url": f"/campaigns?{list_query}",
     }
     if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
         return templates.TemplateResponse(
@@ -607,11 +616,15 @@ async def update_campaign_route(
 def archive_campaign_route(
     campaign_id: uuid.UUID,
     uow: UnitOfWorkDep,
+    return_to: Annotated[str | None, Form()] = None,
 ) -> RedirectResponse:
     try:
         archive_campaign(uow, campaign_id, archived=True)
     except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    target = _safe_campaign_return_to(return_to)
+    if target is not None:
+        return RedirectResponse(url=_with_msg(target, "archived"), status_code=303)
     return _redirect(campaign_id, "archived")
 
 
@@ -619,11 +632,15 @@ def archive_campaign_route(
 def restore_campaign_route(
     campaign_id: uuid.UUID,
     uow: UnitOfWorkDep,
+    return_to: Annotated[str | None, Form()] = None,
 ) -> RedirectResponse:
     try:
         archive_campaign(uow, campaign_id, archived=False)
     except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    target = _safe_campaign_return_to(return_to)
+    if target is not None:
+        return RedirectResponse(url=_with_msg(target, "restored"), status_code=303)
     return _redirect(campaign_id, "restored")
 
 
@@ -1376,6 +1393,22 @@ def _render_detail(
             "today": datetime.now(UTC).date().isoformat(),
         },
     )
+
+
+def _safe_campaign_return_to(value: str | None) -> str | None:
+    if not value:
+        return None
+    parsed = urlparse(value)
+    if parsed.scheme or parsed.netloc or not parsed.path.startswith(
+        "/campaigns"
+    ):
+        return None
+    return value
+
+
+def _with_msg(url: str, message: str) -> str:
+    separator = "&" if "?" in url else "?"
+    return f"{url}{separator}{urlencode({'msg': message})}"
 
 
 def _redirect(campaign_id: uuid.UUID, msg: str) -> RedirectResponse:

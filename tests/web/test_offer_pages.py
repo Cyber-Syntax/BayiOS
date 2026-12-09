@@ -1135,6 +1135,34 @@ def test_feasibility_page_exports_and_prints(
     assert "Ek Hakediş" in [cell.value for cell in workbook["Özet"][1]]
 
 
+def test_offer_delete_keeps_page_and_falls_back_when_empty(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    first = _post_offer(client, product.id)
+    _post_offer(client, product.id)
+    offer_id = _offer_id_from_location(first.headers["location"])
+
+    page_two = client.get("/offers?page=2&limit=1")
+    assert 'name="return_to"' in page_two.text
+
+    response = client.post(
+        f"/offers/{offer_id}/delete",
+        data={"confirm": "1", "return_to": "/offers?page=2&limit=1"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert "page=2" in response.headers["location"]
+    assert "msg=deleted" in response.headers["location"]
+
+    fallback = client.get(
+        response.headers["location"], follow_redirects=False
+    )
+    assert fallback.status_code == 303
+    assert "page=1" in fallback.headers["location"]
+    assert client.get(fallback.headers["location"]).status_code == 200
+
+
 def test_offer_detail_product_names_link_to_product_page(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

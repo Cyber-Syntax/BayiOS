@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, date, datetime, time
 from decimal import Decimal, InvalidOperation
 from typing import Annotated
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -102,6 +102,27 @@ def offers_page(
         created_to=created_to,
     )
     pages = max(1, math.ceil(total / limit))
+    if page > pages:
+        params = dict(request.query_params)
+        params["page"] = str(pages)
+        return RedirectResponse(
+            url=f"{request.url.path}?{urlencode(params)}", status_code=303
+        )
+    list_query = urlencode(
+        {
+            key: value
+            for key, value in {
+                "q": q or "",
+                "status": selected,
+                "date_filter": selected_date,
+                "date_start": date_start or "",
+                "date_end": date_end or "",
+                "page": page,
+                "limit": limit,
+            }.items()
+            if value
+        }
+    )
     context = {
         "active_nav": "offers",
         "rows": rows,
@@ -132,6 +153,7 @@ def offers_page(
                 if value
             }
         ),
+        "list_url": f"/offers?{list_query}",
     }
     if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
         return templates.TemplateResponse(
@@ -457,7 +479,10 @@ async def basket_preview_route(
 
 @router.get("/{offer_id}", response_class=HTMLResponse)
 def offer_detail_page(
-    request: Request, offer_id: uuid.UUID, uow: UnitOfWorkDep
+    request: Request,
+    offer_id: uuid.UUID,
+    uow: UnitOfWorkDep,
+    return_to: Annotated[str | None, Query()] = None,
 ) -> HTMLResponse:
     detail = get_offer_detail(uow, offer_id)
     if detail is None:
@@ -477,6 +502,7 @@ def offer_detail_page(
             "channel_labels": CHANNEL_LABELS,
             "card_labels": CARD_TYPE_LABELS,
             "msg": request.query_params.get("msg"),
+            "return_to": _safe_offer_return_to(return_to),
         },
     )
 
@@ -587,6 +613,7 @@ def delete_offer_route(
     uow: UnitOfWorkDep,
     actor: ActorDep,
     confirm: Annotated[str | None, Form()] = None,
+    return_to: Annotated[str | None, Form()] = None,
 ) -> RedirectResponse:
     if confirm != "1":
         return RedirectResponse(
@@ -601,7 +628,8 @@ def delete_offer_route(
             status_code=303,
         )
     return RedirectResponse(
-        url=f"/offers?{urlencode({'msg': 'deleted'})}", status_code=303
+        url=_with_msg(_safe_offer_return_to(return_to), "deleted"),
+        status_code=303,
     )
 
 
@@ -1384,6 +1412,20 @@ def _offer_input_from_form(form: object) -> OfferInput:
         created_at=_offer_date_value(str(get("offer_date") or "")),
         items=tuple(items),
     )
+
+
+def _safe_offer_return_to(value: str | None) -> str:
+    if not value:
+        return "/offers"
+    parsed = urlparse(value)
+    if parsed.scheme or parsed.netloc or not parsed.path.startswith("/offers"):
+        return "/offers"
+    return value
+
+
+def _with_msg(url: str, message: str) -> str:
+    separator = "&" if "?" in url else "?"
+    return f"{url}{separator}{urlencode({'msg': message})}"
 
 
 def _offer_day(value: str | None) -> date | None:

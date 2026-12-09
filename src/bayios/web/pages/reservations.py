@@ -4,7 +4,7 @@ import math
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -106,6 +106,22 @@ def _date_form_value(value: str | None) -> str:
     return parsed.date().isoformat() if parsed is not None else ""
 
 
+def _safe_reservation_return_to(value: str | None) -> str:
+    if not value:
+        return "/reservations"
+    parsed = urlparse(value)
+    if parsed.scheme or parsed.netloc or not parsed.path.startswith(
+        "/reservations"
+    ):
+        return "/reservations"
+    return value
+
+
+def _with_msg(url: str, message: str) -> str:
+    separator = "&" if "?" in url else "?"
+    return f"{url}{separator}{urlencode({'msg': message})}"
+
+
 def _redirect(reservation_id: uuid.UUID, msg: str) -> RedirectResponse:
     query = urlencode({"msg": msg})
     return RedirectResponse(
@@ -145,18 +161,27 @@ def list_reservations_route(
     )
     total_pages = max(1, math.ceil(total_count / limit))
     if page > total_pages:
-        page = total_pages
-        offset = (page - 1) * limit
-        rows, total_count = list_reservations(
-            uow,
-            status=selected_status or None,
-            query=q,
-            limit=limit,
-            offset=offset,
-            date_from=date_from,
-            date_to=date_to,
+        params = dict(request.query_params)
+        params["page"] = str(total_pages)
+        return RedirectResponse(
+            url=f"{request.url.path}?{urlencode(params)}", status_code=303
         )
 
+    list_query = urlencode(
+        {
+            key: value
+            for key, value in {
+                "q": q or "",
+                "status": selected_status,
+                "date_filter": selected_date,
+                "date_start": date_start or "",
+                "date_end": date_end or "",
+                "page": page,
+                "limit": limit,
+            }.items()
+            if value
+        }
+    )
     context = {
         "active_nav": "reservations",
         "rows": rows,
@@ -185,6 +210,7 @@ def list_reservations_route(
                 if value
             }
         ),
+        "list_url": f"/reservations?{list_query}",
     }
     if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
         return templates.TemplateResponse(request, "reservations/_results.html", context)
@@ -358,6 +384,7 @@ def delete_reservation_route(
     reservation_id: uuid.UUID,
     uow: UnitOfWorkDep,
     confirm: Annotated[str | None, Form()] = None,
+    return_to: Annotated[str | None, Form()] = None,
 ) -> Response:
     if not confirm:
         return _redirect(reservation_id, "error:Silme onayı gerekli.")
@@ -365,7 +392,10 @@ def delete_reservation_route(
         delete_reservation(uow, reservation_id)
     except (ValidationError, NotFoundError) as exc:
         return _redirect(reservation_id, f"error:{exc}")
-    return RedirectResponse(url="/reservations?msg=deleted", status_code=303)
+    return RedirectResponse(
+        url=_with_msg(_safe_reservation_return_to(return_to), "deleted"),
+        status_code=303,
+    )
 
 
 @router.get("/{reservation_id}", response_class=HTMLResponse)
@@ -373,8 +403,9 @@ def reservation_detail_page(
     request: Request,
     reservation_id: uuid.UUID,
     uow: UnitOfWorkDep,
+    return_to: Annotated[str | None, Query()] = None,
 ) -> HTMLResponse:
-    return _render_detail(request, uow, reservation_id)
+    return _render_detail(request, uow, reservation_id, return_to=return_to)
 
 
 @router.post("/{reservation_id}/edit")
@@ -702,6 +733,7 @@ def _render_detail(
     uow: UnitOfWorkDep,
     reservation_id: uuid.UUID,
     *,
+    return_to: str | None = None,
     error: str | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
@@ -723,6 +755,7 @@ def _render_detail(
             "today": datetime.now(UTC).date().isoformat(),
             "default_snooze": default_snooze_due(datetime.now(UTC)),
             "error": error,
+            "return_to": _safe_reservation_return_to(return_to),
         },
         status_code=status_code,
     )
