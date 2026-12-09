@@ -19,7 +19,7 @@
       <tr class="offer-row">
         <td class="offer-number" data-label="Teklif"><span class="mono">#{{ row.offer_number }}</span></td>
         <td class="col-name offer-customer" data-label="Müşteri">
-          <a href="/offers/{{ row.id }}"><strong>{{ row.customer_name or '—' }}</strong></a>
+          <a href="/offers/{{ row.id }}?return_to={{ list_url | urlencode }}"><strong>{{ row.customer_name or '—' }}</strong></a>
           {% if row.customer_phone %}<div class="muted small">{{ row.customer_phone }}</div>{% endif %}
         </td>
         <td class="col-name offer-products" data-label="Ürünler" title="{{ row.products_summary }}">{{ row.products_summary or '—' }}</td>
@@ -33,10 +33,11 @@
         <td class="col-stock offer-total" data-label="Toplam"><span class="product-price"><strong>{{ row.selected_total | tr_money }} TL</strong></span></td>
         <td class="col-actions offer-actions" data-label="İşlem">
           <div class="actions-inline">
-            <a class="btn btn-sm" href="/offers/{{ row.id }}">Detay {{ icon("chevron-right", "icon icon-sm") }}</a>
+            <a class="btn btn-sm" href="/offers/{{ row.id }}?return_to={{ list_url | urlencode }}">Detay {{ icon("chevron-right", "icon icon-sm") }}</a>
             <form method="post" action="/offers/{{ row.id }}/delete"
-                  onsubmit="return confirm('Teklif kalıcı olarak silinecek. Emin misiniz?') && confirm('Son onay: teklif, satırları ve durum geçmişi silinecek. Geri alınamaz.');">
+                  onsubmit="return window.confirm('Teklif kalıcı olarak silinecek. Emin misiniz?') && window.confirm('Son onay: teklif, satırları ve durum geçmişi silinecek. Geri alınamaz.');">
               <input type="hidden" name="confirm" value="1">
+              <input type="hidden" name="return_to" value="{{ list_url }}">
               <button class="btn btn-sm btn-danger" type="submit" title="Teklifi sil">{{ icon("trash", "icon icon-sm") }}</button>
             </form>
           </div>

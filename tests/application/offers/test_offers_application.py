@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -26,8 +26,10 @@ from bayios.application.offers import (
     preview_offer_basket,
     preview_offer_comparison,
     preview_offer_line,
+    refresh_offer_missing_costs,
     set_offer_status,
     update_offer,
+    update_offer_date,
 )
 from bayios.domain.campaigns import (
     BasePriceType,
@@ -137,6 +139,135 @@ def test_zero_website_price_does_not_create_phantom_oliz_share() -> None:
     assert line.campaign_share == Decimal("0.00")
     assert line.net_after_commission == Decimal("8550.00")
     assert line.profit == Decimal("550.00")
+
+
+def test_refresh_missing_cost_updates_only_missing_snapshots() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="Maliyetsiz Ürün",
+        name_normalized="maliyetsiz ürün",
+        regular_price=Decimal("1000.00"),
+        physical_stock=5,
+    )
+    uow.products.add(product)
+    offer_id = create_offer(
+        uow,
+        OfferInput(
+            customer_name="Maliyet Sonradan",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(
+                OfferItemInput(
+                    product.id, 1, unit_price_cash=Decimal("900.00")
+                ),
+            ),
+        ),
+    )
+    set_offer_status(uow, offer_id, OfferStatus.PRESENTED.value)
+    set_offer_status(uow, offer_id, OfferStatus.ACCEPTED.value)
+    product.cost_price = Decimal("600.00")
+
+    detail_before = get_offer_detail(uow, offer_id)
+    assert detail_before is not None
+    assert detail_before.items[0].cost_price_snapshot is None
+    price_before = detail_before.items[0].unit_price_cash
+
+    count = refresh_offer_missing_costs(uow, offer_id)
+
+    assert count == 1
+    detail = get_offer_detail(uow, offer_id)
+    assert detail is not None
+    assert detail.items[0].cost_price_snapshot == Decimal("600.00")
+    assert detail.items[0].unit_price_cash == price_before
+    assert detail.offer.cost_total == Decimal("600.00")
+    summary = build_offer_profit_summary(detail)
+    assert summary.total_profit == Decimal("300.00")
+    history = uow.offers.get_history(offer_id)
+    assert any("Eksik maliyet güncellendi" in row.note for row in history)
+
+
+def test_refresh_missing_cost_rejects_when_still_missing() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="Hâlâ Maliyetsiz",
+        name_normalized="hâlâ maliyetsiz",
+        regular_price=Decimal("1000.00"),
+        physical_stock=5,
+    )
+    uow.products.add(product)
+    offer_id = create_offer(
+        uow,
+        OfferInput(
+            customer_name="Maliyet Bekliyor",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+        ),
+    )
+    set_offer_status(uow, offer_id, OfferStatus.PRESENTED.value)
+    set_offer_status(uow, offer_id, OfferStatus.ACCEPTED.value)
+    before_history = len(uow.offers.get_history(offer_id))
+
+    with pytest.raises(ValidationError, match="hâlâ maliyet yok"):
+        refresh_offer_missing_costs(uow, offer_id)
+
+    detail = get_offer_detail(uow, offer_id)
+    assert detail is not None
+    assert detail.items[0].cost_price_snapshot is None
+    assert len(uow.offers.get_history(offer_id)) == before_history
+
+
+def test_update_offer_date_preserves_snapshots_and_writes_history() -> None:
+    uow, _product, offer_id = _quick_offer_fixture(stock=5, quantity=1)
+    before = get_offer_detail(uow, offer_id)
+    assert before is not None
+    before_item = before.items[0]
+    before_prices = (
+        before_item.unit_price_cash,
+        before_item.unit_price_card,
+        before_item.cost_price_snapshot,
+        before_item.regular_price_snapshot,
+    )
+
+    update_offer_date(uow, offer_id, date(2026, 1, 2))
+
+    after = get_offer_detail(uow, offer_id)
+    assert after is not None
+    assert after.offer.created_at.date() == date(2026, 1, 2)
+    after_item = after.items[0]
+    assert (
+        after_item.unit_price_cash,
+        after_item.unit_price_card,
+        after_item.cost_price_snapshot,
+        after_item.regular_price_snapshot,
+    ) == before_prices
+    history = uow.offers.get_history(offer_id)
+    assert any("Teklif tarihi değiştirildi" in row.note for row in history)
+
+
+def test_update_offer_can_change_date_with_flag() -> None:
+    uow, product, offer_id = _quick_offer_fixture(stock=5, quantity=1)
+    update_offer(
+        uow,
+        offer_id,
+        OfferInput(
+            customer_name="Ayşe",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+            created_at=datetime(2026, 2, 3, 12, tzinfo=UTC),
+        ),
+        update_created_at=True,
+    )
+
+    detail = get_offer_detail(uow, offer_id)
+    assert detail is not None
+    assert detail.offer.created_at.date() == date(2026, 2, 3)
 
 
 def test_extra_share_is_added_at_full_value() -> None:

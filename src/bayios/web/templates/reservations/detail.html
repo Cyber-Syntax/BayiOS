@@ -28,7 +28,7 @@
 
   <div class="page-header">
     <div class="page-heading">
-      <a class="breadcrumb" href="/reservations">{{ icon("arrow-left", "icon icon-sm") }} Rezervasyonlar</a>
+      <a class="breadcrumb" href="{{ return_to }}">{{ icon("arrow-left", "icon icon-sm") }} Rezervasyonlar</a>
       <h1>Rezervasyon #{{ reservation.reservation_number }} · {{ reservation.customer_name }}</h1>
       <div class="product-heading-meta">
         <span class="muted small">{{ reservation.reservation_date | tr_date_long }}</span>
@@ -52,8 +52,9 @@
       {% endif %}
       {% if reservation.summary.delivered_quantity == 0 %}
       <form method="post" action="/reservations/{{ reservation.id }}/delete" style="display: inline;"
-            onsubmit="return confirm('Rezervasyon kalıcı olarak silinecek. Emin misiniz?') && confirm('Son onay: rezervasyon, satırları ve hareket geçmişi silinecek. Geri alınamaz.');">
+            onsubmit="return window.confirm('Rezervasyon kalıcı olarak silinecek. Emin misiniz?') && window.confirm('Son onay: rezervasyon, satırları ve hareket geçmişi silinecek. Geri alınamaz.');">
         <input type="hidden" name="confirm" value="1">
+        <input type="hidden" name="return_to" value="{{ return_to }}">
         <button type="submit" class="btn btn-danger">{{ icon("trash") }} Rezervasyonu Sil</button>
       </form>
       {% endif %}
@@ -113,7 +114,7 @@
         {% if item.cancelled_quantity %}
         <form method="post" action="/reservations/{{ reservation.id }}/items/{{ item.id }}/restore"
               style="margin-top: 10px;"
-              onsubmit="return confirm('İptal edilen {{ item.cancelled_quantity }} adet geri alınacak ve ürün yeniden rezerve edilecek. Devam edilsin mi?');">
+              onsubmit="return window.confirm('İptal edilen {{ item.cancelled_quantity }} adet geri alınacak ve ürün yeniden rezerve edilecek. Devam edilsin mi?');">
           <button type="submit" class="btn btn-sm">{{ icon("refresh", "icon icon-sm") }} İptali Geri Al ({{ item.cancelled_quantity }})</button>
         </form>
         {% endif %}

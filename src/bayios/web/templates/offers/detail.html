@@ -13,6 +13,10 @@
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif için rezervasyon açıldı.</span></div>
 {% elif msg == 'sold' %}
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif teslim edildi; fiziksel stok düşüldü.</span></div>
+{% elif msg == 'date_updated' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif tarihi güncellendi; fiyat ve maliyet kayıtları değişmedi.</span></div>
+{% elif msg == 'costs_updated' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> {{ request.query_params.get('count', '0') }} eksik maliyet satırı güncellendi.</span></div>
 {% elif msg and msg.startswith('error:') %}
 <div class="alert alert-danger"><span><strong>İşlem yapılamadı:</strong> {{ msg[6:] }}</span></div>
 {% endif %}
@@ -22,7 +26,7 @@
 
 <div class="page-header">
   <div class="page-heading">
-    <a class="breadcrumb" href="/offers">{{ icon("arrow-left", "icon icon-sm") }} Teklifler</a>
+    <a class="breadcrumb" href="{{ return_to }}">{{ icon("arrow-left", "icon icon-sm") }} Teklifler</a>
     <h1>Teklif #{{ offer.offer_number }}</h1>
     <div class="product-heading-meta">
       <span class="badge {% if offer.status == 'accepted' %}badge-success{% elif offer.status == 'lost' or offer.status == 'expired' %}badge-danger{% elif offer.status == 'presented' %}badge-info{% else %}badge-neutral{% endif %}">
@@ -48,8 +52,9 @@
         <form method="post" action="/offers/{{ offer.id }}/status"><input type="hidden" name="target_status" value="expired"><button type="submit">Geçersiz</button></form>
         {% endif %}
         <form method="post" action="/offers/{{ offer.id }}/delete"
-              onsubmit="return confirm('{% if offer.converted_reservation_id %}Teklif silinecek; bağlı rezervasyon geçmiş için korunacak, açık miktarlar iptal edilecek ve teslim edilen ürünler stoğa iade edilecek. Devam edilsin mi?{% else %}Teklif kalıcı olarak silinecek. Emin misiniz?{% endif %}') && confirm('Son onay: teklif, satırları ve durum geçmişi silinecek. Geri alınamaz.');">
+              onsubmit="return window.confirm('{% if offer.converted_reservation_id %}Teklif silinecek; bağlı rezervasyon geçmiş için korunacak, açık miktarlar iptal edilecek ve teslim edilen ürünler stoğa iade edilecek. Devam edilsin mi?{% else %}Teklif kalıcı olarak silinecek. Emin misiniz?{% endif %}') && window.confirm('Son onay: teklif, satırları ve durum geçmişi silinecek. Geri alınamaz.');">
           <input type="hidden" name="confirm" value="1">
+          <input type="hidden" name="return_to" value="{{ return_to }}">
           <button type="submit" class="danger">Teklifi Sil</button>
         </form>
       </div>
@@ -134,6 +139,14 @@
       </div>
     </div>
     <div class="panel-body">
+      <form method="post" action="/offers/{{ offer.id }}/date" class="form-group" style="margin-bottom: 14px;">
+        <label for="offer-date">Teklif Tarihi</label>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <input type="date" id="offer-date" name="offer_date" class="form-control" value="{{ offer.created_at | iso_date }}" data-date-picker required>
+          <button type="submit" class="btn btn-sm">Tarihi Güncelle</button>
+        </div>
+        <span class="form-hint">Yalnızca teklif tarihi değişir; fiyat ve maliyet snapshot'ları korunur.</span>
+      </form>
       {% if offer.converted_reservation_id %}
       <a class="btn btn-block" href="/reservations/{{ offer.converted_reservation_id }}">{{ icon("reservations") }} Rezervasyonu Gör</a>
       {% endif %}
@@ -169,7 +182,14 @@
     <p class="muted small">Manuel toplam farkı: <strong>{{ profit_summary.manual_adjustment | tr_money }} TL</strong></p>
     {% endif %}
     {% if profit_summary.has_missing_cost %}
-    <div class="alert alert-warning" style="margin-bottom: 12px;"><span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span></div>
+    <div class="alert alert-warning" style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+      <span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span>
+      {% if offer.status == 'accepted' %}
+      <form method="post" action="/offers/{{ offer.id }}/refresh-costs">
+        <button type="submit" class="btn btn-sm btn-warning">Eksik Maliyeti Güncelle</button>
+      </form>
+      {% endif %}
+    </div>
     {% endif %}
     <div class="table-container mobile-cards-container profit-table-container">
       <table class="data-table mobile-cards profit-table">

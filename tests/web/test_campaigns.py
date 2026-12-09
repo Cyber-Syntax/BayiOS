@@ -175,6 +175,33 @@ def test_campaign_list_renders_with_enabled_nav(client: TestClient) -> None:
     assert "Bu filtreye uyan kampanya bulunmuyor." in response.text
 
 
+def test_campaign_archive_keeps_page_and_falls_back_when_empty(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    first = _create_campaign(client, fake_uow)
+    _create_campaign(client, fake_uow)
+    campaign_id = first.rstrip("/").split("/")[-1]
+
+    page_two = client.get("/campaigns?state=active&page=2&limit=1")
+    assert "Arşivle" in page_two.text
+    assert 'name="return_to"' in page_two.text
+
+    response = client.post(
+        f"/campaigns/{campaign_id}/archive",
+        data={"return_to": "/campaigns?state=active&page=2&limit=1"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert "page=2" in response.headers["location"]
+
+    fallback = client.get(
+        response.headers["location"], follow_redirects=False
+    )
+    assert fallback.status_code == 303
+    assert "page=1" in fallback.headers["location"]
+    assert client.get(fallback.headers["location"]).status_code == 200
+
+
 def test_create_campaign_from_ui_shows_gift_scenarios(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

@@ -24,7 +24,8 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
   Do not open standalone issues that repeat a topic already listed under a parent.
 - Tick a parent checkbox only when the matching sub-issue is closed.
 - Issue titles and bodies are Turkish (the user's working language); repository docs, code, and
-  commits stay English.
+  commits stay English. The tracker is Turkish-only: superseded English issues are migrated into the
+  Turkish parents and deleted (GraphQL `deleteIssue`), not kept around as history.
 
 Infer the repository from `git remote -v`; `gh` does this automatically when run inside this clone. The configured repository is `Cyber-Syntax/BayiOS`.
 

@@ -83,7 +83,7 @@
             {% elif period.status == 'active' %}
             <form method="post" action="/commissions/{{ period.id }}/deactivate"><button type="submit" class="btn btn-sm">Pasifleştir</button></form>
             {% endif %}
-            <form method="post" action="/commissions/{{ period.id }}/delete" onsubmit="return confirm('Bu dönem ve tüm oran/limit kayıtları silinecek. Emin misiniz?');"><button type="submit" class="btn btn-sm btn-danger" title="Sil">{{ icon("trash", "icon icon-sm") }}</button></form>
+            <form method="post" action="/commissions/{{ period.id }}/delete" onsubmit="return window.confirm('Bu dönem ve tüm oran/limit kayıtları silinecek. Emin misiniz?');"><button type="submit" class="btn btn-sm btn-danger" title="Sil">{{ icon("trash", "icon icon-sm") }}</button></form>
           </div>
         </td>
       </tr>

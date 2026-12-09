@@ -32,7 +32,7 @@
         </td>
         <td class="col-stock reservation-quantity" data-label="Açık / Toplam">{{ row.summary.open_quantity }} / {{ row.summary.total_quantity }}</td>
         <td class="col-actions reservation-actions" data-label="İşlem">
-          <a class="btn btn-sm" href="/reservations/{{ row.id }}">Detay {{ icon("chevron-right", "icon icon-sm") }}</a>
+          <a class="btn btn-sm" href="/reservations/{{ row.id }}?return_to={{ list_url | urlencode }}">Detay {{ icon("chevron-right", "icon icon-sm") }}</a>
         </td>
       </tr>
       {% else %}

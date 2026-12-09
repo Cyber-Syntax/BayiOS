@@ -83,6 +83,35 @@ def test_reservation_list_page_renders_and_nav_is_enabled(
     assert 'href="/reservations"' in response.text
 
 
+def test_reservation_delete_keeps_page_and_falls_back_when_empty(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    first = _create_via_ui(client, fake_uow, quantity=1)
+    _create_via_ui(client, fake_uow, quantity=1)
+    reservation_id = first.rstrip("/").split("/")[-1]
+
+    page_two = client.get("/reservations?page=2&limit=1")
+    assert "return_to=" in page_two.text
+
+    response = client.post(
+        f"/reservations/{reservation_id}/delete",
+        data={
+            "confirm": "1",
+            "return_to": "/reservations?page=2&limit=1",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert "page=2" in response.headers["location"]
+
+    fallback = client.get(
+        response.headers["location"], follow_redirects=False
+    )
+    assert fallback.status_code == 303
+    assert "page=1" in fallback.headers["location"]
+    assert client.get(fallback.headers["location"]).status_code == 200
+
+
 def test_create_reservation_from_ui_redirects_to_detail(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

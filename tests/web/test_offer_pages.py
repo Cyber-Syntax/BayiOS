@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import date
 from decimal import Decimal
 from io import BytesIO
 
@@ -778,6 +779,102 @@ def _post_offer(
     return client.post("/offers", data=data, follow_redirects=False)
 
 
+def test_accepted_offer_can_refresh_missing_cost(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    product.cost_price = None
+    created = _post_offer(client, product.id)
+    assert created.status_code == 303
+    offer_id = _offer_id_from_location(created.headers["location"])
+    client.post(
+        f"/offers/{offer_id}/status", data={"target_status": "presented"}
+    )
+    client.post(
+        f"/offers/{offer_id}/status", data={"target_status": "accepted"}
+    )
+    product.cost_price = Decimal("30000.00")
+
+    detail = client.get(f"/offers/{offer_id}")
+    assert "Eksik Maliyeti Güncelle" in detail.text
+
+    response = client.post(
+        f"/offers/{offer_id}/refresh-costs", follow_redirects=False
+    )
+    assert response.status_code == 303
+    page = client.get(response.headers["location"])
+    assert "1 eksik maliyet satırı güncellendi." in page.text
+    assert "Eksik Maliyeti Güncelle" not in page.text
+
+    stored = get_offer_detail(fake_uow, offer_id)
+    assert stored is not None
+    assert stored.items[0].cost_price_snapshot == Decimal("30000.00")
+
+    repeated = client.post(
+        f"/offers/{offer_id}/refresh-costs", follow_redirects=False
+    )
+    repeated_page = client.get(repeated.headers["location"])
+    assert "maliyeti eksik satır yok" in repeated_page.text
+
+
+def test_offer_date_can_be_changed_without_touching_line_snapshots(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    created = _post_offer(
+        client, product.id, offer_date="2026-01-02"
+    )
+    assert created.status_code == 303
+    offer_id = _offer_id_from_location(created.headers["location"])
+
+    client.post(
+        f"/offers/{offer_id}/status", data={"target_status": "presented"}
+    )
+    client.post(
+        f"/offers/{offer_id}/status", data={"target_status": "accepted"}
+    )
+
+    before = get_offer_detail(fake_uow, offer_id)
+    assert before is not None
+    before_prices = (
+        before.items[0].unit_price_cash,
+        before.items[0].unit_price_card,
+        before.items[0].cost_price_snapshot,
+    )
+
+    edited = client.get(f"/offers/{offer_id}/edit")
+    assert edited.status_code == 200
+    assert 'name="offer_date"' in edited.text
+
+    response = client.post(
+        f"/offers/{offer_id}/date",
+        data={"offer_date": "2026-02-03"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    page = client.get(response.headers["location"])
+    assert "Teklif tarihi güncellendi" in page.text
+    assert "03.02.2026" in page.text
+
+    after = get_offer_detail(fake_uow, offer_id)
+    assert after is not None
+    assert after.offer.created_at.date() == date(2026, 2, 3)
+    assert (
+        after.items[0].unit_price_cash,
+        after.items[0].unit_price_card,
+        after.items[0].cost_price_snapshot,
+    ) == before_prices
+
+    invalid = client.post(
+        f"/offers/{offer_id}/date",
+        data={"offer_date": "bozuk"},
+        follow_redirects=False,
+    )
+    assert invalid.status_code == 303
+    invalid_page = client.get(invalid.headers["location"])
+    assert "Teklif tarihi geçersiz." in invalid_page.text
+
+
 def test_offer_accepts_turkish_money_amounts(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:
@@ -1036,6 +1133,34 @@ def test_feasibility_page_exports_and_prints(
     workbook = load_workbook(BytesIO(exported.content))
     assert workbook.sheetnames == ["Bilgi", "Özet", "Teklifler"]
     assert "Ek Hakediş" in [cell.value for cell in workbook["Özet"][1]]
+
+
+def test_offer_delete_keeps_page_and_falls_back_when_empty(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    first = _post_offer(client, product.id)
+    _post_offer(client, product.id)
+    offer_id = _offer_id_from_location(first.headers["location"])
+
+    page_two = client.get("/offers?page=2&limit=1")
+    assert 'name="return_to"' in page_two.text
+
+    response = client.post(
+        f"/offers/{offer_id}/delete",
+        data={"confirm": "1", "return_to": "/offers?page=2&limit=1"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert "page=2" in response.headers["location"]
+    assert "msg=deleted" in response.headers["location"]
+
+    fallback = client.get(
+        response.headers["location"], follow_redirects=False
+    )
+    assert fallback.status_code == 303
+    assert "page=1" in fallback.headers["location"]
+    assert client.get(fallback.headers["location"]).status_code == 200
 
 
 def test_offer_detail_product_names_link_to_product_page(
