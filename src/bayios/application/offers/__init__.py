@@ -713,8 +713,11 @@ class OfferScenarioSummary:
 class OfferComparison:
     cash: OfferComparisonOption
     options: tuple[OfferComparisonOption, ...]
+    selected_card_option: OfferComparisonOption | None
     card_total: Decimal
     cash_total: Decimal
+    dealer_discount_percent: Decimal
+    dealer_discount_cash_percent: Decimal
     card_type: str
     has_missing_cost: bool
     scenarios: tuple[OfferScenarioSummary, ...] = ()
@@ -981,7 +984,7 @@ def preview_offer_comparison(
             row.installment_count,
         )
     )
-    selected_commission = Decimal(0)
+    selected_card_option: OfferComparisonOption | None = None
     selected_bank = str(data.bank_id) if data.bank_id is not None else None
     for option in options:
         option_bank = str(option.bank_id) if option.bank_id is not None else None
@@ -990,10 +993,13 @@ def preview_offer_comparison(
             and option_bank == selected_bank
             and option.installment_count == data.installment_count
         ):
-            selected_commission = option.commission_percent
+            selected_card_option = option
             break
-    if selected_commission == Decimal(0) and options:
-        selected_commission = options[0].commission_percent
+    selected_commission = (
+        selected_card_option.commission_percent
+        if selected_card_option is not None
+        else None
+    )
 
     scenario_specs: list[PricingScenario] = [
         PricingScenario.NORMAL,
@@ -1023,8 +1029,11 @@ def preview_offer_comparison(
     return OfferComparison(
         cash=cash,
         options=tuple(options),
+        selected_card_option=selected_card_option,
         card_total=card_total,
         cash_total=cash_total,
+        dealer_discount_percent=data.dealer_discount_percent,
+        dealer_discount_cash_percent=data.dealer_discount_cash_percent,
         card_type=(data.card_type or CardType.CONSUMER).value,
         has_missing_cost=any(item.cost is None for item in items),
         scenarios=scenarios,
@@ -1177,7 +1186,7 @@ def _scenario_summary(
     scenario: PricingScenario,
     *,
     share_percent: Decimal,
-    card_commission_percent: Decimal,
+    card_commission_percent: Decimal | None,
 ) -> OfferScenarioSummary:
     items: list[_ComparisonItem] = []
     partial = False
@@ -1211,20 +1220,26 @@ def _scenario_summary(
         )
     )
     cash_revenue = quantize_money(sale_cash + company_share)
-    card_net = quantize_money(
-        sale_card * (Decimal(100) - card_commission_percent) / Decimal(100)
-    )
-    card_revenue = quantize_money(card_net + company_share)
+    card_revenue = None
+    if card_commission_percent is not None:
+        card_net = quantize_money(
+            sale_card * (Decimal(100) - card_commission_percent) / Decimal(100)
+        )
+        card_revenue = quantize_money(card_net + company_share)
     if missing_cost:
         cash_profit = None
         card_profit = None
         margin = None
     else:
         cash_profit = quantize_money(cash_revenue - cost_total)
-        card_profit = quantize_money(card_revenue - cost_total)
+        card_profit = (
+            quantize_money(card_revenue - cost_total)
+            if card_revenue is not None
+            else None
+        )
         margin = (
             quantize_money(card_profit / card_revenue * Decimal(100))
-            if card_revenue
+            if card_profit is not None and card_revenue
             else None
         )
     label = SCENARIO_LABELS[scenario]

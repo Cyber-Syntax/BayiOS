@@ -11,4 +11,10 @@
     <span><small class="muted">Kart Toplam:</small><strong>{{ (comparison.card_total if comparison else 0) | tr_money }} TL</strong></span>
   </div>
 </div>
+{% if oob %}
+<div id="offer-mobile-totals" class="offer-mobile-totals" hx-swap-oob="true" aria-live="polite">
+  <span><small>Nakit</small><strong>{{ (comparison.cash_total if comparison else 0) | tr_money }} TL</strong></span>
+  <span><small>Kart</small><strong>{{ (comparison.card_total if comparison else 0) | tr_money }} TL</strong></span>
+</div>
+{% endif %}
 {% endmacro %}
