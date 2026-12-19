@@ -37,7 +37,7 @@
         <td>{{ item.quantity }}</td>
         <td>{% if offer.payment_type == 'cash' %}{{ item.unit_price_cash | tr_money }}{% else %}{{ item.unit_price_card | tr_money }}{% endif %} TL</td>
         <td>{% if offer.payment_type == 'cash' %}{{ item.line_total_cash | tr_money }}{% else %}{{ item.line_total_card | tr_money }}{% endif %} TL</td>
-        <td>{{ item.campaign_name_snapshot or '—' }}{% if item.campaign_gift_present is not none %} ({% if item.campaign_gift_present %}hediye var{% else %}hediye yok{% endif %}){% endif %}</td>
+        <td>{{ item.campaign_name_snapshot or '—' }}{% if item.campaign_gift_present is not none %} ({% if item.campaign_gift_present %}hediye var{% else %}hediye yok{% endif %}){% endif %}{% if item.campaign_discount_amount is not none %}<br><small>İndirim: {{ item.campaign_discount_amount | tr_money }} TL</small>{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

@@ -276,7 +276,7 @@
             <td class="mono" data-label="Adet">{{ item.quantity }}</td>
             <td class="hide-mobile mono" data-label="Normal">{{ item.regular_price_snapshot | tr_money }}</td>
             {% if ns.has_oliz %}<td class="hide-mobile mono" data-label="Oliz">{{ item.website_price_snapshot | tr_money }}</td>{% endif %}
-            <td class="hide-mobile" data-label="Kampanya">{{ item.campaign_name_snapshot or '—' }}{% if item.campaign_gift_present is not none %}<div class="muted small">{% if item.campaign_gift_present %}Hediye var{% else %}Hediye yok{% endif %}</div>{% endif %}</td>
+            <td class="hide-mobile" data-label="Kampanya">{{ item.campaign_name_snapshot or '—' }}{% if item.campaign_gift_present is not none %}<div class="muted small">{% if item.campaign_gift_present %}Hediye var{% else %}Hediye yok{% endif %}</div>{% endif %}{% if item.campaign_discount_amount is not none %}<div class="muted small">İndirim: {{ item.campaign_discount_amount | tr_money }} TL</div>{% endif %}</td>
             <td class="hide-mobile mono" data-label="Taban">{{ item.base_price_used | tr_money }}</td>
             <td class="mono" data-label="Nakit"><strong>{{ item.unit_price_cash | tr_money }}</strong></td>
             <td class="mono" data-label="Kart"><strong>{{ item.unit_price_card | tr_money }}</strong></td>
