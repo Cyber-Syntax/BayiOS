@@ -2,7 +2,7 @@
 {% from "offers/_basket_totals.html" import basket_totals %}
 {% from "_icons.html" import icon %}
 {% block title %}{% if offer_id %}Teklif Düzenle{% else %}Yeni Teklif{% endif %}{% endblock %}
-{% block body_class %}no-tabbar{% endblock %}
+{% block body_class %}no-tabbar offer-editor-page{% endblock %}
 {% block mobile_nav %}{% endblock %}
 {% block content %}
 <div x-data='{ ...offerBuilder({{ initial_items | tojson }}), paymentType: {{ values.payment_type | tojson }}, cashTotalOverride: {{ values.cash_total_override | tojson }}, cardTotalOverride: {{ values.card_total_override | tojson }}, posTotalTarget: "", posTotalPercent: "", posTotalFixed: "" }'>
@@ -56,9 +56,10 @@
           <label for="offer-product-search" class="form-label sr-only">Ürün ekle</label>
           <div class="search-field">
             {{ icon("search") }}
-            <input type="search" id="offer-product-search" name="q" class="form-control" placeholder="Ürün adı veya kodu ara…" autocomplete="off"
+            <input type="search" id="offer-product-search" name="q" class="form-control" placeholder="Ürün adı veya kodu ara…" autocomplete="off" enterkeyhint="search"
                    hx-get="/offers/picker" hx-trigger="keyup changed delay:300ms, search" hx-target="#offer-picker"
-                   hx-include="this, #offer-discount, #offer-cash-discount" aria-label="Ürün adı ile ara">
+                   hx-include="this, #offer-discount, #offer-cash-discount" aria-label="Ürün adı ile ara"
+                   @keydown.enter.prevent>
           </div>
           <div id="offer-picker" style="margin-top: 10px;">{% include "offers/_picker.html" %}</div>
         </div>
@@ -165,8 +166,8 @@
                 <span class="form-label">Teklif ödeme tipi</span>
                 <input type="hidden" id="offer-payment" name="payment_type" x-model="paymentType">
                 <div class="offer-payment-choice" role="group" aria-label="Teklif ödeme tipi">
-                  <button type="button" :class="paymentType === 'cash' ? 'is-active' : ''" :aria-pressed="paymentType === 'cash'" @click="paymentType = 'cash'; notifyChange()">Nakit</button>
-                  <button type="button" :class="paymentType === 'card' ? 'is-active' : ''" :aria-pressed="paymentType === 'card'" @click="paymentType = 'card'; notifyChange()">Kart</button>
+                  <button type="button" :class="paymentType === 'cash' ? 'is-active' : ''" :aria-pressed="paymentType === 'cash'" @click="paymentType = 'cash'; $nextTick(() => notifyChange())">Nakit</button>
+                  <button type="button" :class="paymentType === 'card' ? 'is-active' : ''" :aria-pressed="paymentType === 'card'" @click="paymentType = 'card'; $nextTick(() => notifyChange())">Kart</button>
                 </div>
                 <span class="form-hint">Kayıt için ödeme tipini seçin; iki fiyat ve kâr özeti sağda görünür.</span>
               </div>
@@ -377,6 +378,9 @@
     }
     const payment = form.querySelector('[name="payment_type"]');
     payment.value = button.dataset.payment;
+    // x-model listens to input on hidden inputs; keep Alpine state and the
+    // submission value in sync after choosing a row in the comparison table.
+    payment.dispatchEvent(new Event('input'));
     payment.dispatchEvent(new Event('change', { bubbles: true }));
     if (button.dataset.payment === 'card') {
       const fields = {
