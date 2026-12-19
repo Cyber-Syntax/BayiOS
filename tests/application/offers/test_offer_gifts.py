@@ -13,6 +13,7 @@ from bayios.application.campaigns import (
 from bayios.application.offers import (
     OfferInput,
     OfferItemInput,
+    build_offer_profit_summary,
     create_offer,
     get_offer_detail,
     preview_offer_basket,
@@ -132,16 +133,20 @@ def test_gift_line_is_added_when_basket_minimum_is_met() -> None:
     item = gift_items[0]
     assert item.product_id == gift_id
     assert item.quantity == 1
-    assert item.unit_price_cash == Decimal("800.00")
-    assert item.unit_price_card == Decimal("800.00")
-    assert item.line_total_cash == Decimal("800.00")
+    assert item.unit_price_cash == Decimal("0.00")
+    assert item.unit_price_card == Decimal("0.00")
+    assert item.line_total_cash == Decimal("0.00")
+    assert item.base_price_used == Decimal("4699.00")
     assert item.website_price_snapshot == Decimal("3899.00")
-    assert item.company_discount_source == "oliz"
-    assert item.company_discount_amount == Decimal("800.00")
-    assert item.company_share_amount == Decimal("800.00")
+    assert item.company_discount_source == "campaign"
+    assert item.company_discount_amount == Decimal("4699.00")
+    assert item.company_share_amount == Decimal("4699.00")
+    assert item.campaign_snapshot["campaign_base_price"] == "4699.00"
+    assert item.campaign_snapshot["campaign_price"] == "0.00"
+    assert item.campaign_snapshot["campaign_discount_amount"] == "4699.00"
     assert item.warning_text == "Hediye ürün"
-    assert detail.offer.company_discount_total == Decimal("800.00")
-    assert detail.offer.cash_total == Decimal("150800.00")
+    assert detail.offer.company_discount_total == Decimal("4699.00")
+    assert detail.offer.cash_total == Decimal("150000.00")
 
 
 def test_explicit_gift_price_overrides_oliz_discount() -> None:
@@ -157,7 +162,12 @@ def test_explicit_gift_price_overrides_oliz_discount() -> None:
     )
     assert gift.unit_price_cash == Decimal("1000.00")
     assert gift.line_total_cash == Decimal("1000.00")
-    assert gift.company_discount_amount == Decimal("1000.00")
+    assert gift.base_price_used == Decimal("4699.00")
+    assert gift.company_discount_amount == Decimal("3699.00")
+    assert gift.company_share_amount == Decimal("3699.00")
+    assert gift.campaign_snapshot["campaign_base_price"] == "4699.00"
+    assert gift.campaign_snapshot["campaign_price"] == "1000.00"
+    assert gift.campaign_snapshot["campaign_discount_amount"] == "3699.00"
 
 
 def test_gift_is_not_added_below_basket_minimum() -> None:
@@ -262,3 +272,51 @@ def test_optional_gift_can_be_declined() -> None:
         not (item.campaign_snapshot or {}).get("is_gift")
         for item in detail.items
     )
+
+
+def test_manual_total_with_free_gift_allocates_only_to_paid_line() -> None:
+    uow, buyer_id, gift_id = _uow()
+    _gift_campaign(uow, gift_id)
+    offer_id = create_offer(
+        uow,
+        _offer_input(
+            buyer_id, cash_total_override=Decimal("140000.00")
+        ),
+    )
+    detail = get_offer_detail(uow, offer_id)
+    assert detail is not None
+    buyer = next(
+        item for item in detail.items if item.product_id == buyer_id
+    )
+    gift = _gift_items(detail)[0]
+    assert buyer.unit_price_cash == Decimal("140000.00")
+    assert buyer.line_total_cash == Decimal("140000.00")
+    assert gift.unit_price_cash == Decimal("0.00")
+    assert gift.line_total_cash == Decimal("0.00")
+    assert detail.offer.cash_total == Decimal("140000.00")
+    summary = build_offer_profit_summary(detail)
+    assert summary.manual_adjustment == Decimal("0.00")
+
+
+def test_manual_total_with_paid_gift_keeps_gift_price() -> None:
+    uow, buyer_id, gift_id = _uow()
+    _gift_campaign(uow, gift_id, gift_price=Decimal("1000.00"))
+    offer_id = create_offer(
+        uow,
+        _offer_input(
+            buyer_id, cash_total_override=Decimal("140000.00")
+        ),
+    )
+    detail = get_offer_detail(uow, offer_id)
+    assert detail is not None
+    buyer = next(
+        item for item in detail.items if item.product_id == buyer_id
+    )
+    gift = _gift_items(detail)[0]
+    assert gift.unit_price_cash == Decimal("1000.00")
+    assert gift.line_total_cash == Decimal("1000.00")
+    assert buyer.unit_price_cash == Decimal("139000.00")
+    assert buyer.line_total_cash == Decimal("139000.00")
+    assert detail.offer.cash_total == Decimal("140000.00")
+    summary = build_offer_profit_summary(detail)
+    assert summary.manual_adjustment == Decimal("0.00")
