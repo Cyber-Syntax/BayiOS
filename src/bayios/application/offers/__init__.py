@@ -2920,6 +2920,12 @@ def _build_items(
                 campaign_snapshot=prepared_item.campaign_snapshot,
                 campaign_gift_present=prepared_item.layers.campaign_gift_present,
                 base_price_used=quote.base_price,
+                cash_floor_price_snapshot=getattr(
+                    prepared_item.pricing, "cash_floor_price", None
+                ),
+                card_floor_price_snapshot=getattr(
+                    prepared_item.pricing, "card_floor_price", None
+                ),
                 company_discount_source=(
                     company.source.value if company is not None else "none"
                 ),
