@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% block title %}Teklif #{{ detail.offer.offer_number }}{% endblock %}
+{% block body_class %}has-tabbar offer-detail-body{% endblock %}
 {% block content %}
 {% set msg = request.query_params.get('msg') %}
 {% if msg == 'created' %}
@@ -24,6 +25,7 @@
 {% set ns = namespace(has_oliz=false) %}
 {% for item in detail.items %}{% if item.website_price_snapshot %}{% set ns.has_oliz = true %}{% endif %}{% endfor %}
 
+<div class="offer-detail-page" x-data="{ showSellModal: false }" @keydown.escape.window="showSellModal = false">
 <div class="page-header">
   <div class="page-heading">
     <a class="breadcrumb" href="{{ return_to }}">{{ icon("arrow-left", "icon icon-sm") }} Teklifler</a>
@@ -35,6 +37,13 @@
       <span class="muted small">{{ offer.created_at | tr_datetime }}</span>
       {% if offer.customer_name %}<span class="muted small">· {{ offer.customer_name }}</span>{% endif %}
     </div>
+    {% if offer.status in ('draft', 'presented', 'accepted') %}
+    <ol class="offer-status-steps" aria-label="Teklif durumu">
+      <li class="{% if offer.status in ('draft', 'presented', 'accepted') %}is-complete{% endif %}{% if offer.status == 'draft' %} is-current{% endif %}"{% if offer.status == 'draft' %} aria-current="step"{% endif %}>Taslak</li>
+      <li class="{% if offer.status in ('presented', 'accepted') %}is-complete{% endif %}{% if offer.status == 'presented' %} is-current{% endif %}"{% if offer.status == 'presented' %} aria-current="step"{% endif %}>Sunuldu</li>
+      <li class="{% if offer.status == 'accepted' %}is-complete is-current{% endif %}"{% if offer.status == 'accepted' %} aria-current="step"{% endif %}>Kabul edildi</li>
+    </ol>
+    {% endif %}
   </div>
   <div class="page-actions">
     {% if offer.status == 'draft' %}<a class="btn" href="/offers/{{ offer.id }}/edit">{{ icon("edit") }} Düzenle</a>{% endif %}
@@ -47,6 +56,17 @@
     <details class="menu">
       <summary class="btn">{{ icon("more") }} Diğer</summary>
       <div class="menu-panel">
+        {% if offer.converted_reservation_id %}
+        <a class="offer-menu-action" href="/reservations/{{ offer.converted_reservation_id }}">{{ icon("reservations") }} Rezervasyonu Gör</a>
+        {% elif offer.status not in ('lost', 'expired') %}
+        <form method="post" action="/offers/{{ offer.id }}/reserve">
+          <button class="offer-menu-action" type="submit">{{ icon("reservations") }} Rezervasyon Aç</button>
+        </form>
+        {% endif %}
+        {% if offer.status not in ('lost', 'expired') %}
+        <button class="offer-menu-action" type="button" x-on:click="showSellModal = true; $el.closest('details.menu').open = false; requestAnimationFrame(() => requestAnimationFrame(() => ($refs.sellReason || $refs.sellCancel)?.focus()))">{{ icon("check") }} Teslim Et (Hızlı Sat)</button>
+        {% endif %}
+        {% if offer.status in ('draft', 'presented') %}<hr>{% endif %}
         {% if offer.status in ('draft', 'presented') %}
         <form method="post" action="/offers/{{ offer.id }}/status"><input type="hidden" name="target_status" value="lost"><button type="submit">Kaybedildi</button></form>
         <form method="post" action="/offers/{{ offer.id }}/status"><input type="hidden" name="target_status" value="expired"><button type="submit">Geçersiz</button></form>
@@ -62,115 +82,135 @@
   </div>
 </div>
 
-<div class="grid-stats">
-  <div class="stat-box">
-    <div class="stat-label">Müşteri</div>
-    <div class="stat-value stat-value-sm">{{ offer.customer_name or '—' }}</div>
-    {% if offer.customer_phone %}<div class="stat-hint">{{ offer.customer_phone }}</div>{% endif %}
-  </div>
-  <div class="stat-box">
-    <div class="stat-label">Ödeme</div>
-    <div class="stat-value stat-value-sm">{{ payment_labels.get(offer.payment_type, offer.payment_type) }}</div>
-    {% if offer.channel %}<div class="stat-hint">{{ channel_labels.get(offer.channel, offer.channel) }}{% if offer.bank_name_snapshot %} · {{ offer.bank_name_snapshot }}{% endif %}{% if offer.card_network %} · {{ offer.card_network }}{% endif %}{% if offer.installment_count %} · {{ offer.installment_count }} taksit{% endif %}{% if offer.card_type %} · {{ card_labels.get(offer.card_type, offer.card_type) }}{% endif %}</div>{% endif %}
-  </div>
-  <div class="stat-box">
-    <div class="stat-label">Seçili Toplam</div>
-    <div class="stat-value" style="color: var(--info);">{{ offer.selected_total | tr_money }} TL</div>
-  </div>
-  <div class="stat-box">
-    <div class="stat-label">Kart / Nakit İndirimi</div>
-    <div class="stat-value stat-value-sm">{{ offer.dealer_discount_percent | tr_percent }} / {{ offer.dealer_discount_cash_percent | tr_percent }}</div>
-  </div>
-  <div class="stat-box">
-    <div class="stat-label">Komisyon</div>
-    <div class="stat-value stat-value-sm">{% if offer.commission_percent_snapshot is not none %}{{ offer.commission_percent_snapshot | tr_percent }}{% else %}—{% endif %}</div>
-  </div>
-  <div class="stat-box">
-    <div class="stat-label">Nakit / Kart Toplam</div>
-    <div class="stat-value stat-value-sm">{{ offer.cash_total | tr_money }} / {{ offer.card_total | tr_money }} TL</div>
+<div x-show="showSellModal" class="modal-backdrop" x-cloak @click.self="showSellModal = false">
+  <div class="modal-box offer-sell-modal" role="dialog" aria-modal="true" aria-labelledby="sell-offer-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="sell-offer-title">Teslim Et (Hızlı Sat)</h2>
+        <p>Teklif teslim edilecek ve ürünler fiziksel stoktan düşülecek.</p>
+      </div>
+      <button type="button" class="modal-close" @click="showSellModal = false" aria-label="Kapat">{{ icon("close") }}</button>
+    </div>
+    {% if sale_preview.blocked_reason %}
+    <div class="alert alert-warning"><span>{{ sale_preview.blocked_reason }}</span></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" @click="showSellModal = false" x-ref="sellCancel">Kapat</button>
+    </div>
+    {% else %}
+    <form method="post" action="/offers/{{ offer.id }}/sell">
+      {% if sale_preview.shortages %}
+      <div class="alert alert-warning"><span><strong>Stok yetersiz:</strong> Bazı ürünlerde fiziksel stok talep edilen miktarı karşılamıyor. Teslim için stok gerekçesi girilmelidir.</span></div>
+      {% else %}
+      <div class="alert alert-info"><span><strong>Stok yeterli.</strong> Ürünler stoktan düşülecek. Teslim etmek istediğinize emin misiniz?</span></div>
+      {% endif %}
+      <ul class="offer-sell-lines">
+        {% for line in sale_preview.lines %}
+        <li class="{% if line.has_shortage %}is-shortage{% endif %}">
+          <div><strong>{{ line.product_name }}</strong>{% if line.has_shortage %}<span class="badge badge-warning">Stok yetersiz</span>{% endif %}</div>
+          <span>{{ line.quantity }} adet · Stok: {{ line.physical_stock }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if sale_preview.shortages %}
+      <div class="form-group">
+        <label for="low-stock-reason">Stok gerekçesi *</label>
+        <input type="text" id="low-stock-reason" name="low_stock_reason" class="form-control" placeholder="Stok neden yetersiz?" required x-ref="sellReason">
+      </div>
+      {% endif %}
+      <div class="modal-actions">
+        <button type="button" class="btn" @click="showSellModal = false" x-ref="sellCancel">Vazgeç</button>
+        <button type="submit" class="btn btn-danger">{{ icon("check") }} Onayla</button>
+      </div>
+    </form>
+    {% endif %}
   </div>
 </div>
 
-{% if offer.note %}
-<section class="panel" style="margin-bottom: 16px;">
-  <div class="panel-header">
-    <div>
-      <h2>Teklif Notu</h2>
-      <p>Teklifle birlikte kaydedilen müşteri notu.</p>
+<div class="offer-detail-layout">
+<section class="offer-summary-card" aria-label="Teklif özeti">
+  <div class="offer-summary-top">
+    <div class="offer-total-block"><div class="offer-summary-label">Seçili toplam</div><div class="offer-total-value">{{ offer.selected_total | tr_money }} TL</div></div>
+    <div class="offer-price-options" aria-label="Teklif fiyatları">
+      <div class="offer-price-option {% if offer.payment_type == 'cash' %}is-selected{% endif %}"><span>Nakit · {{ offer.dealer_discount_cash_percent | tr_percent }}</span><strong>{{ offer.cash_total | tr_money }} TL</strong></div>
+      <div class="offer-price-option {% if offer.payment_type != 'cash' %}is-selected{% endif %}"><span>Kart · {{ offer.dealer_discount_percent | tr_percent }}</span><strong>{{ offer.card_total | tr_money }} TL</strong></div>
     </div>
   </div>
-  <div class="panel-body">
-    <p class="offer-note-text">{{ offer.note }}</p>
+  <div class="offer-summary-metrics">
+    <div><span>Toplam gelir</span><strong>{{ profit_summary.total_revenue | tr_money }} TL</strong></div>
+    <div><span>Maliyet</span><strong>{{ display_totals.cost_total | tr_money }} TL</strong></div>
+    <div><span>Kâr / zarar</span><strong class="{% if profit_summary.total_profit < 0 %}is-negative{% else %}is-positive{% endif %}">{{ profit_summary.total_profit | tr_money }} TL</strong></div>
+    <div><span>Marj</span><strong>{% if profit_summary.margin_percent is not none %}{{ profit_summary.margin_percent | tr_percent }}{% else %}—{% endif %}</strong></div>
+  </div>
+  <div class="offer-payment-chips">
+    <span class="offer-chip">{{ payment_labels.get(offer.payment_type, offer.payment_type) }}</span>
+    {% if offer.channel %}<span class="offer-chip">{{ channel_labels.get(offer.channel, offer.channel) }}</span>{% endif %}
+    {% if offer.bank_name_snapshot %}<span class="offer-chip">{{ offer.bank_name_snapshot }}</span>{% endif %}
+    {% if offer.installment_count %}<span class="offer-chip">{{ offer.installment_count }} taksit</span>{% endif %}
+    {% if offer.card_network %}<span class="offer-chip">{{ offer.card_network }}</span>{% endif %}
+    {% if offer.card_type %}<span class="offer-chip">{{ card_labels.get(offer.card_type, offer.card_type) }}</span>{% endif %}
   </div>
 </section>
-{% endif %}
-
-<div class="dashboard-grid" style="margin-bottom: 16px;">
-  <section class="panel">
-    <div class="panel-header">
-      <div>
-        <h2>Finansal Özet</h2>
-        <p>Satır toplamları ve manuel toplam farkı.</p>
-      </div>
+<section class="panel offer-lines-card">
+  <div class="panel-header">
+    <div>
+      <h2>Teklif Satırları</h2>
+      <p>{{ detail.items | length }} satır · Toplam Adet: {{ display_totals.total_quantity }} · ürün fiyatları ve seçilen ödeme.</p>
     </div>
-    <div class="panel-body">
-      <dl class="kv-list">
-        <div class="kv-row"><dt>Normal Toplam</dt><dd>{{ display_totals.regular_total | tr_money }} TL</dd></div>
-        {% if ns.has_oliz %}<div class="kv-row"><dt>Oliz Toplam</dt><dd>{{ display_totals.oliz_total | tr_money }} TL</dd></div>{% endif %}
-        <div class="kv-row"><dt>Şirket İndirimi</dt><dd>{{ display_totals.company_discount_total | tr_money }} TL</dd></div>
-        <div class="kv-row"><dt>Maliyet</dt><dd>{{ display_totals.cost_total | tr_money }} TL</dd></div>
-        <div class="kv-row"><dt>Nakit Toplam</dt><dd>{{ offer.cash_total | tr_money }} TL</dd></div>
-        <div class="kv-row"><dt>Kart Toplam</dt><dd>{{ offer.card_total | tr_money }} TL</dd></div>
-        {% if offer.cash_total_override is not none or offer.card_total_override is not none %}
-        <div class="kv-row"><dt>Manuel Toplam</dt><dd>Nakit: {% if offer.cash_total_override is not none %}{{ offer.cash_total_override | tr_money }} TL{% else %}—{% endif %} · Kart: {% if offer.card_total_override is not none %}{{ offer.card_total_override | tr_money }} TL{% else %}—{% endif %}</dd></div>
+  </div>
+  <div class="panel-body panel-body-flush">
+    <div class="table-container mobile-cards-container" style="margin-top: 0; border: 0; border-radius: 0;">
+      <table class="data-table mobile-cards offer-lines-table">
+        <thead>
+          <tr><th>Ürün</th><th>Adet</th><th>Normal</th><th>Nakit</th><th>Kart</th></tr>
+        </thead>
+        <tbody>
+          {% for item in detail.items %}
+          <tr>
+            <td data-label="Ürün">
+              {% if item.product_id %}
+              <strong><a href="/products/{{ item.product_id }}" title="Ürün detayını aç">{{ item.product_name_snapshot }}</a></strong>
+              {% else %}
+              <strong>{{ item.product_name_snapshot }}</strong>
+              {% endif %}
+              {% if item.campaign_snapshot and item.campaign_snapshot.get('is_gift') %}<span class="badge badge-success">Hediye</span>{% endif %}
+              {% if external_ids.get(item.product_id) %}<div class="muted small mono">ID: {{ external_ids.get(item.product_id) }}</div>{% endif %}
+            <div class="offer-line-context">
+              {% if item.campaign_name_snapshot %}<span>{{ item.campaign_name_snapshot }}</span>{% endif %}
+              {% if item.campaign_gift_present is not none %}<span>{% if item.campaign_gift_present %}Hediye var{% else %}Hediye yok{% endif %}</span>{% endif %}
+              {% if item.campaign_discount_amount is not none %}<span>İndirim: {{ item.campaign_discount_amount | tr_money }} TL</span>{% endif %}
+              {% if item.website_price_snapshot %}<span>Oliz {{ item.website_price_snapshot | tr_money }} TL</span>{% endif %}
+              {% if item.cash_floor_price_snapshot is not none %}<span>Nakit tabanı {{ item.cash_floor_price_snapshot | tr_money }} TL</span>{% endif %}
+              {% if item.card_floor_price_snapshot is not none and item.card_floor_price_snapshot != item.cash_floor_price_snapshot %}<span>Kart tabanı {{ item.card_floor_price_snapshot | tr_money }} TL</span>{% endif %}
+            </div>
+              {% if item.warning_text %}<div class="form-error">{{ item.warning_text }}</div>{% endif %}
+            </td>
+            <td class="mono" data-label="Adet">{{ item.quantity }}</td>
+          <td class="mono" data-label="Normal">{{ item.regular_price_snapshot | tr_money }} TL</td>
+          <td class="mono" data-label="Nakit"><strong class="{% if offer.payment_type == 'cash' %}offer-selected-price{% endif %}">{{ item.unit_price_cash | tr_money }} TL</strong></td>
+          <td class="mono" data-label="Kart"><strong class="{% if offer.payment_type == 'card' %}offer-selected-price{% endif %}">{{ item.unit_price_card | tr_money }} TL</strong></td>
+          </tr>
+          {% else %}
+        <tr><td colspan="5"><div class="table-empty"><strong>Teklif satırı yok</strong><p>Sepete ürün ekleyin.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+        {% if detail.items %}
+        <tfoot>
+          <tr class="offer-lines-total-row">
+            <th>Toplam</th>
+            <td class="mono" data-label="Adet">{{ display_totals.total_quantity }}</td>
+            <td class="mono" data-label="Normal">{{ display_totals.regular_total | tr_money }} TL</td>
+            <td class="mono" data-label="Nakit">{{ offer.cash_total | tr_money }} TL</td>
+            <td class="mono" data-label="Kart">{{ offer.card_total | tr_money }} TL</td>
+          </tr>
+        </tfoot>
         {% endif %}
-        {% if offer.extra_share_amount %}
-        <div class="kv-row"><dt>Ek Hakediş</dt><dd>{{ offer.extra_share_amount | tr_money }} TL{% if offer.extra_share_note %} <span class="muted small">· {{ offer.extra_share_note }}</span>{% endif %}</dd></div>
-        {% endif %}
-      </dl>
+      </table>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section class="panel">
-    <div class="panel-header">
-      <div>
-        <h2>Hızlı İşlemler</h2>
-        <p>Rezervasyon açma ve teslim.</p>
-      </div>
-    </div>
-    <div class="panel-body">
-      <form method="post" action="/offers/{{ offer.id }}/date" class="form-group" style="margin-bottom: 14px;">
-        <label for="offer-date">Teklif Tarihi</label>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          <input type="date" id="offer-date" name="offer_date" class="form-control" value="{{ offer.created_at | iso_date }}" data-date-picker required>
-          <button type="submit" class="btn btn-sm">Tarihi Güncelle</button>
-        </div>
-        <span class="form-hint">Yalnızca teklif tarihi değişir; fiyat ve maliyet snapshot'ları korunur.</span>
-      </form>
-      {% if offer.converted_reservation_id %}
-      <a class="btn btn-block" href="/reservations/{{ offer.converted_reservation_id }}">{{ icon("reservations") }} Rezervasyonu Gör</a>
-      {% endif %}
-      {% if offer.status not in ('lost', 'expired') %}
-      {% if not offer.converted_reservation_id %}
-      <form method="post" action="/offers/{{ offer.id }}/reserve" style="margin-bottom: 8px;">
-        <button class="btn btn-primary btn-block" type="submit">{{ icon("reservations") }} Rezervasyon Aç</button>
-      </form>
-      {% endif %}
-      <form method="post" action="/offers/{{ offer.id }}/sell">
-        <div class="form-group">
-          <label for="low-stock-reason">Stok yetersizse gerekçe (opsiyonel)</label>
-          <input type="text" id="low-stock-reason" name="low_stock_reason" class="form-control" placeholder="örn: Müşteri teslim aldı, stok sonra düzeltilecek">
-        </div>
-        <button class="btn btn-danger btn-block" type="submit">{{ icon("check") }} Teslim Et (Hızlı Sat)</button>
-      </form>
-      {% else %}
-      <p class="muted" style="margin: 0;">Bu teklif için hızlı işlem yok.</p>
-      {% endif %}
-    </div>
-  </section>
-</div>
 
-<section class="panel" style="margin-bottom: 16px;">
+<section class="panel offer-profit-card">
   <div class="panel-header">
     <div>
       <h2>Kâr / Komisyon Özeti</h2>
@@ -178,56 +218,55 @@
     </div>
   </div>
   <div class="panel-body">
-    {% if profit_summary.manual_adjustment %}
-    <p class="muted small">Manuel toplam farkı: <strong>{{ profit_summary.manual_adjustment | tr_money }} TL</strong></p>
-    {% endif %}
+    <div class="offer-profit-summary">
+      <div class="offer-profit-column">
+        <div class="offer-profit-row"><span>Toplam satış</span><strong>{{ profit_summary.total_sale_price | tr_money }} TL</strong></div>
+        <div class="offer-profit-row"><span>Komisyon · {% if profit_summary.commission_percent is not none %}{{ profit_summary.commission_percent | tr_percent }}{% else %}Değişken{% endif %}</span><strong>{{ profit_summary.total_commission_amount | tr_money }} TL</strong></div>
+        <div class="offer-profit-row"><span>Komisyon sonrası</span><strong>{{ profit_summary.total_net_after_commission | tr_money }} TL</strong></div>
+        <div class="offer-profit-row"><span>Kampanya hakedişi</span><strong>{{ profit_summary.total_campaign_share | tr_money }} TL</strong></div>
+        {% if ns.has_oliz %}<div class="offer-profit-row"><span>Oliz hakedişi</span><strong>{{ profit_summary.total_oliz_share | tr_money }} TL</strong></div>{% endif %}
+        {% if profit_summary.extra_share %}<div class="offer-profit-row"><span>Ek hakediş</span><strong>{{ profit_summary.extra_share | tr_money }} TL</strong></div>{% endif %}
+      </div>
+      <div class="offer-profit-column">
+        <div class="offer-profit-row"><span>Toplam gelir</span><strong>{{ profit_summary.total_revenue | tr_money }} TL</strong></div>
+        <div class="offer-profit-row"><span>Toplam maliyet</span><strong>{{ profit_summary.total_cost | tr_money }} TL</strong></div>
+        <div class="offer-profit-row offer-profit-emphasis"><span>Toplam kâr</span><strong>{{ profit_summary.total_profit | tr_money }} TL</strong></div>
+        <div class="offer-profit-row"><span>Marj</span><strong>{% if profit_summary.margin_percent is not none %}{{ profit_summary.margin_percent | tr_percent }}{% else %}—{% endif %}</strong></div>
+        {% if profit_summary.manual_adjustment %}<div class="offer-profit-row"><span>Manuel toplam farkı</span><strong>{{ profit_summary.manual_adjustment | tr_money }} TL</strong></div>{% endif %}
+      </div>
+    </div>
     {% if profit_summary.has_missing_cost %}
-    <div class="alert alert-warning" style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-      <span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span>
-      {% if offer.status == 'accepted' %}
-      <form method="post" action="/offers/{{ offer.id }}/refresh-costs">
-        <button type="submit" class="btn btn-sm btn-warning">Eksik Maliyeti Güncelle</button>
-      </form>
-      {% endif %}
-    </div>
+    <div class="offer-profit-warning"><span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span><form method="post" action="/offers/{{ offer.id }}/refresh-costs"><button type="submit" class="btn btn-sm btn-warning">Eksik Maliyeti Güncelle</button></form></div>
     {% endif %}
-    <div class="table-container mobile-cards-container profit-table-container">
-      <table class="data-table mobile-cards profit-table">
-        <thead>
-          <tr>
-            <th>Ürün</th><th>Adet</th><th>Satış Fiyatı</th><th>Taksit</th><th class="hide-mobile">Komisyon</th><th class="hide-mobile">Komisyon Sonrası</th><th class="hide-mobile">Kampanya Hakedişi</th>
-            {% if ns.has_oliz %}<th class="hide-mobile">Oliz Hakedişi</th>{% endif %}
-            <th>Toplam Gelir</th><th class="hide-mobile">Maliyet</th><th>Kâr / Zarar</th><th>Marj</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for line in profit_summary.lines %}
-          <tr>
-            <td data-label="Ürün">
-              {% if line.item.product_id %}
-              <a href="/products/{{ line.item.product_id }}" title="Ürün detayını aç">{{ line.item.product_name_snapshot }}</a>
-              {% else %}
-              {{ line.item.product_name_snapshot }}
-              {% endif %}
-            </td>
-            <td class="mono" data-label="Adet">{{ line.quantity }}</td>
-            <td class="mono" data-label="Satış Fiyatı">{{ line.sale_price | tr_money }} TL</td>
-            <td data-label="Taksit">{% if line.installment_count == 0 %}Nakit{% else %}{{ line.installment_count }}{% endif %}</td>
-            <td class="hide-mobile" data-label="Komisyon">{{ line.commission_percent | tr_percent }}</td>
-            <td class="hide-mobile mono" data-label="Komisyon Sonrası">{{ line.net_after_commission | tr_money }} TL</td>
-            <td class="hide-mobile mono" data-label="Kampanya Hakedişi">{{ line.campaign_share | tr_money }} TL</td>
-            {% if ns.has_oliz %}<td class="hide-mobile mono" data-label="Oliz Hakedişi">{{ line.oliz_share | tr_money }} TL</td>{% endif %}
-            <td class="mono" data-label="Toplam Gelir"><strong>{{ line.total_revenue | tr_money }} TL</strong></td>
-            <td class="hide-mobile mono" data-label="Maliyet">{% if line.cost is not none %}{{ line.cost | tr_money }} TL{% else %}<span class="muted">Eksik</span>{% endif %}</td>
-            <td class="mono" data-label="Kâr / Zarar">{% if line.profit is none %}—{% else %}<strong style="color: {% if line.profit < 0 %}var(--danger){% else %}var(--success){% endif %};">{{ line.profit | tr_money }} TL</strong>{% endif %}</td>
-            <td data-label="Marj">{% if line.margin_percent is not none %}{{ line.margin_percent | tr_percent }}{% else %}—{% endif %}</td>
-          </tr>
-          {% else %}
-          <tr><td colspan="{{ 12 if ns.has_oliz else 11 }}"><div class="table-empty"><strong>Kâr detayı yok</strong><p>Fiyat ve maliyet bilgisi olan satırlar burada görünür.</p></div></td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    <details class="offer-profit-details">
+      <summary>Satır bazında kâr ve komisyon ayrıntısı</summary>
+      <div class="offer-profit-lines">
+        {% for line in profit_summary.lines %}
+        <article class="offer-profit-line">
+          <header class="offer-profit-line-heading">
+            <div class="offer-profit-product">
+              {% if line.item.product_id %}<a href="/products/{{ line.item.product_id }}" title="Ürün detayını aç">{{ line.item.product_name_snapshot }}</a>{% else %}<strong>{{ line.item.product_name_snapshot }}</strong>{% endif %}
+              <span>{{ line.quantity }} adet · {% if line.installment_count == 0 %}Nakit{% else %}{{ line.installment_count }} taksit{% endif %}</span>
+            </div>
+            <div class="offer-profit-line-result">
+              <strong class="{% if line.profit is not none and line.profit < 0 %}is-negative{% elif line.profit is not none %}is-positive{% endif %}">{% if line.profit is not none %}{{ line.profit | tr_money }} TL{% else %}—{% endif %}</strong>
+              <span>{% if line.margin_percent is not none %}{{ line.margin_percent | tr_percent }} marj{% else %}Marj —{% endif %}</span>
+            </div>
+          </header>
+          <div class="offer-profit-line-metrics">
+            <div><span>Satış fiyatı</span><strong>{{ line.sale_price | tr_money }} TL</strong></div>
+            <div><span>Komisyon</span><strong>{{ line.commission_percent | tr_percent }}</strong></div>
+            <div><span>Komisyon sonrası</span><strong>{{ line.net_after_commission | tr_money }} TL</strong></div>
+            <div><span>Kampanya hakedişi</span><strong>{{ line.campaign_share | tr_money }} TL</strong></div>
+            {% if ns.has_oliz %}<div><span>Oliz hakedişi</span><strong>{{ line.oliz_share | tr_money }} TL</strong></div>{% endif %}
+            <div><span>Toplam gelir</span><strong>{{ line.total_revenue | tr_money }} TL</strong></div>
+            <div><span>Maliyet</span><strong>{% if line.cost is not none %}{{ line.cost | tr_money }} TL{% else %}Eksik{% endif %}</strong></div>
+          </div>
+        </article>
+        {% else %}
+        <div class="table-empty"><strong>Kâr detayı yok</strong><p>Fiyat ve maliyet bilgisi olan satırlar burada görünür.</p></div>
+        {% endfor %}
+      </div>
     {% if profit_summary.lines %}
     <div class="profit-total">
       <span>Toplam Satış: <strong>{{ profit_summary.total_sale_price | tr_money }} TL</strong></span>
@@ -242,86 +281,103 @@
       <span>Marj: <strong>{% if profit_summary.margin_percent is not none %}{{ profit_summary.margin_percent | tr_percent }}{% else %}—{% endif %}</strong></span>
     </div>
     {% endif %}
+    </details>
   </div>
 </section>
 
-<section class="panel" style="margin-bottom: 16px;">
+
+<aside class="offer-sidebar">
+  <section class="panel offer-info-card">
+    <div class="panel-header"><div><h2>Teklif bilgileri</h2><p>Müşteri ve fiyat koşulları</p></div></div>
+    <div class="panel-body">
+      <dl class="kv-list">
+        <div class="kv-row"><dt>Müşteri</dt><dd>{{ offer.customer_name or '—' }}</dd></div>
+        {% if offer.customer_phone %}<div class="kv-row"><dt>Telefon</dt><dd>{{ offer.customer_phone }}</dd></div>{% endif %}
+        <div class="kv-row"><dt>Ödeme</dt><dd>{{ payment_labels.get(offer.payment_type, offer.payment_type) }}</dd></div>
+        {% if offer.channel %}<div class="kv-row"><dt>Kanal</dt><dd>{{ channel_labels.get(offer.channel, offer.channel) }}{% if offer.bank_name_snapshot %} · {{ offer.bank_name_snapshot }}{% endif %}</dd></div>{% endif %}
+        <div class="kv-row"><dt>Kart İndirimi</dt><dd>{{ offer.dealer_discount_percent | tr_percent }}</dd></div>
+        <div class="kv-row"><dt>Nakit İndirimi</dt><dd>{{ offer.dealer_discount_cash_percent | tr_percent }}</dd></div>
+        <div class="kv-row"><dt>Komisyon</dt><dd>{% if offer.commission_percent_snapshot is not none %}{{ offer.commission_percent_snapshot | tr_percent }}{% else %}—{% endif %}</dd></div>
+        <div class="kv-row"><dt>Normal toplam</dt><dd>{{ display_totals.regular_total | tr_money }} TL</dd></div>
+        <div class="kv-row"><dt>Şirket indirimi</dt><dd>{{ display_totals.company_discount_total | tr_money }} TL</dd></div>
+      </dl>
+      <details class="offer-date-editor">
+        <summary><span>Teklif tarihi</span><strong>{{ offer.created_at | tr_date }}</strong><span class="offer-date-edit">Düzenle</span></summary>
+        <form method="post" action="/offers/{{ offer.id }}/date" class="offer-date-form">
+          <label for="offer-date">Yeni teklif tarihi</label>
+          <div class="offer-date-control"><input type="date" id="offer-date" name="offer_date" class="form-control" value="{{ offer.created_at | iso_date }}" data-date-picker required><button type="submit" class="btn btn-sm">Kaydet</button></div>
+          <span class="form-hint">Yalnızca tarih değişir; fiyat ve maliyet kayıtları korunur.</span>
+        </form>
+      </details>
+    </div>
+  </section>
+  {% if offer.note %}
+  <section class="panel offer-note-card">
   <div class="panel-header">
     <div>
-      <h2>Teklif Satırları</h2>
-      <p>{{ detail.items | length }} satır · ürün fiyatları ve seçilen ödeme.</p>
+      <h2>Teklif Notu</h2>
+      <p>Teklifle birlikte kaydedilen müşteri notu.</p>
     </div>
   </div>
-  <div class="panel-body panel-body-flush">
-    <div class="table-container mobile-cards-container" style="margin-top: 0; border: 0; border-radius: 0;">
-      <table class="data-table mobile-cards offer-lines-table">
-        <thead>
-          <tr>
-            <th>Ürün</th><th>Adet</th><th class="hide-mobile">Normal</th>{% if ns.has_oliz %}<th class="hide-mobile">Oliz</th>{% endif %}<th class="hide-mobile">Kampanya</th><th>Nakit Taban</th><th>Kart Taban</th><th>Nakit</th><th>Kart</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in detail.items %}
-          <tr>
-            <td data-label="Ürün">
-              {% if item.product_id %}
-              <strong><a href="/products/{{ item.product_id }}" title="Ürün detayını aç">{{ item.product_name_snapshot }}</a></strong>
-              {% else %}
-              <strong>{{ item.product_name_snapshot }}</strong>
-              {% endif %}
-              {% if item.campaign_snapshot and item.campaign_snapshot.get('is_gift') %}<span class="badge badge-success">Hediye</span>{% endif %}
-              {% if external_ids.get(item.product_id) %}<div class="muted small mono">ID: {{ external_ids.get(item.product_id) }}</div>{% endif %}
-              {% if item.warning_text %}<div class="form-error">{{ item.warning_text }}</div>{% endif %}
-            </td>
-            <td class="mono" data-label="Adet">{{ item.quantity }}</td>
-            <td class="hide-mobile mono" data-label="Normal">{{ item.regular_price_snapshot | tr_money }}</td>
-            {% if ns.has_oliz %}<td class="hide-mobile mono" data-label="Oliz">{{ item.website_price_snapshot | tr_money }}</td>{% endif %}
-            <td class="hide-mobile" data-label="Kampanya">{{ item.campaign_name_snapshot or '—' }}{% if item.campaign_gift_present is not none %}<div class="muted small">{% if item.campaign_gift_present %}Hediye var{% else %}Hediye yok{% endif %}</div>{% endif %}{% if item.campaign_discount_amount is not none %}<div class="muted small">İndirim: {{ item.campaign_discount_amount | tr_money }} TL</div>{% endif %}</td>
-            <td class="mono" data-label="Nakit Taban">{{ item.cash_floor_price_snapshot | tr_money }}</td>
-            <td class="mono" data-label="Kart Taban">{{ item.card_floor_price_snapshot | tr_money }}</td>
-            <td class="mono" data-label="Nakit"><strong>{{ item.unit_price_cash | tr_money }}</strong></td>
-            <td class="mono" data-label="Kart"><strong>{{ item.unit_price_card | tr_money }}</strong></td>
-          </tr>
-          {% else %}
-          <tr><td colspan="{{ 9 if ns.has_oliz else 8 }}"><div class="table-empty"><strong>Teklif satırı yok</strong><p>Sepete ürün ekleyin.</p></div></td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  <div class="panel-body">
+    <p class="offer-note-text">{{ offer.note }}</p>
+  </div>
+  </section>
+  {% endif %}
+
+  <div class="offer-sidebar-sections">
+<div class="dashboard-grid" style="margin-bottom: 16px;">
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Finansal Özet</h2>
+        <p>Satır toplamları ve manuel toplam farkı.</p>
+      </div>
     </div>
-    {% if detail.items %}
-    <div class="profit-total" style="padding: 12px 16px 16px; margin-top: 0;">
-      <span>Toplam Adet: <strong>{{ display_totals.total_quantity }}</strong></span>
-      <span>Normal Toplam: <strong>{{ display_totals.regular_total | tr_money }} TL</strong></span>
-      {% if ns.has_oliz %}<span>Oliz Toplam: <strong>{{ display_totals.oliz_total | tr_money }} TL</strong></span>{% endif %}
-      <span>Taban Toplam: <strong>{{ display_totals.base_total | tr_money }} TL</strong></span>
-      <span>Nakit Toplam: <strong>{{ offer.cash_total | tr_money }} TL</strong></span>
-      <span>Kart Toplam: <strong>{{ offer.card_total | tr_money }} TL</strong></span>
+    <div class="panel-body">
+      <dl class="kv-list">
+        <div class="kv-row"><dt>Normal Toplam</dt><dd>{{ display_totals.regular_total | tr_money }} TL</dd></div>
+        {% if ns.has_oliz %}<div class="kv-row"><dt>Oliz Toplam</dt><dd>{{ display_totals.oliz_total | tr_money }} TL</dd></div>{% endif %}
+        <div class="kv-row"><dt>Taban Toplam</dt><dd>{{ display_totals.base_total | tr_money }} TL</dd></div>
+        <div class="kv-row"><dt>Şirket İndirimi</dt><dd>{{ display_totals.company_discount_total | tr_money }} TL</dd></div>
+        <div class="kv-row"><dt>Maliyet</dt><dd>{{ display_totals.cost_total | tr_money }} TL</dd></div>
+        <div class="kv-row"><dt>Nakit Toplam</dt><dd>{{ offer.cash_total | tr_money }} TL</dd></div>
+        <div class="kv-row"><dt>Kart Toplam</dt><dd>{{ offer.card_total | tr_money }} TL</dd></div>
+        {% if offer.cash_total_override is not none or offer.card_total_override is not none %}
+        <div class="kv-row"><dt>Manuel Toplam</dt><dd>Nakit: {% if offer.cash_total_override is not none %}{{ offer.cash_total_override | tr_money }} TL{% else %}—{% endif %} · Kart: {% if offer.card_total_override is not none %}{{ offer.card_total_override | tr_money }} TL{% else %}—{% endif %}</dd></div>
+        {% endif %}
+        {% if offer.extra_share_amount %}
+        <div class="kv-row"><dt>Ek Hakediş</dt><dd>{{ offer.extra_share_amount | tr_money }} TL{% if offer.extra_share_note %} <span class="muted small">· {{ offer.extra_share_note }}</span>{% endif %}</dd></div>
+        {% endif %}
+      </dl>
     </div>
-    {% endif %}
+  </section>
+
+
+</div>
+
+  </div>
+</aside>
+<section class="panel offer-history-card">
+  <div class="offer-history-heading"><h2>Durum geçmişi</h2></div>
+  <div class="offer-history-list" aria-label="Teklif durum geçmişi">
+    {% for row in detail.history %}
+    <div class="offer-history-item">
+      <span class="offer-history-dot" aria-hidden="true"></span>
+      <span class="offer-history-copy">
+        {% if row.old_status %}<span class="muted small">{{ status_labels.get(row.old_status, row.old_status) }} → </span>{% endif %}
+        <strong>{{ status_labels.get(row.new_status, row.new_status) }}</strong>
+        {% if row.note %}<span class="muted"> · {{ row.note }}</span>{% endif %}
+        {% if row.changed_by_name %}<span class="muted small"> · {{ row.changed_by_name }}</span>{% endif %}
+      </span>
+      <time class="offer-history-time">{{ row.changed_at | tr_datetime }}</time>
+    </div>
+    {% else %}
+    <p class="offer-history-empty">Durum değişikliği bulunmuyor.</p>
+    {% endfor %}
   </div>
 </section>
 
-<section class="panel">
-  <div class="panel-header">
-    <div>
-      <h2>Durum Geçmişi</h2>
-      <p>Teklifin durum değişiklikleri.</p>
-    </div>
-  </div>
-  <div class="panel-body panel-body-flush">
-    <div class="table-container" data-table-scroll style="margin-top: 0; border: 0; border-radius: 0;">
-      <table class="data-table" style="min-width: 0;">
-        <thead><tr><th>Tarih</th><th>Eski</th><th>Yeni</th><th>Not</th><th>İşlemi yapan</th></tr></thead>
-        <tbody>
-          {% for row in detail.history %}
-          <tr><td>{{ row.changed_at | tr_datetime }}</td><td>{{ status_labels.get(row.old_status, row.old_status or '—') }}</td><td>{{ status_labels.get(row.new_status, row.new_status) }}</td><td>{{ row.note or '—' }}</td><td>{{ row.changed_by_name or '—' }}</td></tr>
-          {% else %}
-          <tr><td colspan="5"><div class="table-empty"><strong>Geçmiş yok</strong><p>Durum değiştiğinde burada görünür.</p></div></td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-</section>
-
+</div>
+</div>
 {% endblock %}

@@ -1822,7 +1822,7 @@ def refresh_offer_missing_costs(
     offer_id: uuid.UUID,
     actor: ActorContext | None = None,
 ) -> int:
-    """Fill only missing cost snapshots on an accepted offer.
+    """Fill only missing cost snapshots on an offer.
 
     Existing cost, price and stock data are never touched. If any missing line
     still has no product cost, the whole operation is rejected before writes.
@@ -1833,10 +1833,6 @@ def refresh_offer_missing_costs(
         offer = uow.offers.get_for_update(offer_id)
         if offer is None:
             raise NotFoundError("Teklif bulunamadı.")
-        if offer.status != OfferStatus.ACCEPTED.value:
-            raise ValidationError(
-                "Yalnızca kabul edilmiş tekliflerde maliyet güncellenebilir."
-            )
         items = list(uow.offers.get_items(offer_id))
         missing = [
             item for item in items if item.cost_price_snapshot is None
@@ -2128,6 +2124,125 @@ def reserve_offer(
         uow.offers.save(offer)
         uow.commit()
     return view.id
+
+
+@dataclass(frozen=True)
+class OfferSaleLinePreview:
+    product_name: str
+    quantity: int
+    physical_stock: int
+
+    @property
+    def has_shortage(self) -> bool:
+        return self.quantity > self.physical_stock
+
+
+@dataclass(frozen=True)
+class OfferSalePreview:
+    lines: tuple[OfferSaleLinePreview, ...]
+    shortages: tuple[OfferSaleLinePreview, ...]
+    blocked_reason: str | None
+
+
+def preview_offer_sale(uow: UnitOfWork, offer_id: uuid.UUID) -> OfferSalePreview:
+    """Show open quantities and physical stock before quickly selling an offer."""
+    with uow:
+        offer = uow.offers.get(offer_id)
+        if offer is None:
+            raise NotFoundError("Teklif bulunamadı.")
+        if offer.status in (OfferStatus.LOST.value, OfferStatus.EXPIRED.value):
+            return OfferSalePreview(
+                (),
+                (),
+                "Kaybedilmiş veya geçersiz teklif teslim edilemez.",
+            )
+
+        entries: list[tuple[uuid.UUID | None, str, int]] = []
+        if offer.converted_reservation_id is not None:
+            reservation_items = list(
+                uow.reservations.get_items(offer.converted_reservation_id)
+            )
+            open_entries = [
+                (
+                    item.product_id,
+                    item.product_name_snapshot,
+                    item.quantity
+                    - item.delivered_quantity
+                    - item.cancelled_quantity,
+                )
+                for item in reservation_items
+                if item.quantity
+                - item.delivered_quantity
+                - item.cancelled_quantity
+                > 0
+            ]
+            if not open_entries:
+                if reservation_items and all(
+                    item.delivered_quantity == item.quantity
+                    for item in reservation_items
+                ):
+                    return OfferSalePreview((), (), "Teklif zaten satılmış.")
+                return OfferSalePreview(
+                    (),
+                    (),
+                    "Teklifte teslim edilecek açık ürün bulunmuyor.",
+                )
+            entries = open_entries
+        else:
+            offer_items = list(uow.offers.get_items(offer_id))
+            if not offer_items:
+                return OfferSalePreview(
+                    (),
+                    (),
+                    "Teklifte teslim edilecek açık ürün bulunmuyor.",
+                )
+            entries = [
+                (item.product_id, item.product_name_snapshot, item.quantity)
+                for item in offer_items
+            ]
+
+        if any(product_id is None for product_id, _, _ in entries):
+            return OfferSalePreview(
+                (), (), "Ürün kaydı silinmiş; teslimat yapılamaz."
+            )
+
+        quantities: dict[uuid.UUID, tuple[str, int]] = {}
+        for product_id, product_name, quantity in entries:
+            assert product_id is not None
+            if product_id in quantities:
+                existing_name, existing_quantity = quantities[product_id]
+                quantities[product_id] = (
+                    existing_name,
+                    existing_quantity + quantity,
+                )
+            else:
+                quantities[product_id] = (product_name, quantity)
+
+        products = {
+            product.id: product
+            for product in uow.products.get_by_ids(list(quantities))
+        }
+        lines: list[OfferSaleLinePreview] = []
+        shortages: list[OfferSaleLinePreview] = []
+        for product_id, (product_name, quantity) in quantities.items():
+            product = products.get(product_id)
+            if product is None:
+                return OfferSalePreview(
+                    (), (), "Ürün kaydı silinmiş; teslimat yapılamaz."
+                )
+            line = OfferSaleLinePreview(
+                product_name=product_name,
+                quantity=quantity,
+                physical_stock=int(product.physical_stock),
+            )
+            lines.append(line)
+            if line.has_shortage:
+                shortages.append(line)
+        return OfferSalePreview(
+            lines=tuple(lines),
+            shortages=tuple(shortages),
+            blocked_reason=None,
+        )
 
 
 def sell_offer(

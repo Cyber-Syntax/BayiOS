@@ -264,7 +264,7 @@ def test_offer_detail_shows_inline_profit_summary(client: TestClient) -> None:
     detail = client.get(f"/offers/{match.group(1)}")
     assert detail.status_code == 200
     assert "Kâr / Komisyon Özeti" in detail.text
-    assert "Kâr / Zarar" in detail.text
+    assert "Kâr / zarar" in detail.text
     assert "Komisyon Sonrası" in detail.text
 
 

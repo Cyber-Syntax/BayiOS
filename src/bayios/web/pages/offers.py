@@ -35,6 +35,7 @@ from bayios.application.offers import (
     preview_offer_basket,
     preview_offer_comparison,
     preview_offer_line,
+    preview_offer_sale,
     refresh_offer_missing_costs,
     reserve_offer,
     sell_offer,
@@ -488,6 +489,7 @@ def offer_detail_page(
     if detail is None:
         raise HTTPException(status_code=404, detail="Teklif bulunamadı.")
     external_ids = _offer_external_ids(uow, detail)
+    sale_preview = preview_offer_sale(uow, offer_id)
     return templates.TemplateResponse(
         request,
         "offers/detail.html",
@@ -496,6 +498,7 @@ def offer_detail_page(
             "detail": detail,
             "profit_summary": build_offer_profit_summary(detail),
             "display_totals": _offer_display_totals(detail),
+            "sale_preview": sale_preview,
             "external_ids": external_ids,
             "status_labels": OFFER_STATUS_LABELS,
             "payment_labels": PAYMENT_TYPE_LABELS,
