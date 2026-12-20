@@ -273,7 +273,6 @@ def calculate_reference_price(
             target_amount=None,
             commission_percent=commission_percent,
             price=None,
-            warning="Hedef kâr tanımlı değil; referans fiyat hesaplanamadı.",
         )
     if target_value < ZERO:
         raise ValueError("Hedef kâr negatif olamaz.")
