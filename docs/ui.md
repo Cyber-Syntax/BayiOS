@@ -329,6 +329,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Ürün düzenleme modalında kategori, nakit/kart taban fiyatı, bayi notu, scraper ID ve fiziksel stok alanları bulunur; kategori ana verisi Ayarlar’dadır.
 - Ürün detayındaki “Düzenle” ve teklif detayından açılan ürün modalı aynı `products/_edit_modal.html` formunu kullanır. Form alanı, doğrulaması ve düzeni için tek kaynak bu ortak parçadır; değişiklik iki ekranda da otomatik görünmelidir. Teklif modalı şu an tek kullanım yeridir; diğer ekranlara eklenmesi bu kuralı değiştirmez.
 - Teklif içindeki ürün düzenleme modalında “Ürün Detayını Aç” bağlantısı ürün detayını yeni sekmede açar; teklif ve modal mevcut sekmede korunur.
+- Teklif kâr özetinde “Teklif Maliyetlerini Güncelle” eylemi her zaman bulunur ve değişmiş ürün maliyetlerini yalnızca kullanıcı seçtiğinde teklif snapshot'larına uygular. Eksik maliyet varsa bunun üzerinde ayrı “Eksik Maliyeti Güncelle” eylemi gösterilir.
 - Aktif kampanya satırında “Kampanyayı aç” eylemi indirim/hediye bilgi satırının sağındadır; mobilde “Aç” olarak kısalır.
 - “Fiyat ve stok” ile kampanya satırlarının üst/alt boşlukları aynı ritimdedir; iç içe kart yoktur.
 

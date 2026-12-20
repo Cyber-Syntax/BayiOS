@@ -854,6 +854,31 @@ def test_draft_offer_can_refresh_missing_cost(
     assert "Eksik Maliyeti Güncelle" not in page.text
 
 
+def test_offer_cost_sync_is_available_and_explicitly_updates_snapshot(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    product.cost_price = Decimal("800.00")
+    created = _post_offer(client, product.id)
+    offer_id = _offer_id_from_location(created.headers["location"])
+    saved = get_offer_detail(fake_uow, offer_id)
+    assert saved is not None
+    previous_cost = saved.items[0].cost_price_snapshot
+
+    product.cost_price = Decimal("900.00")
+    detail = client.get(f"/offers/{offer_id}")
+    assert "Teklif Maliyetlerini Güncelle" in detail.text
+    unchanged = get_offer_detail(fake_uow, offer_id)
+    assert unchanged is not None
+    assert unchanged.items[0].cost_price_snapshot == previous_cost
+
+    response = client.post(f"/offers/{offer_id}/sync-costs", follow_redirects=False)
+    assert response.status_code == 303
+    updated = get_offer_detail(fake_uow, offer_id)
+    assert updated is not None
+    assert updated.items[0].cost_price_snapshot == Decimal("900.00")
+
+
 def test_offer_detail_sell_modal_requires_reason_when_stock_short(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:

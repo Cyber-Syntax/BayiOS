@@ -4195,6 +4195,9 @@ table.data-table.product-preview-table tbody tr.preview-row-warning td {
 .offer-profit-emphasis { margin-top: 4px; padding-top: 9px; border-top: 1px solid var(--border-strong) !important; color: var(--ink); font-weight: 600; }
 .offer-profit-emphasis strong { font-size: 15px; font-weight: 700; }
 .offer-profit-warning { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--warning-border); border-radius: var(--radius); background: var(--warning-soft); color: #78350f; font-size: 12px; }
+.offer-cost-actions { display: grid; gap: 8px; margin-top: 12px; }
+.offer-cost-actions .offer-profit-warning { margin-top: 0; }
+.offer-cost-actions > form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .offer-profit-details { margin-top: 12px; border-top: 1px solid var(--border); }
 .offer-profit-details > summary { padding: 11px 0 0; color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; }
 .offer-profit-details > .table-container { margin-top: 10px; }

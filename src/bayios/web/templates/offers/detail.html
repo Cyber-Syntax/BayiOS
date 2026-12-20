@@ -20,6 +20,8 @@
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif tarihi güncellendi; fiyat ve maliyet kayıtları değişmedi.</span></div>
 {% elif msg == 'costs_updated' %}
 <div class="alert alert-success"><span><strong>Başarılı:</strong> {{ request.query_params.get('count', '0') }} eksik maliyet satırı güncellendi.</span></div>
+{% elif msg == 'costs_synced' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> {{ request.query_params.get('count', '0') }} teklif satırının maliyeti güncel ürün maliyetiyle eşitlendi.</span></div>
 {% elif msg and msg.startswith('error:') %}
 <div class="alert alert-danger"><span><strong>İşlem yapılamadı:</strong> {{ msg[6:] }}</span></div>
 {% endif %}
@@ -238,9 +240,12 @@
         {% if profit_summary.manual_adjustment %}<div class="offer-profit-row"><span>Manuel toplam farkı</span><strong>{{ profit_summary.manual_adjustment | tr_money }} TL</strong></div>{% endif %}
       </div>
     </div>
-    {% if profit_summary.has_missing_cost %}
-    <div class="offer-profit-warning"><span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span><form method="post" action="/offers/{{ offer.id }}/refresh-costs"><button type="submit" class="btn btn-sm btn-warning">Eksik Maliyeti Güncelle</button></form></div>
-    {% endif %}
+    <div class="offer-cost-actions">
+      {% if profit_summary.has_missing_cost %}
+      <div class="offer-profit-warning"><span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span><form method="post" action="/offers/{{ offer.id }}/refresh-costs"><button type="submit" class="btn btn-sm btn-warning">Eksik Maliyeti Güncelle</button></form></div>
+      {% endif %}
+      <form method="post" action="/offers/{{ offer.id }}/sync-costs"><button type="submit" class="btn btn-sm">Teklif Maliyetlerini Güncelle</button><span class="form-hint">Güncel ürün maliyetlerini teklife uygular; fiyat ve indirimleri değiştirmez.</span></form>
+    </div>
     <details class="offer-profit-details">
       <summary>Satır bazında kâr ve komisyon ayrıntısı</summary>
       <div class="offer-profit-lines">

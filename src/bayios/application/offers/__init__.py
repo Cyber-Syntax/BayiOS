@@ -1892,6 +1892,64 @@ def refresh_offer_missing_costs(
         return len(resolved)
 
 
+def sync_offer_costs(
+    uow: UnitOfWork,
+    offer_id: uuid.UUID,
+    actor: ActorContext | None = None,
+) -> int:
+    """Apply current product costs to an offer's cost snapshots on request."""
+    actor = actor or ActorContext()
+    now = datetime.now(UTC)
+    with uow:
+        offer = uow.offers.get_for_update(offer_id)
+        if offer is None:
+            raise NotFoundError("Teklif bulunamadı.")
+        items = list(uow.offers.get_items(offer_id))
+        product_ids = [
+            item.product_id for item in items if item.product_id is not None
+        ]
+        products = {
+            product.id: product
+            for product in uow.products.get_by_ids(product_ids)
+        }
+        changed: list[OfferItem] = []
+        for item in items:
+            product = products.get(item.product_id)
+            if (
+                product is not None
+                and product.cost_price is not None
+                and item.cost_price_snapshot != product.cost_price
+            ):
+                item.cost_price_snapshot = product.cost_price
+                changed.append(item)
+        if not changed:
+            raise ValidationError(
+                "Teklif maliyetleri güncel ürün maliyetleriyle aynı."
+            )
+        offer.cost_total = quantize_money(
+            sum(
+                (item.cost_price_snapshot or Decimal(0)) * item.quantity
+                for item in items
+            )
+        )
+        offer.updated_at = now
+        uow.offers.save(offer)
+        uow.offers.add_history(
+            OfferHistory(
+                id=uuid.uuid4(),
+                offer_id=offer.id,
+                old_status=offer.status,
+                new_status=offer.status,
+                note=f"Teklif maliyetleri güncellendi ({len(changed)} satır).",
+                changed_at=now,
+                changed_by_name=actor.worker_name,
+                changed_by_device=actor.device_name,
+            )
+        )
+        uow.commit()
+        return len(changed)
+
+
 def delete_offer(
     uow: UnitOfWork,
     offer_id: uuid.UUID,

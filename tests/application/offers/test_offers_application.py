@@ -29,6 +29,7 @@ from bayios.application.offers import (
     preview_offer_sale,
     refresh_offer_missing_costs,
     set_offer_status,
+    sync_offer_costs,
     update_offer,
     update_offer_date,
 )
@@ -220,6 +221,42 @@ def test_refresh_missing_cost_rejects_when_still_missing() -> None:
     assert detail is not None
     assert detail.items[0].cost_price_snapshot is None
     assert len(uow.offers.get_history(offer_id)) == before_history
+
+
+def test_sync_offer_costs_changes_snapshot_only_when_explicitly_requested() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        name="Maliyet Snapshot Test Ürünü",
+        name_normalized="maliyet snapshot test ürünü",
+        # Fictional values for this unit test, independent of database records.
+        regular_price=Decimal("1200.00"),
+        cost_price=Decimal("800.00"),
+        physical_stock=2,
+    )
+    uow.products.add(product)
+    offer_id = create_offer(
+        uow,
+        OfferInput(
+            customer_name="Snapshot Kontrolü",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(0),
+            items=(OfferItemInput(product.id, 1, unit_price_cash=Decimal("1000.00")),),
+        ),
+    )
+
+    product.cost_price = Decimal("900.00")
+    before = get_offer_detail(uow, offer_id)
+    assert before is not None
+    assert before.items[0].cost_price_snapshot == Decimal("800.00")
+
+    count = sync_offer_costs(uow, offer_id)
+
+    after = get_offer_detail(uow, offer_id)
+    assert count == 1
+    assert after is not None
+    assert after.items[0].cost_price_snapshot == Decimal("900.00")
 
 
 def test_update_offer_date_preserves_snapshots_and_writes_history() -> None:
