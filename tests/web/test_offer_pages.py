@@ -1316,3 +1316,25 @@ def test_offer_detail_product_names_link_to_product_page(
     assert detail.status_code == 200
     assert f'href="/products/{product.id}"' in detail.text
     assert "Ürün detayını aç" in detail.text
+
+
+def test_offer_detail_shows_product_updated_message(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    offer_id = create_offer(
+        fake_uow,
+        OfferInput(
+            customer_name="Ürün Güncelleme Mesajı",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+        ),
+    )
+
+    response = client.get(f"/offers/{offer_id}?msg=product_updated")
+
+    assert response.status_code == 200
+    assert "Ürün bilgileri güncellendi" in response.text
+    assert "fiyat ve maliyet snapshot'ları değişmedi" in response.text

@@ -258,6 +258,22 @@ def _detail_url(product_id: uuid.UUID, return_to: str | None) -> str:
     return f"{LIST_PATH}/{product_id}?{urlencode({'return_to': target})}"
 
 
+def _product_edit_return_url(product_id: uuid.UUID, return_to: str | None) -> str:
+    """Keep the offer page as the return target for its shared edit modal."""
+    if return_to:
+        parsed = urlsplit(return_to)
+        if not parsed.scheme and not parsed.netloc and not parsed.fragment:
+            parts = parsed.path.strip("/").split("/")
+            if len(parts) == 2 and parts[0] == "offers":
+                try:
+                    offer_id = uuid.UUID(parts[1])
+                except ValueError:
+                    pass
+                else:
+                    return f"/offers/{offer_id}"
+    return _detail_url(product_id, return_to)
+
+
 def _error_redirect(url: str, message: str) -> RedirectResponse:
     return RedirectResponse(url=_with_msg(url, f"error:{message}"), status_code=303)
 
@@ -556,7 +572,7 @@ def update_product_route(
     expected_updated_at: Annotated[str | None, Form()] = None,
     expected_dealer_pricing_updated_at: Annotated[str | None, Form()] = None,
 ) -> Response:
-    detail_url = _detail_url(product_id, return_to)
+    detail_url = _product_edit_return_url(product_id, return_to)
     try:
         if expected_updated_at is None or expected_dealer_pricing_updated_at is None:
             raise ConflictError(
@@ -756,5 +772,32 @@ def product_detail(
             ),
             "dealer_pricing": get_dealer_pricing(uow, product_id),
             "return_to": _sanitize_return_to(return_to) or LIST_PATH,
+        },
+    )
+
+
+@router.get("/{product_id}/offer-modal", response_class=HTMLResponse)
+def offer_product_modal(
+    request: Request,
+    product_id: uuid.UUID,
+    uow: UnitOfWorkDep,
+    offer_id: uuid.UUID,
+) -> HTMLResponse:
+    detail = get_product_detail(
+        uow,
+        product_id,
+        open_reservations=get_open_reservation_totals(uow, [product_id]),
+    )
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Ürün bulunamadı")
+    categories = list_categories(uow)
+    return templates.TemplateResponse(
+        request,
+        "products/_offer_modal.html",
+        {
+            "product": detail.product,
+            "categories": categories,
+            "dealer_pricing": get_dealer_pricing(uow, product_id),
+            "offer_id": offer_id,
         },
     )

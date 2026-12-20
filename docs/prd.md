@@ -481,6 +481,9 @@ Açık rezervasyonda yer alan ürünlerin silinmesi engellenir ve kullanıcıya 
 
 **FR-PROD-38 (P0) — Ürün Hızlı Filtreleri:** Ürünler listesinde son fiyat değişimine göre (son 7 gün, son 30 gün veya en son değişenler) ve fiziksel stok durumuna göre (stokta, stok yok, negatif) hızlı filtre uygulanabilmelidir. "Son Fiyat Değişimi" sütun başlığı sıralamayı değiştirebilmelidir. Filtreler arama, kategori, durum, sayfalama ve HTMX aramasıyla birlikte korunmalıdır.
 
+**FR-PROD-40 (P0) — Tek Ürün Düzenleme Modalı:** Ürün detayındaki “Düzenle” eylemi ve bağlam içinden (şu an teklif detayı) açılan ürün modalı aynı ortak form şablonunu kullanmalıdır. Alan veya etkileşim güncellemeleri ortak formda yapılır ve tüm kullanımlara yansır. Modal ürün adı, normal/Oliz/alış fiyatları, kategori, scraper ID, nakit/kart bayi taban fiyatları, bayi notu ve fiziksel stok alanlarını kapsar. Bağlam içinden kaydetme kullanıcıyı aynı bağlam ekranına döndürür.
+
+
 **FR-PROD-39 (P0) — Toplu İşlem Çubuğu Düzeni:** Toplu işlemlerde kategori seçimi ve "Kategori Ata" aynı grupta; arşivleme ve arşivden çıkarma aynı grupta; kalıcı silme ayrı tehlike grubunda yer almalıdır. Mobil ve masaüstünde aynı mantıksal sıra korunmalı; büyük ekranda eylemler aşağı kaymamalı, kategori alanı ve butonu yan yana kalmalıdır. Arşivden çıkarma yalnız arşivli seçim veya "Arşivdekiler" görünümünde sunulmalıdır.
 
 **Önerilen örnek CSV şeması ve gerçek bayi formatı (`arcelik-06-09-2026.csv`):**
@@ -639,6 +642,8 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 **FR-OFFER-05 (P0):** Seçilen kapsamın komisyonu ve hesaplanan referans minimum fiyat teklif ekranında gösterilmelidir; oranın bankaya özel mi genel mi olduğu belirtilmelidir.
 
 **FR-OFFER-06 (P0):** Teklif oluşturulduğu andaki ürün fiyatı, bayi fiyatı, kampanya açıklaması, komisyon oranı ve teklif satırları snapshot olarak saklanmalıdır. Sonradan ürün fiyatı değişince eski teklif değişmemelidir.
+
+**FR-OFFER-29 (P0) — Teklifte Bağlamı Korumalı Ürün Düzenleme:** Teklif satırındaki ürün adına basıldığında ortak ürün düzenleme modalı teklif ekranı üzerinde açılır; bütün ürün düzenleme alanları bulunur. Kaydetme aynı teklife döner. Ürün güncellemesi teklif satırlarının var olan maliyet snapshot'ını değiştirmez; eksik maliyet snapshot'ları teklif ekranındaki “Eksik Maliyeti Güncelle” eylemiyle ayrıca alınır.
 
 **FR-OFFER-07 (P0):** Teklif kaydedilmeli ve teklif listesinde daha sonra tekrar bulunabilmelidir.
 

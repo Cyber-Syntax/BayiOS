@@ -563,6 +563,30 @@ def test_get_product_detail(client: TestClient, fake_uow: FakeUnitOfWork) -> Non
     assert "Stok Hareket Geçmişi" in response.text
 
 
+def test_offer_product_modal_uses_full_shared_product_edit_form(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    offer_id = uuid.uuid4()
+    modal = client.get(f"/products/{product.id}/offer-modal?offer_id={offer_id}")
+    assert modal.status_code == 200
+    assert product.name in modal.text
+    for field in (
+        "regular_price",
+        "website_discounted_price",
+        "cost_price",
+        "physical_stock",
+        "cash_floor_price",
+        "card_floor_price",
+        "category_id",
+        "external_id",
+    ):
+        assert f'name="{field}"' in modal.text
+    assert f'value="/offers/{offer_id}"' in modal.text
+    assert f'href="/products/{product.id}" target="_blank"' in modal.text
+    assert "Ürün Detayını Aç" in modal.text
+
+
 def test_product_detail_shows_oliz_discount_amount(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:
@@ -1649,6 +1673,30 @@ def test_update_product_route_records_history(client: TestClient, fake_uow: Fake
     assert prod.website_discounted_price is None
     assert prod.cost_price == Decimal(30000)
     assert len(fake_uow.products.get_price_history(prod.id)) == 3
+
+
+def test_shared_product_edit_form_returns_to_offer_context(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    offer_id = uuid.uuid4()
+    response = client.post(
+        f"/products/{product.id}/edit",
+        data={
+            "return_to": f"/offers/{offer_id}",
+            "expected_updated_at": product.updated_at.isoformat(),
+            "expected_dealer_pricing_updated_at": "none",
+            "name": product.name,
+            "regular_price": str(product.regular_price or ""),
+            "website_discounted_price": str(product.website_discounted_price or ""),
+            "cost_price": str(product.cost_price or ""),
+            "physical_stock": str(product.physical_stock),
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == f"/offers/{offer_id}?msg=product_updated"
 
 
 def test_commit_with_all_skipped_shows_accurate_message(client: TestClient) -> None:

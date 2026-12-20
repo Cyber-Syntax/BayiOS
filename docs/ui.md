@@ -327,6 +327,8 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Modallar: düzenleme mobilde tam ekrana yakın; stok ve bayi fiyatı aynı düzenleme formunun bölümleridir. Formlar tek sütun; gövde kayar; alt eylemler yan yana ve görünür kalır. İki aşamalı silme korunur.
 - Düzenleme modalı masaüstünde 560px genişliktedir ve dört bölüm başlığı taşır: “Ürün” (ad, scraper ID, kategori), “Fiyatlar” (normal, Oliz, alış), “Bayi Fiyatı” (nakit/kart taban, bayi notu), “Stok” (fiziksel stok). Gövde kayarken Vazgeç/Kaydet çubuğu modalın alt kenarına sabitlenir; içerik çubuğun altında görünmez.
 - Ürün düzenleme modalında kategori, nakit/kart taban fiyatı, bayi notu, scraper ID ve fiziksel stok alanları bulunur; kategori ana verisi Ayarlar’dadır.
+- Ürün detayındaki “Düzenle” ve teklif detayından açılan ürün modalı aynı `products/_edit_modal.html` formunu kullanır. Form alanı, doğrulaması ve düzeni için tek kaynak bu ortak parçadır; değişiklik iki ekranda da otomatik görünmelidir. Teklif modalı şu an tek kullanım yeridir; diğer ekranlara eklenmesi bu kuralı değiştirmez.
+- Teklif içindeki ürün düzenleme modalında “Ürün Detayını Aç” bağlantısı ürün detayını yeni sekmede açar; teklif ve modal mevcut sekmede korunur.
 - Aktif kampanya satırında “Kampanyayı aç” eylemi indirim/hediye bilgi satırının sağındadır; mobilde “Aç” olarak kısalır.
 - “Fiyat ve stok” ile kampanya satırlarının üst/alt boşlukları aynı ritimdedir; iç içe kart yoktur.
 

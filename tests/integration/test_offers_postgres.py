@@ -265,7 +265,7 @@ def test_selling_and_deleting_offer_preserves_stock_and_reservation_history(
         check.close()
 
 
-def test_saved_offer_keeps_product_price_snapshots_after_product_edit(
+def test_saved_offer_keeps_product_price_and_cost_snapshots_after_product_edit(
     session_factory: sessionmaker[Session],
 ) -> None:
     product = Product(
@@ -273,6 +273,8 @@ def test_saved_offer_keeps_product_price_snapshots_after_product_edit(
         name_normalized="snapshot test product",
         regular_price=Decimal("1300.00"),
         website_discounted_price=Decimal("1200.00"),
+        # Fictional test values, independent of database-derived data.
+        cost_price=Decimal("900.00"),
         physical_stock=4,
     )
     with session_factory() as session:
@@ -304,6 +306,7 @@ def test_saved_offer_keeps_product_price_snapshots_after_product_edit(
         name="Snapshot Test Product Updated",
         regular_price=Decimal("2300.00"),
         website_discounted_price=Decimal("2100.00"),
+        cost_price=Decimal("1000.00"),
     )
 
     detail = get_offer_detail(SqlAlchemyUnitOfWork(session_factory), offer_id)
@@ -312,6 +315,7 @@ def test_saved_offer_keeps_product_price_snapshots_after_product_edit(
     assert detail.items[0].product_name_snapshot == "Snapshot Test Product"
     assert detail.items[0].regular_price_snapshot == Decimal("1300.00")
     assert detail.items[0].website_price_snapshot == Decimal("1200.00")
+    assert detail.items[0].cost_price_snapshot == Decimal("900.00")
     assert detail.items[0].unit_price_cash == Decimal("1100.00")
 
     settings = ApplicationSettings(database_url=TEST_DATABASE_URL)
