@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -323,6 +324,8 @@ def test_offer_detail_quick_reserve_and_sell_buttons(
     detail = client.get(f"/offers/{offer_id}")
     assert "Rezervasyon Aç" in detail.text
     assert "Teslim Et (Hızlı Sat)" in detail.text
+    assert "Stok yeterli" in detail.text
+    assert 'id="low-stock-reason"' not in detail.text
 
     reserved = client.post(
         f"/offers/{offer_id}/reserve", follow_redirects=False
@@ -825,6 +828,67 @@ def test_accepted_offer_can_refresh_missing_cost(
     )
     repeated_page = client.get(repeated.headers["location"])
     assert "maliyeti eksik satır yok" in repeated_page.text
+
+
+def test_draft_offer_can_refresh_missing_cost(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    product.cost_price = None
+    created = _post_offer(client, product.id)
+    assert created.status_code == 303
+    offer_id = _offer_id_from_location(created.headers["location"])
+
+    detail = client.get(f"/offers/{offer_id}")
+    assert detail.status_code == 200
+    assert "Taslak" in detail.text
+    assert "Eksik Maliyeti Güncelle" in detail.text
+
+    product.cost_price = Decimal("30000.00")
+    response = client.post(
+        f"/offers/{offer_id}/refresh-costs", follow_redirects=False
+    )
+    assert response.status_code == 303
+    page = client.get(response.headers["location"])
+    assert "1 eksik maliyet satırı güncellendi." in page.text
+    assert "Eksik Maliyeti Güncelle" not in page.text
+
+
+def test_offer_detail_sell_modal_requires_reason_when_stock_short(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    product.physical_stock = 0
+    created = _post_offer(client, product.id)
+    assert created.status_code == 303
+    offer_id = _offer_id_from_location(created.headers["location"])
+
+    detail = client.get(f"/offers/{offer_id}")
+    assert detail.status_code == 200
+    assert 'class="modal-box offer-sell-modal"' in detail.text
+    assert "Stok yetersiz" in detail.text
+    assert "Stok gerekçesi *" in detail.text
+    assert 'id="low-stock-reason"' in detail.text
+    assert re.search(
+        r'<input[^>]*id="low-stock-reason"[^>]*\brequired\b', detail.text
+    )
+
+    blocked = client.post(
+        f"/offers/{offer_id}/sell",
+        data={"low_stock_reason": ""},
+        follow_redirects=False,
+    )
+    assert blocked.status_code == 303
+    blocked_page = client.get(blocked.headers["location"])
+    assert "gerekçe girilmelidir" in blocked_page.text
+
+    sold = client.post(
+        f"/offers/{offer_id}/sell",
+        data={"low_stock_reason": "Sayım hatası"},
+        follow_redirects=False,
+    )
+    assert sold.status_code == 303
+    assert "msg=sold" in sold.headers["location"]
 
 
 def test_offer_date_can_be_changed_without_touching_line_snapshots(

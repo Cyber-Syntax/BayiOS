@@ -26,6 +26,7 @@ from bayios.application.offers import (
     preview_offer_basket,
     preview_offer_comparison,
     preview_offer_line,
+    preview_offer_sale,
     refresh_offer_missing_costs,
     set_offer_status,
     update_offer,
@@ -890,6 +891,25 @@ def test_sell_offer_requires_reason_when_stock_is_insufficient() -> None:
     assert product.physical_stock == -1
     lines = uow.reservations.get_items(reservation_id)
     assert lines[0].delivered_quantity == 2
+
+
+def test_preview_offer_sale_reports_shortage_and_uses_open_quantities() -> None:
+    uow, product, offer_id = _quick_offer_fixture(stock=1, quantity=2)
+
+    preview = preview_offer_sale(uow, offer_id)
+
+    assert preview.blocked_reason is None
+    assert len(preview.lines) == 1
+    assert preview.lines[0].product_name == product.name
+    assert preview.lines[0].quantity == 2
+    assert preview.lines[0].physical_stock == 1
+    assert preview.shortages == (preview.lines[0],)
+
+    product.physical_stock = 5
+    preview = preview_offer_sale(uow, offer_id)
+
+    assert preview.shortages == ()
+    assert preview.lines[0].physical_stock == 5
 
 
 def _campaign_fixture(regular: Decimal, oliz: Decimal, percent: Decimal):

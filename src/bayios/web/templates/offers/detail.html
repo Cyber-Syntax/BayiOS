@@ -25,7 +25,7 @@
 {% set ns = namespace(has_oliz=false) %}
 {% for item in detail.items %}{% if item.website_price_snapshot %}{% set ns.has_oliz = true %}{% endif %}{% endfor %}
 
-<div class="offer-detail-page">
+<div class="offer-detail-page" x-data="{ showSellModal: false }" @keydown.escape.window="showSellModal = false">
 <div class="page-header">
   <div class="page-heading">
     <a class="breadcrumb" href="{{ return_to }}">{{ icon("arrow-left", "icon icon-sm") }} Teklifler</a>
@@ -64,7 +64,7 @@
         </form>
         {% endif %}
         {% if offer.status not in ('lost', 'expired') %}
-        <button class="offer-menu-action" type="button" x-on:click="$dispatch('offer-sell'); $el.closest('details.menu').open = false">{{ icon("check") }} Teslim Et (Hızlı Sat)</button>
+        <button class="offer-menu-action" type="button" x-on:click="showSellModal = true; $el.closest('details.menu').open = false; requestAnimationFrame(() => requestAnimationFrame(() => ($refs.sellReason || $refs.sellCancel)?.focus()))">{{ icon("check") }} Teslim Et (Hızlı Sat)</button>
         {% endif %}
         {% if offer.status in ('draft', 'presented') %}<hr>{% endif %}
         {% if offer.status in ('draft', 'presented') %}
@@ -82,19 +82,49 @@
   </div>
 </div>
 
-<section class="offer-sell-inline" x-data="{ open: false }" x-on:offer-sell.window="open = true; requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('low-stock-reason')?.focus()))" x-show="open" x-cloak aria-label="Hızlı teslim onayı">
-  <form method="post" action="/offers/{{ offer.id }}/sell" class="offer-sell-form">
-    <div class="offer-sell-inline-heading"><strong>Teslim et (hızlı sat)</strong><span>Bu işlem stok hareketi oluşturur.</span></div>
-    <div class="offer-sell-inline-controls">
-      <div class="form-group">
-        <label for="low-stock-reason">Stok yetersizse gerekçe (opsiyonel)</label>
-        <input type="text" id="low-stock-reason" name="low_stock_reason" class="form-control" placeholder="Stok yetersizse gerekçe (opsiyonel)" x-ref="reason">
+<div x-show="showSellModal" class="modal-backdrop" x-cloak @click.self="showSellModal = false">
+  <div class="modal-box offer-sell-modal" role="dialog" aria-modal="true" aria-labelledby="sell-offer-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="sell-offer-title">Teslim Et (Hızlı Sat)</h2>
+        <p>Teklif teslim edilecek ve ürünler fiziksel stoktan düşülecek.</p>
       </div>
-      <button class="btn btn-danger" type="submit">{{ icon("check") }} Onayla</button>
-      <button class="btn" type="button" x-on:click="open = false">Vazgeç</button>
+      <button type="button" class="modal-close" @click="showSellModal = false" aria-label="Kapat">{{ icon("close") }}</button>
     </div>
-  </form>
-</section>
+    {% if sale_preview.blocked_reason %}
+    <div class="alert alert-warning"><span>{{ sale_preview.blocked_reason }}</span></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" @click="showSellModal = false" x-ref="sellCancel">Kapat</button>
+    </div>
+    {% else %}
+    <form method="post" action="/offers/{{ offer.id }}/sell">
+      {% if sale_preview.shortages %}
+      <div class="alert alert-warning"><span><strong>Stok yetersiz:</strong> Bazı ürünlerde fiziksel stok talep edilen miktarı karşılamıyor. Teslim için stok gerekçesi girilmelidir.</span></div>
+      {% else %}
+      <div class="alert alert-info"><span><strong>Stok yeterli.</strong> Ürünler stoktan düşülecek. Teslim etmek istediğinize emin misiniz?</span></div>
+      {% endif %}
+      <ul class="offer-sell-lines">
+        {% for line in sale_preview.lines %}
+        <li class="{% if line.has_shortage %}is-shortage{% endif %}">
+          <div><strong>{{ line.product_name }}</strong>{% if line.has_shortage %}<span class="badge badge-warning">Stok yetersiz</span>{% endif %}</div>
+          <span>{{ line.quantity }} adet · Stok: {{ line.physical_stock }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if sale_preview.shortages %}
+      <div class="form-group">
+        <label for="low-stock-reason">Stok gerekçesi *</label>
+        <input type="text" id="low-stock-reason" name="low_stock_reason" class="form-control" placeholder="Stok neden yetersiz?" required x-ref="sellReason">
+      </div>
+      {% endif %}
+      <div class="modal-actions">
+        <button type="button" class="btn" @click="showSellModal = false" x-ref="sellCancel">Vazgeç</button>
+        <button type="submit" class="btn btn-danger">{{ icon("check") }} Onayla</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</div>
 
 <div class="offer-detail-layout">
 <section class="offer-summary-card" aria-label="Teklif özeti">
@@ -206,7 +236,7 @@
       </div>
     </div>
     {% if profit_summary.has_missing_cost %}
-    <div class="offer-profit-warning"><span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span>{% if offer.status == 'accepted' %}<form method="post" action="/offers/{{ offer.id }}/refresh-costs"><button type="submit" class="btn btn-sm btn-warning">Eksik Maliyeti Güncelle</button></form>{% endif %}</div>
+    <div class="offer-profit-warning"><span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span><form method="post" action="/offers/{{ offer.id }}/refresh-costs"><button type="submit" class="btn btn-sm btn-warning">Eksik Maliyeti Güncelle</button></form></div>
     {% endif %}
     <details class="offer-profit-details">
       <summary>Satır bazında kâr ve komisyon ayrıntısı</summary>

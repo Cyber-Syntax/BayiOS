@@ -363,7 +363,9 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Satır: ürün, miktar, kampanya, hediye, normal/Oliz/kampanya fiyatı, maliyet, nakit/kart birim fiyatı.
 - Teklif düzenleyicide Vazgeç / Teklif Oluştur veya Kaydet eylemleri ekran altındaki yapışkan çubukta kalır; telefonda nakit/kart toplamı da çubukta gösterilir.
 - Sepet satırında adet için kompakt artır/azalt kontrolü, silme için küçük ve erişilebilir × eylemi bulunur. × kontrolünün dokunma/odak davranışı korunur.
-- Detay: toplamlar, kâr/komisyon kartı, durum geçmişi, A5, rezervasyon/teslim eylemleri, silme (iki onay). Mobilde kâr/komisyon ve teklif satırları tablo değil karttır; yatay kaydırma yoktur.
+- Detay: toplamlar, kâr/komisyon kartı, durum geçmişi, A5, rezervasyon/teslim eylemleri, silme (iki onay). Mobilde kâr/komisyon ve teklif satırları tablo değil karttır. Teklif satırları masaüstünde de yatay kaydırmaz; tüm kolonlar kapsayıcıya sığar.
+- Teklif detayında maliyeti eksik satır varsa **Eksik Maliyeti Güncelle** her durumda görünür; tüm satırların maliyeti doluysa görünmez.
+- **Teslim Et (Hızlı Sat)** bir modal açar: stok yeterliyse onay ister; stok yetersizse eksik ürünleri ve mevcut stoğu gösterip zorunlu stok gerekçesi ister.
 - Teklif satırlarındaki ürün adları, ürün kaydı hâlâ mevcutsa ürün detayına bağlantıdır; silinmiş ürün adı düz metin kalır.
 - Telefonda “fiyat verme” odaklı akış; iç kâr/komisyon ilk ekranda değil, kapalı “İç bilgiler” bölümünde.
 

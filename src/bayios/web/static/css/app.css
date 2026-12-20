@@ -4090,15 +4090,16 @@ table.data-table.product-preview-table tbody tr.preview-row-warning td {
 .offer-sidebar-sections .dashboard-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 !important; }
 .offer-sidebar-sections .panel { min-width: 0; }
 .offer-sidebar-sections .panel-header { padding-bottom: 8px; }
-.offer-sell-form { padding: 12px; border: 1px solid var(--danger-border); border-radius: var(--radius); background: var(--danger-soft); }
 .offer-menu-action { display: flex !important; align-items: center; gap: 8px; }
 .offer-menu-action .icon { width: 16px; height: 16px; color: var(--muted); }
-.offer-sell-inline { margin: 10px 0 0; }
-.offer-sell-inline-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 10px; }
-.offer-sell-inline-heading strong { font-size: 13px; font-weight: 600; }
-.offer-sell-inline-heading span { color: var(--muted); font-size: 12px; }
-.offer-sell-inline-controls { display: flex; align-items: flex-end; gap: 8px; }
-.offer-sell-inline-controls .form-group { flex: 1 1 auto; min-width: 180px; margin: 0; }
+.offer-sell-modal .alert { margin-bottom: 12px; }
+.offer-sell-lines { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
+.offer-sell-lines li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); font-size: 12px; }
+.offer-sell-lines li.is-shortage { border-color: var(--warning-border); background: var(--warning-soft); }
+.offer-sell-lines li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.offer-sell-lines li strong { font-weight: 600; overflow-wrap: anywhere; }
+.offer-sell-lines li > span { flex: none; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.offer-sell-lines .badge { font-size: 10px; }
 .offer-date-editor { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .offer-date-editor > summary { display: flex; align-items: center; gap: 8px; min-height: 36px; list-style: none; cursor: pointer; }
 .offer-date-editor > summary::-webkit-details-marker { display: none; }
@@ -4301,9 +4302,8 @@ table.data-table.product-preview-table tbody tr.preview-row-warning td {
   .offer-summary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .offer-profit-summary { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .offer-profit-line-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 10px; }
-  .offer-sell-inline-controls { align-items: stretch; flex-direction: column; }
-  .offer-sell-inline-controls .form-group { min-width: 0; }
-  .offer-sell-inline-controls .btn { width: 100%; }
+  .offer-sell-lines li { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .offer-sell-lines li > span { white-space: normal; }
   .offer-history-item { align-items: flex-start; flex-wrap: wrap; }
   .offer-history-time { margin-left: 16px; }
   .offer-detail-page .panel-header,
@@ -4348,4 +4348,15 @@ table.data-table.product-preview-table tbody tr.preview-row-warning td {
     min-width: 44px;
     min-height: 44px;
   }
+  .offer-sell-modal .modal-close { width: 44px; height: 44px; }
+}
+
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .offer-detail-layout .offer-lines-table td:first-child { min-width: 150px; }
+  .offer-detail-layout .offer-lines-table th,
+  .offer-detail-layout .offer-lines-table td { padding-left: 10px; padding-right: 10px; }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .offer-detail-layout { grid-template-columns: minmax(0, 1fr) minmax(250px, 270px); }
 }
