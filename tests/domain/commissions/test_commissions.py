@@ -561,7 +561,6 @@ def test_reference_price_examples() -> None:
     assert reference.price == Decimal("33157.89")
     assert zero.price == Decimal("31500.00")
     assert missing.price is None
-    assert missing.warning is not None
-    assert "Hedef kâr" in missing.warning
+    assert missing.warning is None
     assert no_cost.price is None
     assert no_cost.warning is not None

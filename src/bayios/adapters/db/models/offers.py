@@ -240,6 +240,8 @@ class OfferItem(Base):
     campaign_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     campaign_gift_present: Mapped[bool | None] = mapped_column(sa.Boolean)
     base_price_used: Mapped[Decimal | None] = mapped_column(MONEY)
+    cash_floor_price_snapshot: Mapped[Decimal | None] = mapped_column(MONEY)
+    card_floor_price_snapshot: Mapped[Decimal | None] = mapped_column(MONEY)
     company_discount_source: Mapped[str | None] = mapped_column(sa.Text)
     company_discount_amount: Mapped[Decimal | None] = mapped_column(MONEY)
     company_share_amount: Mapped[Decimal | None] = mapped_column(MONEY)

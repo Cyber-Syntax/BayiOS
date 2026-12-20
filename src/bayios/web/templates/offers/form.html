@@ -2,7 +2,7 @@
 {% from "offers/_basket_totals.html" import basket_totals %}
 {% from "_icons.html" import icon %}
 {% block title %}{% if offer_id %}Teklif Düzenle{% else %}Yeni Teklif{% endif %}{% endblock %}
-{% block body_class %}no-tabbar{% endblock %}
+{% block body_class %}no-tabbar offer-editor-page{% endblock %}
 {% block mobile_nav %}{% endblock %}
 {% block content %}
 <div x-data='{ ...offerBuilder({{ initial_items | tojson }}), paymentType: {{ values.payment_type | tojson }}, cashTotalOverride: {{ values.cash_total_override | tojson }}, cardTotalOverride: {{ values.card_total_override | tojson }}, posTotalTarget: "", posTotalPercent: "", posTotalFixed: "" }'>
@@ -19,7 +19,9 @@
   <form id="offer-form" class="offer-form-shell" method="post" action="{% if offer_id %}/offers/{{ offer_id }}/edit{% else %}/offers{% endif %}">
     <input type="hidden" name="customer_phone" value="{{ values.customer_phone }}">
 
-    <section class="panel" aria-labelledby="offer-customer-title">
+    <div class="offer-editor-layout">
+      <div class="offer-editor-main">
+    <section class="panel offer-customer-panel" aria-labelledby="offer-customer-title">
       <div class="panel-header">
         <div>
           <h2 id="offer-customer-title">Müşteri</h2>
@@ -44,20 +46,20 @@
     </section>
 
     <section class="panel offer-basket-panel" aria-labelledby="offer-basket-title">
-      <div class="panel-header">
-        <div>
-          <h2 id="offer-basket-title">Sepet</h2>
-          <p><span x-text="items.length"></span> ürün satırı</p>
-        </div>
-      </div>
-      <div class="panel-body">
+      <details class="offer-basket-details" open>
+        <summary class="offer-basket-summary">
+          <span><strong id="offer-basket-title">Sepet</strong><small><span x-text="items.length"></span> ürün satırı</small></span>
+          <span class="offer-collapse-icon" aria-hidden="true"></span>
+        </summary>
+        <div class="panel-body">
         <div class="basket-add-block">
-          <label for="offer-product-search" class="form-label">Ürün Ekle</label>
+          <label for="offer-product-search" class="form-label sr-only">Ürün ekle</label>
           <div class="search-field">
             {{ icon("search") }}
-            <input type="search" id="offer-product-search" name="q" class="form-control" placeholder="Ürün adı ile ara" autocomplete="off"
+            <input type="search" id="offer-product-search" name="q" class="form-control" placeholder="Ürün adı veya kodu ara…" autocomplete="off" enterkeyhint="search"
                    hx-get="/offers/picker" hx-trigger="keyup changed delay:300ms, search" hx-target="#offer-picker"
-                   hx-include="this, #offer-discount, #offer-cash-discount" aria-label="Ürün adı ile ara">
+                   hx-include="this, #offer-discount, #offer-cash-discount" aria-label="Ürün adı ile ara"
+                   @keydown.enter.prevent>
           </div>
           <div id="offer-picker" style="margin-top: 10px;">{% include "offers/_picker.html" %}</div>
         </div>
@@ -87,9 +89,13 @@
                 </div>
               </div>
               <div class="offer-line-controls">
-                <div class="form-group">
+                <div class="form-group offer-quantity-group">
                   <label>Adet</label>
-                  <input type="number" name="quantity" class="form-control" min="1" x-model="item.quantity" @change="notifyChange()" inputmode="numeric">
+                  <div class="offer-quantity-control">
+                    <button type="button" aria-label="Adedi azalt" @click="item.quantity = Math.max(1, Number(item.quantity || 1) - 1); notifyChange()">−</button>
+                    <input type="number" name="quantity" min="1" x-model="item.quantity" @change="item.quantity = Math.max(1, Number(item.quantity || 1)); notifyChange()" inputmode="numeric" aria-label="Ürün adedi">
+                    <button type="button" aria-label="Adedi artır" @click="item.quantity = Number(item.quantity || 1) + 1; notifyChange()">＋</button>
+                  </div>
                 </div>
                 <div class="form-group">
                   <label>Kampanya</label>
@@ -113,7 +119,7 @@
                   <label>Kart Birim (TL)</label>
                   <input type="text" name="unit_price_card" class="form-control" placeholder="Kart" x-model="item.unit_price_card" @change="notifyChange()" inputmode="decimal">
                 </div>
-                <button type="button" class="btn btn-sm btn-danger" @click="remove(index)" title="Satırı çıkar">{{ icon("trash", "icon icon-sm") }}<span class="sr-only">Satırı çıkar</span></button>
+                <button type="button" class="offer-line-remove" @click="remove(index)" title="Satırı çıkar" aria-label="Satırı çıkar">×</button>
               </div>
               <div class="offer-line-pos" x-show="item.has_campaign || item.oliz_price" x-cloak>
                 <div class="form-grid-3">
@@ -147,17 +153,23 @@
             <p>Yukarıdaki ürün arama alanından ürün ekleyin.</p>
           </div>
         </div>
+        </div>
+      </details>
+    </section>
 
-        <details class="accordion offer-payment-accordion" open>
-          <summary><span class="accordion-title">{{ icon("cash") }} Ödeme ve İndirimler</span></summary>
-          <div class="accordion-body">
+        <section class="panel offer-payment-panel" aria-labelledby="offer-payment-heading">
+          <details class="offer-panel-details" open>
+            <summary class="offer-panel-summary"><h2 id="offer-payment-heading">Ödeme</h2><span class="offer-collapse-icon" aria-hidden="true"></span></summary>
+          <div class="panel-body">
             <div class="form-grid-3">
               <div class="form-group">
-                <label for="offer-payment">Ödeme Tipi</label>
-                <select id="offer-payment" name="payment_type" class="form-control" x-model="paymentType">
-                  <option value="cash" {% if values.payment_type == 'cash' %}selected{% endif %}>Nakit</option>
-                  <option value="card" {% if values.payment_type == 'card' %}selected{% endif %}>Kart</option>
-                </select>
+                <span class="form-label">Teklif ödeme tipi</span>
+                <input type="hidden" id="offer-payment" name="payment_type" x-model="paymentType">
+                <div class="offer-payment-choice" role="group" aria-label="Teklif ödeme tipi">
+                  <button type="button" :class="paymentType === 'cash' ? 'is-active' : ''" :aria-pressed="paymentType === 'cash'" @click="paymentType = 'cash'; $nextTick(() => notifyChange())">Nakit</button>
+                  <button type="button" :class="paymentType === 'card' ? 'is-active' : ''" :aria-pressed="paymentType === 'card'" @click="paymentType = 'card'; $nextTick(() => notifyChange())">Kart</button>
+                </div>
+                <span class="form-hint">Kayıt için ödeme tipini seçin; iki fiyat ve kâr özeti sağda görünür.</span>
               </div>
               <div class="form-group">
                 <label for="offer-discount">Kart Bayi İndirimi (%)</label>
@@ -169,7 +181,11 @@
               </div>
             </div>
 
-            <div x-show="paymentType === 'card'" x-cloak>
+            <div class="offer-card-settings" x-show="paymentType === 'card'" x-cloak>
+              <div class="offer-card-settings-heading">
+                <strong>Kart komisyonu</strong>
+                <span>Kart kârı seçilen banka ve taksit bilgisine göre hesaplanır.</span>
+              </div>
               <hr class="divider">
               <div class="form-grid-3">
                 <div class="form-group">
@@ -205,86 +221,21 @@
                   </select>
                 </div>
               </div>
-              <div class="cluster" style="margin-top: 4px;">
-                <input type="hidden" id="offer-bank-select-id" name="select_id" value="offer-bank">
-                <input type="text" id="offer-new-bank" name="name" class="form-control" placeholder="Yeni banka adı" style="max-width: 14rem;">
-                <button type="button" class="btn btn-sm"
-                        hx-post="/commissions/banks/quick-add"
-                        hx-include="#offer-new-bank, #offer-bank-select-id"
-                        hx-target="#bank-quick-status" hx-swap="outerHTML">Banka Ekle</button>
-                <span id="bank-quick-status" class="muted small"></span>
-              </div>
             </div>
           </div>
-        </details>
+          </details>
+        </section>
 
-        <div class="form-grid-2" style="margin-top: 14px;">
-          <div class="form-group" style="margin-bottom: 0;">
-            <label for="offer-cash-total-override">Nakit Toplam (manuel)</label>
-            <input type="text" id="offer-cash-total-override" name="cash_total_override" class="form-control" inputmode="decimal" placeholder="Boş = otomatik" x-model="cashTotalOverride" @input="applyManualTotals()">
-          </div>
-          <div class="form-group" style="margin-bottom: 0;">
-            <label for="offer-card-total-override">Kart Toplam (manuel)</label>
-            <input type="text" id="offer-card-total-override" name="card_total_override" class="form-control" inputmode="decimal" placeholder="Boş = otomatik" x-model="cardTotalOverride" @input="applyManualTotals()">
-          </div>
-        </div>
-        <p class="form-hint" style="margin: 6px 0 12px;">Manuel toplam satır fiyatlarına orantılı dağıtılır; yuvarlama artığı kâr özetinde gösterilir.</p>
-
-        <h3 class="form-section-title">Ek Hakediş</h3>
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="offer-extra-share">Ek Hakediş (TL)</label>
-            <input type="text" id="offer-extra-share" name="extra_share_amount" class="form-control" value="{{ values.extra_share_amount }}" inputmode="decimal" placeholder="Boş = 0">
-            <span class="form-hint">Bayios'ta olmayan kampanya/hakedişler için; tutarın tamamı (%100) kâra eklenir.</span>
-          </div>
-          <div class="form-group">
-            <label for="offer-extra-share-note">Ek Hakediş Notu</label>
-            <input type="text" id="offer-extra-share-note" name="extra_share_note" class="form-control" value="{{ values.extra_share_note }}" placeholder="örn: harici kampanya hakedişi">
-          </div>
-        </div>
-
-        {{ basket_totals(none, false) }}
-
-        <div class="basket-pos-panel" x-show="items.length > 0">
-          <h3>POS Değeri (Toplam)</h3>
-          <p class="form-hint" style="margin: 0 0 10px;">Tüm sepet için hedef ve toplam indirim gir; POS'a girilecek toplam değeri gör.</p>
-          <div class="form-grid-3">
-            <div class="form-group">
-              <label>Toplam Hedef Fiyat (TL)</label>
-              <input type="text" name="pos_total_target" class="form-control" inputmode="decimal" placeholder="örn: 165.000,00" x-model="posTotalTarget">
-            </div>
-            <div class="form-group">
-              <label>Toplam POS Oranı (%)</label>
-              <input type="number" name="pos_total_percent" class="form-control" min="0" max="99.99" step="0.01" inputmode="decimal" placeholder="0" x-model="posTotalPercent">
-            </div>
-            <div class="form-group">
-              <label>Toplam POS Sabit İndirim (TL)</label>
-              <input type="text" name="pos_total_fixed" class="form-control" inputmode="decimal" placeholder="0" x-model="posTotalFixed">
-            </div>
-            <div class="form-group">
-              <label>Toplam POS Değeri</label>
-              <div class="pos-value" x-text="basketPosValue() ? formatMoney(basketPosValue()) + ' TL' : '—'"></div>
-            </div>
-          </div>
-        </div>
-
-        <div id="offer-basket-preview"
-             hx-post="/offers/basket-preview"
-             hx-trigger="load delay:500ms, offer-changed from:body, change from:#offer-form, input delay:600ms from:#offer-form"
-             hx-include="#offer-form"
-             hx-target="this"
-             hx-swap="innerHTML">
-          <p class="muted" style="margin: 0;">Sepet kampanya önizlemesi hazırlanıyor…</p>
-        </div>
-
-        <details class="accordion offer-scenario-accordion" open>
-          <summary>
-            <span class="accordion-title">{{ icon("chart") }} Senaryo Özeti</span>
-            <span class="badge badge-info">Canlı</span>
-          </summary>
+        <details class="accordion offer-campaign-accordion">
+          <summary><span class="accordion-title">Kampanya önizlemesi</span><span class="muted small">Sepete uygulanacak kampanyalar</span></summary>
           <div class="accordion-body">
-            <div id="offer-scenario-summary">
-              <p class="muted" style="margin: 0; font-size: 12px;">Ürün ve ödeme bilgileri değiştiğinde otomatik güncellenir.</p>
+            <div id="offer-basket-preview"
+                 hx-post="/offers/basket-preview"
+                 hx-trigger="load delay:500ms, offer-changed from:body, change from:#offer-form, input delay:600ms from:#offer-form"
+                 hx-include="#offer-form"
+                 hx-target="this"
+                 hx-swap="innerHTML">
+              <p class="muted" style="margin: 0;">Sepet kampanya önizlemesi hazırlanıyor…</p>
             </div>
           </div>
         </details>
@@ -305,12 +256,103 @@
             </div>
           </div>
         </details>
+
+        <section class="panel offer-extra-share-panel" aria-labelledby="offer-extra-share-title">
+          <details class="offer-panel-details">
+            <summary class="offer-panel-summary"><div><h2 id="offer-extra-share-title">Ek hakediş</h2><small>Harici kampanya veya hakediş tutarı.</small></div><span class="offer-collapse-icon" aria-hidden="true"></span></summary>
+            <div class="panel-body">
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="offer-extra-share">Ek Hakediş (TL)</label>
+                  <input type="text" id="offer-extra-share" name="extra_share_amount" class="form-control" value="{{ values.extra_share_amount }}" inputmode="decimal" placeholder="Boş = 0">
+                  <span class="form-hint">Bayios'ta olmayan kampanya/hakedişler için; tutarın tamamı (%100) kâra eklenir.</span>
+                </div>
+                <div class="form-group">
+                  <label for="offer-extra-share-note">Ek Hakediş Notu</label>
+                  <input type="text" id="offer-extra-share-note" name="extra_share_note" class="form-control" value="{{ values.extra_share_note }}" placeholder="örn: harici kampanya hakedişi">
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <details class="accordion offer-pos-accordion">
+          <summary><span class="accordion-title">POS toplam hesaplayıcı</span><span class="muted small">İsteğe bağlı</span></summary>
+          <div class="accordion-body">
+            <p class="form-hint" style="margin: 0 0 10px;">Toplam hedef ve indirim girerek POS değerini hesaplayın.</p>
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label>Toplam Hedef Fiyat (TL)</label>
+                <input type="text" name="pos_total_target" class="form-control" inputmode="decimal" placeholder="örn: 165.000,00" x-model="posTotalTarget">
+              </div>
+              <div class="form-group">
+                <label>Toplam POS Oranı (%)</label>
+                <input type="number" name="pos_total_percent" class="form-control" min="0" max="99.99" step="0.01" inputmode="decimal" placeholder="0" x-model="posTotalPercent">
+              </div>
+              <div class="form-group">
+                <label>Toplam POS Sabit İndirim (TL)</label>
+                <input type="text" name="pos_total_fixed" class="form-control" inputmode="decimal" placeholder="0" x-model="posTotalFixed">
+              </div>
+              <div class="form-group">
+                <label>Toplam POS Değeri</label>
+                <div class="pos-value" x-text="basketPosValue() ? formatMoney(basketPosValue()) + ' TL' : '—'"></div>
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
-    </section>
+
+      <aside class="offer-editor-sidebar" aria-label="Nakit ve kart teklif özeti">
+        <section class="panel offer-live-panel" aria-labelledby="offer-comparison-title">
+          <details class="offer-sidebar-details" open>
+            <summary class="offer-sidebar-summary">
+              <div><h2 id="offer-comparison-title">Teklif özeti</h2><small>Nakit ve seçili kart koşulunu karşılaştırın.</small></div>
+              <span class="badge badge-info">Canlı</span>
+              <span class="offer-collapse-icon" aria-hidden="true"></span>
+            </summary>
+            <div class="panel-body">
+              <div id="offer-scenario-summary">
+                <div class="offer-comparison-empty"><strong>Karşılaştırma hazırlanıyor</strong><span>Ürün ekleyip kart koşullarını seçtiğinizde sonuçlar burada görünür.</span></div>
+              </div>
+              <span class="sr-only">Senaryo Özeti</span>
+            </div>
+          </details>
+        </section>
+        <section class="panel offer-manual-totals-panel" aria-labelledby="offer-manual-totals-title">
+          <details class="offer-sidebar-details" open>
+            <summary class="offer-sidebar-summary">
+              <div><h2 id="offer-manual-totals-title">Toplamı elle belirle</h2><small>Fiyatlar satırlara orantılı dağıtılır.</small></div>
+              <span class="offer-collapse-icon" aria-hidden="true"></span>
+            </summary>
+            <div class="panel-body">
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="offer-cash-total-override">Nakit Toplam (manuel)</label>
+                  <input type="text" id="offer-cash-total-override" name="cash_total_override" class="form-control" inputmode="decimal" placeholder="Otomatik" x-model="cashTotalOverride" @input="applyManualTotals()">
+                </div>
+                <div class="form-group">
+                  <label for="offer-card-total-override">Kart Toplam (manuel)</label>
+                  <input type="text" id="offer-card-total-override" name="card_total_override" class="form-control" inputmode="decimal" placeholder="Otomatik" x-model="cardTotalOverride" @input="applyManualTotals()">
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
+        <section class="panel offer-total-panel" aria-label="Sepet toplamları">
+          <details class="offer-sidebar-details" open>
+            <summary class="offer-sidebar-summary"><h2>Sepet toplamları</h2><span class="offer-collapse-icon" aria-hidden="true"></span></summary>
+            <div class="panel-body">{{ basket_totals(none, false) }}</div>
+          </details>
+        </section>
+      </aside>
+    </div>
 
     <div class="sticky-action-spacer"></div>
     <div class="sticky-action-bar no-print">
-      <div class="sticky-note">Teklif kaydedilmeden önce sepeti ve senaryo özetini kontrol edin.</div>
+      <div id="offer-mobile-totals" class="offer-mobile-totals" aria-live="polite">
+        <span><small>Nakit</small><strong>— TL</strong></span>
+        <span><small>Kart</small><strong>— TL</strong></span>
+      </div>
       <div class="actions-group">
         <a href="/offers" class="btn">Vazgeç</a>
         <button type="submit" class="btn btn-primary" id="offer-submit-button">{% if offer_id %}Kaydet{% else %}Teklif Oluştur{% endif %}</button>
@@ -320,11 +362,10 @@
 </div>
 <script>
   document.getElementById('offer-form')?.addEventListener('submit', function () {
-    const button = document.getElementById('offer-submit-button');
-    if (button) {
+    document.querySelectorAll('#offer-submit-button').forEach((button) => {
       button.disabled = true;
       button.textContent = 'Kaydediliyor…';
-    }
+    });
   });
 
   function applyOfferOption(button) {
@@ -337,6 +378,9 @@
     }
     const payment = form.querySelector('[name="payment_type"]');
     payment.value = button.dataset.payment;
+    // x-model listens to input on hidden inputs; keep Alpine state and the
+    // submission value in sync after choosing a row in the comparison table.
+    payment.dispatchEvent(new Event('input'));
     payment.dispatchEvent(new Event('change', { bubbles: true }));
     if (button.dataset.payment === 'card') {
       const fields = {

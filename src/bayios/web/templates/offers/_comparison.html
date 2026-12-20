@@ -1,6 +1,7 @@
 {% from "offers/_basket_totals.html" import basket_totals %}
 {% include "offers/_scenario_summary.html" %}
 {% if error %}
+{{ basket_totals(none, true) }}
 <div class="alert alert-danger"><span><strong>Karşılaştırma yapılamadı:</strong> {{ error }}</span></div>
 {% elif comparison %}
 
@@ -17,7 +18,7 @@
       </tr>
     </thead>
     <tbody>
-      <tr class="option-row row-selected">
+      <tr class="option-row {% if not comparison.selected_card_option %}row-selected{% endif %}">
         <td data-label="Ödeme"><strong>Nakit</strong></td>
         <td data-label="Kanal">—</td>
         <td data-label="Banka">—</td>
@@ -36,7 +37,7 @@
         </td>
       </tr>
       {% for option in comparison.options %}
-      <tr class="option-row"
+      <tr class="option-row{% if comparison.selected_card_option and comparison.selected_card_option.channel == option.channel and comparison.selected_card_option.bank_id == option.bank_id and comparison.selected_card_option.installment_count == option.installment_count %} row-selected{% endif %}"
           onclick="if(!event.target.closest('button, a, input, select')) applyOfferOption(this.querySelector('.option-select'))"
           style="cursor: pointer;">
         <td data-label="Ödeme">Kart</td>
@@ -70,6 +71,7 @@
 {% if comparison.has_missing_cost %}<p class="form-hint" style="margin: 8px 0 0;">Maliyeti olmayan ürünlerde kâr/marj gösterilmez.</p>{% endif %}
 {{ basket_totals(comparison, true) }}
 {% elif empty %}
+{{ basket_totals(none, true) }}
 <div class="empty-state" style="padding: 24px;">
   <strong>Taksit seçenekleri için ürün ekleyin</strong>
   <p>Sepete en az bir ürün eklediğinizde seçenekler burada listelenir.</p>

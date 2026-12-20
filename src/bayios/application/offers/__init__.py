@@ -515,33 +515,51 @@ def _apply_manual_totals(
     card_line_totals = [
         quote.line_total_card or Decimal(0) for quote in quotes
     ]
-    cash_weights = [
-        total if total > 0 else (item.regular_price or Decimal(0)) * item.input.quantity
-        for total, item in zip(cash_line_totals, prepared, strict=True)
-    ]
-    card_weights = [
-        total if total > 0 else (item.regular_price or Decimal(0)) * item.input.quantity
-        for total, item in zip(card_line_totals, prepared, strict=True)
-    ]
-    cash_lines = (
-        _allocate_total(data.cash_total_override, cash_weights)
-        if data.cash_total_override is not None
-        else None
+    cash_fixed = sum(
+        (
+            total
+            for total, item in zip(cash_line_totals, prepared, strict=True)
+            if item.is_gift
+        ),
+        Decimal(0),
     )
-    card_lines = (
-        _allocate_total(data.card_total_override, card_weights)
-        if data.card_total_override is not None
-        else None
+    card_fixed = sum(
+        (
+            total
+            for total, item in zip(card_line_totals, prepared, strict=True)
+            if item.is_gift
+        ),
+        Decimal(0),
     )
+    cash_lines: dict[int, Decimal] | None = None
+    if data.cash_total_override is not None:
+        cash_target = quantize_money(data.cash_total_override) - cash_fixed
+        if cash_target < 0:
+            raise ValidationError(
+                "Manuel toplam hediye satırlarının toplamından küçük olamaz."
+            )
+        cash_lines = _allocate_paid_total(
+            cash_target, cash_line_totals, prepared
+        )
+    card_lines: dict[int, Decimal] | None = None
+    if data.card_total_override is not None:
+        card_target = quantize_money(data.card_total_override) - card_fixed
+        if card_target < 0:
+            raise ValidationError(
+                "Manuel toplam hediye satırlarının toplamından küçük olamaz."
+            )
+        card_lines = _allocate_paid_total(
+            card_target, card_line_totals, prepared
+        )
     updated: list[_PreparedItem] = []
     for index, item in enumerate(prepared):
         unit_cash = item.input.unit_price_cash
         unit_card = item.input.unit_price_card
-        if cash_lines is not None:
+        if cash_lines is not None and index in cash_lines:
             unit_cash = quantize_money(
                 cash_lines[index] / item.input.quantity
             )
-        if card_lines is not None:
+        if card_lines is not None and index in card_lines:
             unit_card = quantize_money(
                 card_lines[index] / item.input.quantity
             )
@@ -575,6 +593,43 @@ def _allocate_total(
     ]
     allocated.append(quantize_money(target - sum(allocated, Decimal(0))))
     return allocated
+
+
+def _allocate_paid_total(
+    total: Decimal,
+    line_totals: list[Decimal],
+    prepared: list[_PreparedItem],
+) -> dict[int, Decimal]:
+    """Allocate a manual total only to non-gift lines.
+
+    Gift lines keep their own final price (0 for a free gift, the explicit
+    gift price for a paid gift). Their fixed total is subtracted by the caller
+    before this function runs.
+    """
+    paid = [
+        (index, item)
+        for index, item in enumerate(prepared)
+        if not item.is_gift
+    ]
+    if not paid:
+        if total == 0:
+            return {}
+        raise ValidationError(
+            "Manuel toplam için ücretli satır bulunmuyor."
+        )
+    weights = [
+        line_totals[index]
+        if line_totals[index] > 0
+        else (item.regular_price or Decimal(0)) * item.input.quantity
+        for index, item in paid
+    ]
+    allocations = _allocate_total(total, weights)
+    return {
+        index: allocation
+        for (index, _item), allocation in zip(
+            paid, allocations, strict=True
+        )
+    }
 
 
 def _estimate_card_total(
@@ -658,8 +713,11 @@ class OfferScenarioSummary:
 class OfferComparison:
     cash: OfferComparisonOption
     options: tuple[OfferComparisonOption, ...]
+    selected_card_option: OfferComparisonOption | None
     card_total: Decimal
     cash_total: Decimal
+    dealer_discount_percent: Decimal
+    dealer_discount_cash_percent: Decimal
     card_type: str
     has_missing_cost: bool
     scenarios: tuple[OfferScenarioSummary, ...] = ()
@@ -926,7 +984,7 @@ def preview_offer_comparison(
             row.installment_count,
         )
     )
-    selected_commission = Decimal(0)
+    selected_card_option: OfferComparisonOption | None = None
     selected_bank = str(data.bank_id) if data.bank_id is not None else None
     for option in options:
         option_bank = str(option.bank_id) if option.bank_id is not None else None
@@ -935,10 +993,13 @@ def preview_offer_comparison(
             and option_bank == selected_bank
             and option.installment_count == data.installment_count
         ):
-            selected_commission = option.commission_percent
+            selected_card_option = option
             break
-    if selected_commission == Decimal(0) and options:
-        selected_commission = options[0].commission_percent
+    selected_commission = (
+        selected_card_option.commission_percent
+        if selected_card_option is not None
+        else None
+    )
 
     scenario_specs: list[PricingScenario] = [
         PricingScenario.NORMAL,
@@ -968,8 +1029,11 @@ def preview_offer_comparison(
     return OfferComparison(
         cash=cash,
         options=tuple(options),
+        selected_card_option=selected_card_option,
         card_total=card_total,
         cash_total=cash_total,
+        dealer_discount_percent=data.dealer_discount_percent,
+        dealer_discount_cash_percent=data.dealer_discount_cash_percent,
         card_type=(data.card_type or CardType.CONSUMER).value,
         has_missing_cost=any(item.cost is None for item in items),
         scenarios=scenarios,
@@ -1122,7 +1186,7 @@ def _scenario_summary(
     scenario: PricingScenario,
     *,
     share_percent: Decimal,
-    card_commission_percent: Decimal,
+    card_commission_percent: Decimal | None,
 ) -> OfferScenarioSummary:
     items: list[_ComparisonItem] = []
     partial = False
@@ -1156,20 +1220,26 @@ def _scenario_summary(
         )
     )
     cash_revenue = quantize_money(sale_cash + company_share)
-    card_net = quantize_money(
-        sale_card * (Decimal(100) - card_commission_percent) / Decimal(100)
-    )
-    card_revenue = quantize_money(card_net + company_share)
+    card_revenue = None
+    if card_commission_percent is not None:
+        card_net = quantize_money(
+            sale_card * (Decimal(100) - card_commission_percent) / Decimal(100)
+        )
+        card_revenue = quantize_money(card_net + company_share)
     if missing_cost:
         cash_profit = None
         card_profit = None
         margin = None
     else:
         cash_profit = quantize_money(cash_revenue - cost_total)
-        card_profit = quantize_money(card_revenue - cost_total)
+        card_profit = (
+            quantize_money(card_revenue - cost_total)
+            if card_revenue is not None
+            else None
+        )
         margin = (
             quantize_money(card_profit / card_revenue * Decimal(100))
-            if card_revenue
+            if card_profit is not None and card_revenue
             else None
         )
     label = SCENARIO_LABELS[scenario]
@@ -2402,23 +2472,19 @@ def _prepared_gifts(
         website = normalize_website_price(
             getattr(product, "website_discounted_price", None)
         )
-        if gift.gift_price is not None:
-            gift_price = quantize_money(gift.gift_price)
-        elif (
-            regular is not None
-            and website is not None
-            and regular > website
-        ):
-            gift_price = quantize_money(regular - website)
-        else:
-            gift_price = Decimal(0)
-        if regular is not None and gift_price > regular:
-            gift_price = quantize_money(regular)
-        company_price = (
-            website
-            if website is not None
-            else (regular if regular is not None else Decimal(0))
+        list_price = (
+            quantize_money(regular)
+            if regular is not None
+            else Decimal("0.00")
         )
+        if gift.gift_price is not None:
+            final_price = quantize_money(gift.gift_price)
+        else:
+            final_price = Decimal("0.00")
+        final_price = max(final_price, Decimal("0.00"))
+        if list_price > 0 and final_price > list_price:
+            final_price = list_price
+        discount = quantize_money(max(list_price - final_price, Decimal(0)))
         snapshot = {
             "campaign_id": gift.campaign_id,
             "version_id": gift.version_id,
@@ -2427,8 +2493,10 @@ def _prepared_gifts(
             "campaign_type": "gift",
             "is_gift": True,
             "gift_description": gift.description,
-            "campaign_discount_amount": str(gift_price),
-            "final_price": str(gift_price),
+            "campaign_base_price": str(list_price),
+            "campaign_price": str(final_price),
+            "campaign_discount_amount": str(discount),
+            "final_price": str(final_price),
             "warning": None,
         }
         prepared.append(
@@ -2438,13 +2506,14 @@ def _prepared_gifts(
                     product_id=product.id,
                     quantity=gift.quantity,
                     is_gift=True,
-                    unit_price_cash=gift_price,
-                    unit_price_card=gift_price,
+                    unit_price_cash=final_price,
+                    unit_price_card=final_price,
                 ),
                 layers=OfferPriceLayers(
                     cost_price=getattr(product, "cost_price", None),
                     regular_price=regular,
-                    website_price=website,
+                    website_price=None,
+                    campaign_price=list_price,
                     campaign_name=gift.campaign_name,
                     campaign_gift_present=True,
                 ),
@@ -2456,10 +2525,16 @@ def _prepared_gifts(
                 campaign_version_id=uuid.UUID(gift.version_id),
                 campaign_snapshot=snapshot,
                 company=CompanyPriceCandidate(
-                    source=CompanyDiscountSource.OLIZ,
-                    price=quantize_money(company_price),
-                    discount_amount=gift_price,
-                    share_amount=gift_price,
+                    source=CompanyDiscountSource.CAMPAIGN,
+                    price=list_price,
+                    discount_amount=discount,
+                    share_amount=discount,
+                    campaign_id=gift.campaign_id,
+                    campaign_name=gift.campaign_name,
+                    campaign_discount_amount=discount,
+                    campaign_base_price=list_price,
+                    campaign_price=final_price,
+                    snapshot=snapshot,
                 ),
                 best_campaign=None,
                 regular_price=regular,
@@ -2845,6 +2920,12 @@ def _build_items(
                 campaign_snapshot=prepared_item.campaign_snapshot,
                 campaign_gift_present=prepared_item.layers.campaign_gift_present,
                 base_price_used=quote.base_price,
+                cash_floor_price_snapshot=getattr(
+                    prepared_item.pricing, "cash_floor_price", None
+                ),
+                card_floor_price_snapshot=getattr(
+                    prepared_item.pricing, "card_floor_price", None
+                ),
                 company_discount_source=(
                     company.source.value if company is not None else "none"
                 ),

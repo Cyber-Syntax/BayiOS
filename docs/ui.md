@@ -349,19 +349,20 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Telefonda (<600 px) filtre satırı kapalıdır; başlıktaki ⋯ → **Filtreler** açar/kapatır, filtre etkinken ⋯ üzerinde nokta görünür. "Yeni Teklif" ve ⋯ başlığın sağındadır.
 - Tarih filtresi “Tüm Tarihler / Bugün / Son 7 Gün / Son 30 Gün / Bu Ay / Özel Aralık” seçenekleridir. “Özel Aralık” seçilince iki tarih girişi görünür (Flatpickr, YYYY-MM-DD sunulur); diğer seçeneklerde gizlidir. Seçilen tarih aralığı sayfalama, Excel/JSON dışa aktarma ve A5 liste bağlantısına taşınır.
 - Mobil teklif kartı: 1. satır teklif no + müşteri + durum; 2. satır ürün özeti (tek satır, ellipsis); 3. satır tarih · ödeme · toplam; altta aksiyonlar. Gereksiz sütun etiketleri gösterilmez.
-- Form tek akış: **Müşteri → Sepet (ürün ekleme en üstte) → Ödeme ve İndirimler → Toplamlar → Senaryo Özeti → Taksit Seçenekleri**. Masaüstünde de tek sütun, azami 1080px.
+- Teklif düzenleme formu masaüstünde iki sütunludur: solda müşteri/sepet/ödeme ve yardımcı bölümler; sağda teklif özeti, manuel toplamlar ve sepet toplamları bulunur. Telefon ve dar tablette tek sütuna iner.
 - Müşteri bölümünde yalnız ad ve not; telefon alanı gösterilmez, düzenlemede mevcut değer gizli alanla korunur. Müşteri açıklama metni yoktur.
 - Ürün ekleme sepetin içindedir; arama en fazla 3 sonuç gösterir. Sonuçta kampanya rozeti yoktur; “Ekle” her zaman görünür.
-- Ödeme ve indirimler ayrı kart değil, sepet içinde açılır bölümdür.
-- Sepet içinde **Ek Hakediş (TL)** ve notu bulunur; tutar %100 kazanç olarak kâra eklenir, bayi hakediş payıyla çarpılmaz.
-- Sepet toplamları kart değil, ince bir özet satırıdır; manuel nakit/kart toplamı alanları hemen üstündedir.
-- Senaryo Özeti toplamların hemen altında, açılır-kapanır ve varsayılan açık; ürün/ödeme değişince otomatik güncellenir.
-- Taksit Seçenekleri sepetin altında, kapalı başlayan açılır bölümdür. Seçim kolonu masaüstünde sağa sabittir; mobilde her seçenek kart olur, ikincil kolonlar gizlenir ve “Seç” butonu tam genişliktedir. Seçim yapıldığında bölüm otomatik kapanır.
+- Ödeme ve indirimler sol akışta açılır-kapanır tek bölümdür. Kart seçilince banka/kanal/taksit komisyon alanları görünür; banka ekleme Ayarlar'dan yapılır.
+- Sepet ve teklif özeti ilk görünümde açıktır. Teklif özeti sağ sütunda nakit ve kredi kartı tutar/kâr senaryolarını gösterir; tekrar eden satış alt başlığı ve ödeme ikonu kullanılmaz. Tutar koyu, kalın yazılır ve sağında ₺ simgesi bulunur.
+- Sağ sütun sırası: **Teklif Özeti → Toplamı elle belirle → Sepet toplamları**. Üç bölüm açılıp kapanabilir ve ilk görünümde açıktır. Manuel nakit/kart toplamları teklif özetinin hemen altındadır.
+- Kampanya önizlemesi ve Taksit Seçenekleri sol akışta kapalıdır. Bunların altında **Ek Hakediş (TL)** ve notu ayrı, kapalı bir bölüm olarak gelir; hemen ardından kapalı POS toplam hesaplayıcısı bulunur. Ek hakediş tutarı %100 kazanç olarak kâra eklenir, bayi hakediş payıyla çarpılmaz.
+- Taksit seçenekleri masaüstünde seçilebilir satırlar, telefonda yatay taşmayan kartlar olarak gösterilir. Seçim yapıldığında bölüm otomatik kapanır.
 - Sepet toplamlarında etiket ve değer “Normal Toplam: 82.998,00 TL” biçimindedir; bitişik/etiketsiz metin üretilmez.
 - Uzun kampanya adları badge içinde satır kırar; mobilde sağa taşmaz.
 - Tablolar kart içine gömülü değil, bölümün kendisidir; ekstra çerçeve/gölge yoktur.
 - Satır: ürün, miktar, kampanya, hediye, normal/Oliz/kampanya fiyatı, maliyet, nakit/kart birim fiyatı.
-- Sticky eylem çubuğu: Vazgeç / Kaydet.
+- Teklif düzenleyicide Vazgeç / Teklif Oluştur veya Kaydet eylemleri ekran altındaki yapışkan çubukta kalır; telefonda nakit/kart toplamı da çubukta gösterilir.
+- Sepet satırında adet için kompakt artır/azalt kontrolü, silme için küçük ve erişilebilir × eylemi bulunur. × kontrolünün dokunma/odak davranışı korunur.
 - Detay: toplamlar, kâr/komisyon kartı, durum geçmişi, A5, rezervasyon/teslim eylemleri, silme (iki onay). Mobilde kâr/komisyon ve teklif satırları tablo değil karttır; yatay kaydırma yoktur.
 - Teklif satırlarındaki ürün adları, ürün kaydı hâlâ mevcutsa ürün detayına bağlantıdır; silinmiş ürün adı düz metin kalır.
 - Telefonda “fiyat verme” odaklı akış; iç kâr/komisyon ilk ekranda değil, kapalı “İç bilgiler” bölümünde.

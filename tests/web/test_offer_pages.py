@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
 
@@ -11,6 +11,11 @@ from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
 from bayios.adapters.db.models.products import Product
+from bayios.application.campaigns import (
+    CampaignInput,
+    CampaignProductInput,
+    create_campaign,
+)
 from bayios.application.offers import (
     OfferInput,
     OfferItemInput,
@@ -20,6 +25,11 @@ from bayios.application.offers import (
 )
 from bayios.application.offers.json_io import export_offers_json
 from bayios.bootstrap import ApplicationSettings
+from bayios.domain.campaigns import (
+    CampaignType,
+    DiscountType,
+    ProductRelationType,
+)
 from bayios.domain.offers import PaymentType
 from bayios.main import create_app
 from bayios.web.deps import get_unit_of_work
@@ -1161,6 +1171,65 @@ def test_offer_delete_keeps_page_and_falls_back_when_empty(
     assert fallback.status_code == 303
     assert "page=1" in fallback.headers["location"]
     assert client.get(fallback.headers["location"]).status_code == 200
+
+
+def test_gift_offer_shows_normal_price_discount_and_zero_payable(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    buyer = next(
+        product
+        for product in fake_uow.products.get_all()
+        if product.name == "Buzdolabı"
+    )
+    gift = Product(
+        id=uuid.uuid4(),
+        name="CM 3626 IC",
+        name_normalized="cm 3626 ic",
+        regular_price=Decimal("4699.00"),
+        website_discounted_price=Decimal("3899.00"),
+        cost_price=Decimal("3000.00"),
+        physical_stock=1,
+    )
+    fake_uow.products.add(gift)
+    now = datetime.now(UTC)
+    create_campaign(
+        fake_uow,
+        CampaignInput(
+            name="Çay Makinesi Hediye",
+            campaign_type=CampaignType.GENERAL,
+            starts_at=now - timedelta(days=1),
+            ends_at=now + timedelta(days=30),
+            discount_type=DiscountType.INFO_ONLY,
+            gift_description=None,
+            gift_optional=False,
+            min_basket_total=Decimal("40000.00"),
+            products=(
+                CampaignProductInput(
+                    gift.id, ProductRelationType.GIFT
+                ),
+            ),
+        ),
+    )
+    offer_id = create_offer(
+        fake_uow,
+        OfferInput(
+            customer_name="Hediye Vitrini",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(0),
+            dealer_discount_cash_percent=Decimal(0),
+            items=(
+                OfferItemInput(buyer.id, 1, auto_campaign=True),
+            ),
+        ),
+    )
+
+    detail = client.get(f"/offers/{offer_id}")
+
+    assert detail.status_code == 200
+    assert "Hediye" in detail.text
+    assert "İndirim: 4.699,00 TL" in detail.text
+    assert "0,00" in detail.text
 
 
 def test_offer_detail_product_names_link_to_product_page(
