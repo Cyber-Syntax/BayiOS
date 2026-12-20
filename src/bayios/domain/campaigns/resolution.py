@@ -187,7 +187,13 @@ def resolve_basket(
             line,
             active_campaigns,
             allowed_by_line[line.key],
-            include_oliz=include_oliz,
+            # An explicit campaign selection is the user's choice for this
+            # line. Oliz remains an alternative for auto/none lines only.
+            include_oliz=(
+                include_oliz
+                and (preference_map.get(line.key) or "auto").strip()
+                in ("", "auto", "none")
+            ),
         )
         for line in lines
     }
@@ -229,6 +235,16 @@ def resolve_basket(
                 warnings.append(application.warning)
             continue
         resolved[line.key] = base_alternatives[line.key].benefit
+
+    resolved = _apply_qualifying_campaign_groups(
+        resolved,
+        lines,
+        active_campaigns,
+        allowed_by_line,
+        preference_map,
+        include_oliz=include_oliz,
+        flat_keys=frozenset(flat_by_line),
+    )
 
     for campaign_id in forced_flat_ids:
         if campaign_id not in {
@@ -513,6 +529,194 @@ def _best_alternative(
         ),
     )
     return _Alternative(benefit=best, unit_discount=best.unit_discount)
+
+
+def _apply_qualifying_campaign_groups(
+    resolved: dict[str, LineBenefit],
+    lines: Sequence[BasketLine],
+    campaigns: Sequence[BasketCampaign],
+    allowed_by_line: Mapping[str, frozenset[str]],
+    preferences: Mapping[str, str],
+    *,
+    include_oliz: bool,
+    flat_keys: frozenset[str],
+) -> dict[str, LineBenefit]:
+    """Keep a qualifying campaign from being combined with Oliz on its trigger.
+
+    A campaign with a qualifying product is a basket decision. Its benefit and
+    qualifying lines form one group: either the benefit lines use the campaign
+    and the qualifying lines use regular price (no Oliz), or every participant
+    uses its best non-campaign alternative. The option with the larger total
+    discount wins. Flat campaigns are handled by the existing one-time basket
+    allocation code and are intentionally excluded here.
+    """
+    if not lines or not campaigns:
+        return resolved
+
+    groups: list[
+        tuple[
+            Decimal,
+            BasketCampaign,
+            dict[str, LineBenefit],
+            tuple[BasketLine, ...],
+            dict[str, _Alternative],
+            bool,
+            Decimal,
+            Decimal,
+        ]
+    ] = []
+    for campaign in campaigns:
+        contract = campaign.contract
+        if not contract.qualifying_links or contract.one_time_links:
+            continue
+        benefit_links = (
+            contract.explicit_benefit_links or contract.legacy_benefit_links
+        )
+        benefit_links = tuple(
+            link for link in benefit_links if link.applies_per_unit is not False
+        )
+        if not benefit_links:
+            continue
+
+        benefit_by_key: dict[str, LineBenefit] = {}
+        for line in lines:
+            if campaign.campaign_id not in allowed_by_line.get(
+                line.key, frozenset()
+            ):
+                continue
+            benefit = _per_line_benefit(campaign, line)
+            if benefit is not None and benefit.unit_discount > ZERO:
+                benefit_by_key[line.key] = benefit
+        qualifying = tuple(
+            line
+            for line in _matching_lines(
+                campaign.campaign_id,
+                contract.qualifying_links,
+                lines,
+                allowed_by_line,
+            )
+            if line.key not in benefit_by_key
+        )
+        if not benefit_by_key or not qualifying:
+            continue
+
+        participant_keys = frozenset(benefit_by_key) | {
+            line.key for line in qualifying
+        }
+        if participant_keys & flat_keys:
+            # A one-time basket allocation already owns one of these lines.
+            # Let the flat selection stay authoritative for that combination.
+            continue
+
+        participants = tuple(
+            line
+            for line in lines
+            if line.key in participant_keys
+        )
+        campaigns_without = tuple(
+            item
+            for item in campaigns
+            if item.campaign_id != campaign.campaign_id
+        )
+        outside: dict[str, _Alternative] = {}
+        forced = False
+        for line in participants:
+            preference = (preferences.get(line.key) or "auto").strip()
+            if preference == campaign.campaign_id:
+                forced = True
+            outside[line.key] = _best_alternative(
+                line,
+                campaigns_without,
+                allowed_by_line[line.key],
+                include_oliz=include_oliz
+                and preference in ("", "auto", "none"),
+            )
+
+        campaign_total = quantize_money(
+            sum(
+                (
+                    benefit.unit_discount * line.quantity
+                    for line in lines
+                    for benefit in (benefit_by_key.get(line.key),)
+                    if benefit is not None
+                ),
+                ZERO,
+            )
+        )
+        outside_total = quantize_money(
+            sum(
+                (
+                    outside[line.key].unit_discount * line.quantity
+                    for line in participants
+                ),
+                ZERO,
+            )
+        )
+        groups.append(
+            (
+                campaign_total - outside_total,
+                campaign,
+                benefit_by_key,
+                participants,
+                outside,
+                forced,
+                campaign_total,
+                outside_total,
+            )
+        )
+
+    handled: set[str] = set()
+    for (
+        _delta,
+        campaign,
+        benefit_by_key,
+        participants,
+        outside,
+        forced,
+        campaign_total,
+        outside_total,
+    ) in sorted(groups, key=lambda item: item[0], reverse=True):
+        participant_keys = {line.key for line in participants}
+        if participant_keys & handled:
+            continue
+        use_campaign = forced or campaign_total >= outside_total
+        for line in participants:
+            benefit = benefit_by_key.get(line.key)
+            if use_campaign and benefit is not None:
+                resolved[line.key] = benefit
+            elif use_campaign:
+                resolved[line.key] = _qualifying_campaign_benefit(line, campaign)
+            else:
+                resolved[line.key] = outside[line.key].benefit
+        handled.update(participant_keys)
+    return resolved
+
+
+def _qualifying_campaign_benefit(
+    line: BasketLine, campaign: BasketCampaign
+) -> LineBenefit:
+    """A campaign trigger with no direct discount (and therefore no Oliz)."""
+    base = line.regular_price
+    contract = campaign.contract
+    return LineBenefit(
+        key=line.key,
+        source="campaign",
+        campaign_id=campaign.campaign_id,
+        campaign_name=campaign.name,
+        campaign_version_id=campaign.version_id,
+        campaign_version_no=campaign.version_no,
+        base_price=base,
+        final_price=base,
+        unit_discount=ZERO,
+        unit_share=ZERO,
+        campaign_base_price=base,
+        campaign_price=base,
+        discount_type=contract.discount_type.value,
+        discount_value=contract.discount_value,
+        base_price_type=contract.base_price_type.value,
+        applies_per_unit=False,
+        is_flat_allocation=False,
+    )
 
 
 def _regular_benefit(line: BasketLine) -> LineBenefit:

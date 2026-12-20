@@ -489,8 +489,8 @@ Teklifler fiyat katmanlarını ve önerileri gösterir; nihai nakit/kart birim f
 - TV kategorisi 3 veya 9 yapılınca kod değişmez; kategori sınırları dönem verisidir.
 - `AKBANK`/`akbank`/`AkbanK` tek banka kaydıdır ve `Akbank` görünür; hızlı ekleme mevcut kaydı döndürür.
 - Banka seçilmemiş kart teklifi genel oranla hesaplanır; A5'te banka boş basılır ve eski teklif snapshot'ı değişmez.
-- Kampanya ve Oliz aynı satırda yarışır; en yüksek indirimi veren kazanır; iki kampanya birleşmez. Ürünün aktif kampanyası teklif satırına otomatik atanır; çalışan değiştirebilir.
-- Açık kampanya seçimi yalnızca aday kampanyayı belirler; Oliz her zaman yarışır. Kampanya seçilse bile Oliz daha düşükse Oliz uygulanır.
+- Kampanya ve Oliz aynı satırda yarışır; en yüksek indirimi veren kazanır; iki kampanya birleşmez. Şart ürünlü kampanyalarda benefit ve qualifying satırlar tek grup olur: kampanya benefit satırlarında uygulanıyorsa şart satırında Oliz kullanılmaz; grup kampanya toplamı ile katılımcıların en iyi alternatiflerinin toplamı karşılaştırılır. Ürünün aktif kampanyası teklif satırına otomatik atanır; çalışan değiştirebilir.
+- Açık kampanya seçimi seçilen kampanyayı sabitler ve o satırda Oliz'i dışlar. Otomatik seçimler kampanya ve Oliz'i en yüksek indirim için karşılaştırmaya devam eder.
 - Teklif listesi araması yazarken otomatik çalışır; “Ara” butonuna basmadan sonuçlar güncellenir.
 - 50.000 normal / 46.000 Oliz / 45.000 düğün örneğinde %10 bayi indirimi 40.500 TL önerir; çalışan 40.000 veya 36.000 girebilir ve floor uyarısı engellemez.
 - Dönem/oran değişince eski teklif değişmez.
