@@ -990,7 +990,7 @@ def test_auto_campaign_chooses_oliz_when_it_beats_campaign() -> None:
     assert item.campaign_snapshot is None
 
 
-def test_explicit_campaign_still_uses_cheaper_oliz() -> None:
+def test_explicit_campaign_excludes_oliz_share() -> None:
     uow = FakeUnitOfWork()
     product = Product(
         id=uuid.uuid4(),
@@ -1030,6 +1030,7 @@ def test_explicit_campaign_still_uses_cheaper_oliz() -> None:
                     product.id,
                     1,
                     campaign_id=campaign_id,
+                        unit_price_cash=Decimal("40500.00"),
                 ),
             ),
         ),
@@ -1039,11 +1040,14 @@ def test_explicit_campaign_still_uses_cheaper_oliz() -> None:
 
     assert detail is not None
     item = detail.items[0]
-    assert item.company_discount_source == "oliz"
-    assert item.campaign_name_snapshot is None
-    assert item.campaign_price is None
-    assert item.base_price_used == Decimal("40000.00")
-    assert item.unit_price_cash == Decimal("36000.00")
+    assert item.company_discount_source == "campaign"
+    assert item.campaign_name_snapshot == "Düğün"
+    assert item.campaign_price == Decimal("45000.00")
+    assert item.base_price_used == Decimal("45000.00")
+    assert item.unit_price_cash == Decimal("40500.00")
+    line = build_offer_profit_summary(detail).lines[0]
+    assert line.oliz_share == Decimal("0.00")
+    assert line.campaign_share > Decimal("0.00")
 
 
 def test_preview_offer_line_shows_campaign_when_oliz_wins() -> None:

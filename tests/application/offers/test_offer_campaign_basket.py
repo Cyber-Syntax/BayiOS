@@ -171,6 +171,88 @@ def _offer_input(ids: dict[str, uuid.UUID], keys: tuple[str, ...]) -> OfferInput
     )
 
 
+def _setup_qualifying_campaign() -> tuple[FakeUnitOfWork, dict[str, uuid.UUID]]:
+    uow = FakeUnitOfWork()
+    categories = {
+        "fridge": ProductCategory(
+            id=uuid.uuid4(),
+            name="Buzdolabı",
+            name_normalized="buzdolabi",
+            commission_group="other",
+        ),
+        "dish": ProductCategory(
+            id=uuid.uuid4(),
+            name="Bulaşık Makinesi",
+            name_normalized="bulasik makinesi",
+            commission_group="other",
+        ),
+    }
+    for category in categories.values():
+        uow.products.add_category(category)
+    products = {
+        "p1": Product(
+            id=uuid.uuid4(),
+            name="383510 EI",
+            name_normalized="383510 ei",
+            regular_price=Decimal("89799.00"),
+            website_discounted_price=Decimal("86299.00"),
+            physical_stock=1,
+            category_id=categories["fridge"].id,
+        ),
+        "p3": Product(
+            id=uuid.uuid4(),
+            name="A 811 i sd",
+            name_normalized="a 811 i sd",
+            regular_price=Decimal("46499.00"),
+            website_discounted_price=Decimal("41499.00"),
+            physical_stock=1,
+            category_id=categories["dish"].id,
+        ),
+    }
+    for product in products.values():
+        uow.products.add(product)
+
+    create_campaign(
+        uow,
+        CampaignInput(
+            name="Bulaşık ile buzdolabı",
+            campaign_type=CampaignType.PRODUCT_DISCOUNT,
+            starts_at=NOW - timedelta(days=1),
+            ends_at=NOW + timedelta(days=30),
+            base_price_type=BasePriceType.REGULAR,
+            discount_type=DiscountType.FIXED_AMOUNT,
+            discount_value=Decimal(10000),
+            products=(
+                CampaignProductInput(
+                    products["p1"].id,
+                    ProductRelationType.BENEFIT,
+                    discount_type=DiscountType.FIXED_AMOUNT,
+                    discount_value=Decimal(10000),
+                    base_price_type=BasePriceType.REGULAR,
+                ),
+                CampaignProductInput(
+                    products["p3"].id, ProductRelationType.QUALIFYING
+                ),
+            ),
+        ),
+    )
+    return uow, {key: product.id for key, product in products.items()}
+
+
+def test_qualifying_product_uses_campaign_without_oliz_share() -> None:
+    uow, ids = _setup_qualifying_campaign()
+
+    with uow:
+        prepared = _prepare_items(uow, _offer_input(ids, ("p1", "p3")))
+
+    by_name = {item.product.name: item for item in prepared}
+    assert by_name["383510 EI"].company.source.value == "campaign"
+    assert by_name["383510 EI"].company.discount_amount == Decimal("10000.00")
+    assert by_name["A 811 i sd"].company.source.value == "campaign"
+    assert by_name["A 811 i sd"].company.discount_amount == Decimal("0.00")
+    assert by_name["A 811 i sd"].company.share_amount == Decimal("0.00")
+
+
 def test_basket_without_dryer_matches_pos_total() -> None:
     uow, ids = _setup()
     with uow:

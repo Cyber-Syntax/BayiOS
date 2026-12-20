@@ -79,6 +79,31 @@ def _bundle(*, qualifying: tuple[str, ...] = ("p1", "p2", "p3")) -> CampaignCont
     )
 
 
+def _qualifying_campaign() -> CampaignContract:
+    return CampaignContract(
+        name="Bulaşık ile buzdolabı",
+        campaign_type=CampaignType.PRODUCT_DISCOUNT,
+        starts_at=NOW,
+        ends_at=NOW,
+        base_price_type=BasePriceType.REGULAR,
+        discount_type=DiscountType.FIXED_AMOUNT,
+        discount_value=Decimal(10000),
+        products=(
+            CampaignProductLink(
+                "p1",
+                "Buzdolabı",
+                ProductRelationType.BENEFIT,
+                discount_type=DiscountType.FIXED_AMOUNT,
+                discount_value=Decimal(10000),
+                base_price_type=BasePriceType.REGULAR,
+            ),
+            CampaignProductLink(
+                "p3", "Bulaşık", ProductRelationType.QUALIFYING
+            ),
+        ),
+    )
+
+
 def _campaigns(*contracts: CampaignContract) -> list[BasketCampaign]:
     return [
         BasketCampaign(
@@ -100,6 +125,17 @@ def _base_lines() -> list[BasketLine]:
     ]
 
 
+def _qualifying_lines(*, dishwasher_website: Decimal) -> list[BasketLine]:
+    return [
+        BasketLine(
+            "l1", "p1", "cat-fridge", 1, Decimal(89799), Decimal(86299)
+        ),
+        BasketLine(
+            "l3", "p3", "cat-dish", 1, Decimal(46499), dishwasher_website
+        ),
+    ]
+
+
 def _total(lines) -> Decimal:
     return sum(
         (benefit.unit_discount for benefit in lines.values()),
@@ -117,16 +153,58 @@ def test_wedding_and_oliz_choose_best_per_line() -> None:
     assert _total(resolution.lines) == Decimal("18739.80")
 
 
-def test_explicit_campaign_still_uses_cheaper_oliz() -> None:
+def test_qualifying_campaign_suppresses_trigger_oliz_when_campaign_wins() -> None:
+    resolution = resolve_basket(
+        _qualifying_lines(dishwasher_website=Decimal(41499)),
+        _campaigns(_qualifying_campaign()),
+    )
+
+    assert resolution.lines["l1"].source == "campaign"
+    assert resolution.lines["l1"].unit_discount == Decimal("10000.00")
+    assert resolution.lines["l3"].source == "campaign"
+    assert resolution.lines["l3"].unit_discount == Decimal("0.00")
+    assert _total(resolution.lines) == Decimal("10000.00")
+
+
+def test_qualifying_campaign_uses_oliz_when_group_oliz_is_better() -> None:
+    resolution = resolve_basket(
+        _qualifying_lines(dishwasher_website=Decimal(26499)),
+        _campaigns(_qualifying_campaign()),
+    )
+
+    assert resolution.lines["l1"].source == "oliz"
+    assert resolution.lines["l1"].unit_discount == Decimal("3500.00")
+    assert resolution.lines["l3"].source == "oliz"
+    assert resolution.lines["l3"].unit_discount == Decimal("20000.00")
+    assert _total(resolution.lines) == Decimal("23500.00")
+
+
+def test_explicit_qualifying_campaign_forces_campaign_group() -> None:
+    resolution = resolve_basket(
+        _qualifying_lines(dishwasher_website=Decimal(26499)),
+        _campaigns(_qualifying_campaign()),
+        preferences={"l1": "c0"},
+    )
+
+    assert resolution.lines["l1"].source == "campaign"
+    assert resolution.lines["l3"].source == "campaign"
+    assert resolution.lines["l3"].unit_discount == Decimal("0.00")
+
+
+def test_explicit_campaign_excludes_oliz_for_selected_line() -> None:
     resolution = resolve_basket(
         _base_lines(),
         _campaigns(_dugun()),
         preferences={"l3": "c0"},
     )
 
-    assert resolution.lines["l3"].source == "oliz"
-    assert resolution.lines["l3"].campaign_name == "Oliz"
-    assert resolution.lines["l3"].unit_discount == Decimal("5000.00")
+    assert resolution.lines["l3"].source == "campaign"
+    assert resolution.lines["l3"].campaign_name == "Düğün"
+    assert resolution.lines["l3"].unit_discount == Decimal("4649.90")
+    # The unselected wash line can still use its campaign, while other
+    # auto-selected lines continue to compare campaign and Oliz normally.
+    assert resolution.lines["l1"].source == "campaign"
+    assert resolution.lines["l2"].source == "campaign"
 
 
 def test_bundle_is_one_time_and_allocated_pro_rata() -> None:
