@@ -404,91 +404,10 @@
   </a>
 </div>
 
-<!-- Edit Product Modal -->
-<div x-show="showEditModal" class="modal-backdrop modal-backdrop-full" x-cloak @click.self="showEditModal = false">
-  <div class="modal-box modal-box-full product-edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-product-title">
-    <div class="modal-header">
-      <div>
-        <h2 id="edit-product-title">Ürün Bilgilerini Düzenle</h2>
-        <p>Ürün, bayi fiyatı, scraper ID ve fiziksel stok tek işlemde kaydedilir; boş bırakılan fiyat alanları temizlenir.</p>
-      </div>
-      <button type="button" class="modal-close" @click="showEditModal = false" aria-label="Kapat">{{ icon("close") }}</button>
-    </div>
-    <form method="post" action="/products/{{ product.id }}/edit">
-      <input type="hidden" name="return_to" value="{{ return_to }}">
-      <input type="hidden" name="expected_updated_at" value="{{ product.updated_at.isoformat() }}">
-      <input type="hidden" name="expected_dealer_pricing_updated_at" value="{{ dealer_pricing.updated_at.isoformat() if dealer_pricing and dealer_pricing.updated_at else 'none' }}">
-      <h3 class="form-section-title">Ürün</h3>
-      <div class="form-group">
-        <label for="edit-product-name">Ürün Adı *</label>
-        <input type="text" id="edit-product-name" name="name" class="form-control" value="{{ product.name }}" required>
-      </div>
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="edit-product-external-id">Scraper ID</label>
-          <input type="text" id="edit-product-external-id" name="external_id" class="form-control" value="{{ product.external_id or '' }}" placeholder="örn: 7188220260" autocomplete="off">
-          <span class="form-hint">Boş bırakılırsa ID temizlenir; eski ID alias olarak korunur.</span>
-        </div>
-        <div class="form-group">
-          <label for="edit-product-category">Kategori</label>
-          <select id="edit-product-category" name="category_id" class="form-control">
-            <option value="">Kategorisiz</option>
-            {% for category in categories %}
-            <option value="{{ category.id }}" {% if product.category_id == category.id %}selected{% endif %}>{{ category.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-
-      <h3 class="form-section-title">Fiyatlar</h3>
-      <div class="form-grid-3">
-        <div class="form-group">
-          <label for="edit-product-regular">Normal Fiyat (TL)</label>
-          <input type="text" id="edit-product-regular" name="regular_price" class="form-control" value="{{ product.regular_price if product.regular_price is not none else '' }}" inputmode="decimal">
-        </div>
-        <div class="form-group">
-          <label for="edit-product-oliz">Oliz / İndirimli Fiyat</label>
-          <input type="text" id="edit-product-oliz" name="website_discounted_price" class="form-control" value="{{ product.website_discounted_price if product.website_discounted_price is not none else '' }}" inputmode="decimal">
-        </div>
-        <div class="form-group">
-          <label for="edit-product-cost">Alış Maliyeti (TL)</label>
-          <input type="text" id="edit-product-cost" name="cost_price" class="form-control" value="{{ product.cost_price if product.cost_price is not none else '' }}" inputmode="decimal">
-        </div>
-      </div>
-
-      <h3 class="form-section-title">Bayi Fiyatı</h3>
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="edit-dealer-cash">Nakit Taban (TL)</label>
-          <input type="text" id="edit-dealer-cash" name="cash_floor_price" class="form-control" value="{{ dealer_pricing.cash_floor_price if dealer_pricing and dealer_pricing.cash_floor_price is not none else '' }}" inputmode="decimal">
-        </div>
-        <div class="form-group">
-          <label for="edit-dealer-card">Kart Taban (TL)</label>
-          <input type="text" id="edit-dealer-card" name="card_floor_price" class="form-control" value="{{ dealer_pricing.card_floor_price if dealer_pricing and dealer_pricing.card_floor_price is not none else '' }}" inputmode="decimal">
-        </div>
-      </div>
-      <div class="form-group">
-        <label for="edit-dealer-note">Bayi Notu</label>
-        <input type="text" id="edit-dealer-note" name="dealer_note" class="form-control" value="{{ dealer_pricing.note if dealer_pricing and dealer_pricing.note else '' }}" placeholder="örn: Kasım ayı bayi fiyatı">
-        <span class="form-hint">Boş bırakılan taban fiyat temizlenir. Yalnızca değer değiştiğinde bayi fiyat geçmişi oluşur.</span>
-      </div>
-
-      <h3 class="form-section-title">Stok</h3>
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="edit-product-stock">Fiziksel Stok *</label>
-          <input type="number" id="edit-product-stock" name="physical_stock" class="form-control" value="{{ product.physical_stock }}" min="0" required inputmode="numeric">
-          <span class="form-hint">Değer değişmezse stok hareketi yazılmaz.</span>
-        </div>
-      </div>
-
-      <div class="modal-actions">
-        <button type="button" class="btn" @click="showEditModal = false">Vazgeç</button>
-        <button type="submit" class="btn btn-primary">Kaydet</button>
-      </div>
-    </form>
-  </div>
-</div>
+{# The product detail and contextual product modals must include the same edit form partial. #}
+{% set modal_open_expression = "showEditModal" %}
+{% set modal_close_expression = "showEditModal = false" %}
+{% include "products/_edit_modal.html" %}
 
 <!-- Two-Step Delete Modal -->
 <div x-show="showDeleteModal" class="modal-backdrop" x-cloak @click.self="showDeleteModal = false">

@@ -40,6 +40,7 @@ from bayios.application.offers import (
     reserve_offer,
     sell_offer,
     set_offer_status,
+    sync_offer_costs,
     update_offer,
     update_offer_date,
 )
@@ -586,6 +587,25 @@ def refresh_offer_costs_route(
         )
     return RedirectResponse(
         url=f"/offers/{offer_id}?{urlencode({'msg': 'costs_updated', 'count': count})}",
+        status_code=303,
+    )
+
+
+@router.post("/{offer_id}/sync-costs")
+def sync_offer_costs_route(
+    offer_id: uuid.UUID,
+    uow: UnitOfWorkDep,
+    actor: ActorDep,
+) -> RedirectResponse:
+    try:
+        count = sync_offer_costs(uow, offer_id, actor)
+    except (ValidationError, NotFoundError) as exc:
+        return RedirectResponse(
+            url=f"/offers/{offer_id}?{urlencode({'msg': f'error:{exc}'})}",
+            status_code=303,
+        )
+    return RedirectResponse(
+        url=f"/offers/{offer_id}?{urlencode({'msg': 'costs_synced', 'count': count})}",
         status_code=303,
     )
 

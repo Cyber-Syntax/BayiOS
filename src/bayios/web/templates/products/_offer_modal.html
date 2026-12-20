@@ -1,0 +1,5 @@
+{# Offer context uses the same complete product edit modal as the product detail page. #}
+{% set modal_open_expression = "productModalOpen" %}
+{% set modal_close_expression = "productModalOpen = false" %}
+{% set return_to = "/offers/" ~ offer_id %}
+{% include "products/_edit_modal.html" %}

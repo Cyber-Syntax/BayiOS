@@ -854,6 +854,31 @@ def test_draft_offer_can_refresh_missing_cost(
     assert "Eksik Maliyeti Güncelle" not in page.text
 
 
+def test_offer_cost_sync_is_available_and_explicitly_updates_snapshot(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    product.cost_price = Decimal("800.00")
+    created = _post_offer(client, product.id)
+    offer_id = _offer_id_from_location(created.headers["location"])
+    saved = get_offer_detail(fake_uow, offer_id)
+    assert saved is not None
+    previous_cost = saved.items[0].cost_price_snapshot
+
+    product.cost_price = Decimal("900.00")
+    detail = client.get(f"/offers/{offer_id}")
+    assert "Teklif Maliyetlerini Güncelle" in detail.text
+    unchanged = get_offer_detail(fake_uow, offer_id)
+    assert unchanged is not None
+    assert unchanged.items[0].cost_price_snapshot == previous_cost
+
+    response = client.post(f"/offers/{offer_id}/sync-costs", follow_redirects=False)
+    assert response.status_code == 303
+    updated = get_offer_detail(fake_uow, offer_id)
+    assert updated is not None
+    assert updated.items[0].cost_price_snapshot == Decimal("900.00")
+
+
 def test_offer_detail_sell_modal_requires_reason_when_stock_short(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:
@@ -1316,3 +1341,25 @@ def test_offer_detail_product_names_link_to_product_page(
     assert detail.status_code == 200
     assert f'href="/products/{product.id}"' in detail.text
     assert "Ürün detayını aç" in detail.text
+
+
+def test_offer_detail_shows_product_updated_message(
+    client: TestClient, fake_uow: FakeUnitOfWork
+) -> None:
+    product = next(iter(fake_uow.products.get_all()))
+    offer_id = create_offer(
+        fake_uow,
+        OfferInput(
+            customer_name="Ürün Güncelleme Mesajı",
+            customer_phone=None,
+            payment_type=PaymentType.CASH,
+            dealer_discount_percent=Decimal(10),
+            items=(OfferItemInput(product.id, 1),),
+        ),
+    )
+
+    response = client.get(f"/offers/{offer_id}?msg=product_updated")
+
+    assert response.status_code == 200
+    assert "Ürün bilgileri güncellendi" in response.text
+    assert "fiyat ve maliyet snapshot'ları değişmedi" in response.text

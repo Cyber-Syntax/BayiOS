@@ -8,6 +8,8 @@
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif oluşturuldu.</span></div>
 {% elif msg == 'updated' %}
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif güncellendi.</span></div>
+{% elif msg == 'product_updated' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> Ürün bilgileri güncellendi. Teklifteki mevcut fiyat ve maliyet snapshot'ları değişmedi.</span></div>
 {% elif msg == 'status' %}
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif durumu güncellendi.</span></div>
 {% elif msg == 'reserved' %}
@@ -18,6 +20,8 @@
 <div class="alert alert-success"><span><strong>Başarılı:</strong> Teklif tarihi güncellendi; fiyat ve maliyet kayıtları değişmedi.</span></div>
 {% elif msg == 'costs_updated' %}
 <div class="alert alert-success"><span><strong>Başarılı:</strong> {{ request.query_params.get('count', '0') }} eksik maliyet satırı güncellendi.</span></div>
+{% elif msg == 'costs_synced' %}
+<div class="alert alert-success"><span><strong>Başarılı:</strong> {{ request.query_params.get('count', '0') }} teklif satırının maliyeti güncel ürün maliyetiyle eşitlendi.</span></div>
 {% elif msg and msg.startswith('error:') %}
 <div class="alert alert-danger"><span><strong>İşlem yapılamadı:</strong> {{ msg[6:] }}</span></div>
 {% endif %}
@@ -25,7 +29,8 @@
 {% set ns = namespace(has_oliz=false) %}
 {% for item in detail.items %}{% if item.website_price_snapshot %}{% set ns.has_oliz = true %}{% endif %}{% endfor %}
 
-<div class="offer-detail-page" x-data="{ showSellModal: false }" @keydown.escape.window="showSellModal = false">
+<div class="offer-detail-page" x-data="{ showSellModal: false, productModalOpen: false }" @keydown.escape.window="showSellModal = false; productModalOpen = false">
+<div id="offer-product-modal" x-show="productModalOpen" x-cloak></div>
 <div class="page-header">
   <div class="page-heading">
     <a class="breadcrumb" href="{{ return_to }}">{{ icon("arrow-left", "icon icon-sm") }} Teklifler</a>
@@ -168,7 +173,7 @@
           <tr>
             <td data-label="Ürün">
               {% if item.product_id %}
-              <strong><a href="/products/{{ item.product_id }}" title="Ürün detayını aç">{{ item.product_name_snapshot }}</a></strong>
+              <strong><a href="/products/{{ item.product_id }}" hx-get="/products/{{ item.product_id }}/offer-modal?offer_id={{ offer.id }}" hx-target="#offer-product-modal" hx-swap="innerHTML" @click.prevent="productModalOpen = true" title="Ürün detayını aç">{{ item.product_name_snapshot }}</a></strong>
               {% else %}
               <strong>{{ item.product_name_snapshot }}</strong>
               {% endif %}
@@ -235,9 +240,12 @@
         {% if profit_summary.manual_adjustment %}<div class="offer-profit-row"><span>Manuel toplam farkı</span><strong>{{ profit_summary.manual_adjustment | tr_money }} TL</strong></div>{% endif %}
       </div>
     </div>
-    {% if profit_summary.has_missing_cost %}
-    <div class="offer-profit-warning"><span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span><form method="post" action="/offers/{{ offer.id }}/refresh-costs"><button type="submit" class="btn btn-sm btn-warning">Eksik Maliyeti Güncelle</button></form></div>
-    {% endif %}
+    <div class="offer-cost-actions">
+      {% if profit_summary.has_missing_cost %}
+      <div class="offer-profit-warning"><span>Bazı satırlarda maliyet tanımlı değil; toplam kâr yalnızca maliyeti bilinen satırları kapsar.</span><form method="post" action="/offers/{{ offer.id }}/refresh-costs"><button type="submit" class="btn btn-sm btn-warning">Eksik Maliyeti Güncelle</button></form></div>
+      {% endif %}
+      <form method="post" action="/offers/{{ offer.id }}/sync-costs"><button type="submit" class="btn btn-sm">Teklif Maliyetlerini Güncelle</button><span class="form-hint">Güncel ürün maliyetlerini teklife uygular; fiyat ve indirimleri değiştirmez.</span></form>
+    </div>
     <details class="offer-profit-details">
       <summary>Satır bazında kâr ve komisyon ayrıntısı</summary>
       <div class="offer-profit-lines">
@@ -245,7 +253,7 @@
         <article class="offer-profit-line">
           <header class="offer-profit-line-heading">
             <div class="offer-profit-product">
-              {% if line.item.product_id %}<a href="/products/{{ line.item.product_id }}" title="Ürün detayını aç">{{ line.item.product_name_snapshot }}</a>{% else %}<strong>{{ line.item.product_name_snapshot }}</strong>{% endif %}
+              {% if line.item.product_id %}<a href="/products/{{ line.item.product_id }}" hx-get="/products/{{ line.item.product_id }}/offer-modal?offer_id={{ offer.id }}" hx-target="#offer-product-modal" hx-swap="innerHTML" @click.prevent="productModalOpen = true" title="Ürün detayını aç">{{ line.item.product_name_snapshot }}</a>{% else %}<strong>{{ line.item.product_name_snapshot }}</strong>{% endif %}
               <span>{{ line.quantity }} adet · {% if line.installment_count == 0 %}Nakit{% else %}{{ line.installment_count }} taksit{% endif %}</span>
             </div>
             <div class="offer-profit-line-result">
