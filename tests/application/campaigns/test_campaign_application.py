@@ -33,8 +33,8 @@ from bayios.domain.campaigns import (
 from bayios.domain.offers import PaymentType
 from tests.fakes import FakeUnitOfWork
 
-NOW = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
-END = datetime(2026, 12, 31, 23, 59, tzinfo=UTC)
+NOW = datetime.now(UTC) - timedelta(days=1)
+END = datetime.now(UTC) + timedelta(days=30)
 
 
 def _product() -> Product:
