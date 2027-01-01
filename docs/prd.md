@@ -643,7 +643,7 @@ Kampanyalar `starts_at`–`ends_at` aralığına göre `as_of` tarihiyle sorgula
 
 **FR-OFFER-06 (P0):** Teklif oluşturulduğu andaki ürün fiyatı, bayi fiyatı, kampanya açıklaması, komisyon oranı ve teklif satırları snapshot olarak saklanmalıdır. Sonradan ürün fiyatı değişince eski teklif değişmemelidir.
 
-**FR-OFFER-29 (P0) — Teklifte Bağlamı Korumalı Ürün Düzenleme:** Teklif satırındaki ürün adına basıldığında ortak ürün düzenleme modalı teklif ekranı üzerinde açılır; bütün ürün düzenleme alanları bulunur. Kaydetme aynı teklife döner. Ürün güncellemesi teklif satırlarının var olan maliyet snapshot'ını değiştirmez; eksik maliyet snapshot'ları teklif ekranındaki “Eksik Maliyeti Güncelle” eylemiyle ayrıca alınır.
+**FR-OFFER-29 (P0) — Teklifte Bağlamı Korumalı Ürün Düzenleme:** Teklif satırındaki ürün adına basıldığında ortak ürün düzenleme modalı teklif ekranı üzerinde açılır; bütün ürün düzenleme alanları bulunur. Kaydetme aynı teklife döner. Ürün güncellemesi teklif satırlarının var olan maliyet snapshot'ını değiştirmez; eksik maliyet snapshot'ları teklif ekranındaki “Teklif Maliyetlerini Güncelle” eylemiyle ayrıca alınır.
 
 **FR-OFFER-30 (P0) — Teklif Maliyetini İsteğe Bağlı Yenileme:** Teklif detayında çalışan güncel ürün maliyetlerini açık bir eylemle mevcut teklif maliyet snapshot'larına uygulayabilmelidir. Ürün maliyetini düzenlemek teklifi kendiliğinden değiştirmez. Yalnızca farklı ve tanımlı ürün maliyetleri yenilenir; geçmiş değerler bu eylem seçilene kadar korunur.
 

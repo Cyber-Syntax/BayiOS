@@ -36,7 +36,6 @@ from bayios.application.offers import (
     preview_offer_comparison,
     preview_offer_line,
     preview_offer_sale,
-    refresh_offer_missing_costs,
     reserve_offer,
     sell_offer,
     set_offer_status,
@@ -568,25 +567,6 @@ def update_offer_date_route(
         )
     return RedirectResponse(
         url=f"/offers/{offer_id}?{urlencode({'msg': 'date_updated'})}",
-        status_code=303,
-    )
-
-
-@router.post("/{offer_id}/refresh-costs")
-def refresh_offer_costs_route(
-    offer_id: uuid.UUID,
-    uow: UnitOfWorkDep,
-    actor: ActorDep,
-) -> RedirectResponse:
-    try:
-        count = refresh_offer_missing_costs(uow, offer_id, actor)
-    except (ValidationError, NotFoundError) as exc:
-        return RedirectResponse(
-            url=f"/offers/{offer_id}?{urlencode({'msg': f'error:{exc}'})}",
-            status_code=303,
-        )
-    return RedirectResponse(
-        url=f"/offers/{offer_id}?{urlencode({'msg': 'costs_updated', 'count': count})}",
         status_code=303,
     )
 
