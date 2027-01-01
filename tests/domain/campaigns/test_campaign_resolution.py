@@ -180,6 +180,58 @@ def test_qualifying_campaign_uses_oliz_when_group_oliz_is_better() -> None:
     assert _total(resolution.lines) == Decimal("23500.00")
 
 
+def test_mixed_flat_campaign_keeps_qualifying_group_without_flat_allocation() -> None:
+    campaign = CampaignContract(
+        name="Synthetic mixed qualifying campaign",
+        campaign_type=CampaignType.PRODUCT_DISCOUNT,
+        starts_at=NOW,
+        ends_at=NOW,
+        base_price_type=BasePriceType.REGULAR,
+        discount_type=DiscountType.PERCENT,
+        discount_value=Decimal(10),
+        products=(
+            CampaignProductLink(
+                "qualifying",
+                "Synthetic qualifying product",
+                ProductRelationType.QUALIFYING,
+            ),
+            CampaignProductLink(
+                "per-unit",
+                "Synthetic per-unit product",
+                ProductRelationType.BENEFIT,
+                discount_type=DiscountType.PERCENT,
+                discount_value=Decimal(50),
+            ),
+            CampaignProductLink(
+                None,
+                "Absent flat target",
+                ProductRelationType.BENEFIT,
+                category_id="absent-category",
+                discount_type=DiscountType.FIXED_AMOUNT,
+                discount_value=Decimal(50),
+                applies_per_unit=False,
+            ),
+        ),
+    )
+    lines = [
+        BasketLine(
+            "qualifying-line",
+            "qualifying",
+            None,
+            1,
+            Decimal(1000),
+            Decimal(900),
+        ),
+        BasketLine("per-unit-line", "per-unit", None, 1, Decimal(1000), None),
+    ]
+
+    resolution = resolve_basket(lines, _campaigns(campaign))
+
+    assert resolution.lines["per-unit-line"].unit_discount == Decimal("500.00")
+    assert resolution.lines["qualifying-line"].source == "campaign"
+    assert resolution.lines["qualifying-line"].unit_discount == Decimal("0.00")
+
+
 def test_explicit_qualifying_campaign_forces_campaign_group() -> None:
     resolution = resolve_basket(
         _qualifying_lines(dishwasher_website=Decimal(26499)),
