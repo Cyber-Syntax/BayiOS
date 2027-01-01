@@ -53,6 +53,15 @@ class SqlAlchemyStockCountRepository:
             .limit(limit)
         ).all()
 
+    def reassign_category_sessions(
+        self, source_id: uuid.UUID, target_id: uuid.UUID
+    ) -> None:
+        self._session.execute(
+            sa.update(StockCountSession)
+            .where(StockCountSession.category_id == source_id)
+            .values(category_id=target_id)
+        )
+
     def delete_item(self, item: StockCountItem) -> None:
         self._session.delete(item)
 

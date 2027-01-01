@@ -392,6 +392,7 @@ def merge_categories(
             raise NotFoundError("Birleştirilecek kategori bulunamadı.")
         uow.products.reassign_category(source_id, target_id)
         uow.commissions.merge_category_limits(source_id, target_id)
+        uow.stock_counts.reassign_category_sessions(source_id, target_id)
         uow.products.delete_category(source_id)
         uow.commit()
 

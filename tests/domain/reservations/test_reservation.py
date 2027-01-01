@@ -327,6 +327,25 @@ def test_change_quantity_rejects_terminal_line() -> None:
         cancelled.change_quantity(3)
 
 
+def test_change_quantity_to_closed_quantity_sets_terminal_status() -> None:
+    delivered = ReservationItem(
+        product_id="a",
+        quantity=4,
+        delivered_quantity=2,
+        status=ReservationStatus.DELIVERY_REQUESTED,
+    ).change_quantity(2)
+    cancelled = ReservationItem(
+        product_id="b",
+        quantity=4,
+        cancelled_quantity=3,
+    ).change_quantity(3)
+
+    assert delivered.status is ReservationStatus.DELIVERED
+    assert delivered.open_quantity == 0
+    assert cancelled.status is ReservationStatus.CANCELLED
+    assert cancelled.open_quantity == 0
+
+
 def test_line_with_closed_quantity_cannot_be_removed() -> None:
     items = (ReservationItem(product_id="a", quantity=2, delivered_quantity=1),)
 
@@ -396,6 +415,13 @@ def test_reminder_status_resolves_when_all_lines_are_closed() -> None:
 
     assert is_reservation_resolved(items)
     assert next_reminder_status(ReminderStatus.PENDING, items) is (
+        ReminderStatus.RESOLVED
+    )
+
+
+def test_empty_reservation_is_resolved() -> None:
+    assert is_reservation_resolved(())
+    assert next_reminder_status(ReminderStatus.PENDING, ()) is (
         ReminderStatus.RESOLVED
     )
 

@@ -116,7 +116,14 @@ class ReservationItem:
             raise ValueError(
                 "Miktar, teslim ve iptal edilen miktarların altına inemez."
             )
-        return replace(self, quantity=new_quantity)
+        status = self.status
+        if new_quantity == closed_quantity:
+            status = (
+                ReservationStatus.DELIVERED
+                if self.delivered_quantity > 0
+                else ReservationStatus.CANCELLED
+            )
+        return replace(self, quantity=new_quantity, status=status)
 
     def deliver(
         self,
@@ -359,7 +366,7 @@ def default_snooze_due(reference: datetime) -> datetime:
 
 def is_reservation_resolved(items: Sequence[ReservationItem]) -> bool:
     """A reservation is resolved when no line keeps an open quantity."""
-    return bool(items) and all(item.open_quantity == 0 for item in items)
+    return all(item.open_quantity == 0 for item in items)
 
 
 def next_reminder_status(
@@ -367,8 +374,6 @@ def next_reminder_status(
     items: Sequence[ReservationItem],
 ) -> ReminderStatus:
     """Resolve finished reservations and reopen them when a line is added again."""
-    if not items:
-        return current
     if is_reservation_resolved(items):
         return ReminderStatus.RESOLVED
     if current is ReminderStatus.RESOLVED:

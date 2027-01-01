@@ -64,6 +64,7 @@ class ProductImportRow:
     details: dict[str, object] | None = None
     details_present: bool = False
     details_error: str | None = None
+    clear_regular_price: bool = False
     clear_cost_price: bool = False
     clear_cash_floor_price: bool = False
     clear_card_floor_price: bool = False
@@ -320,8 +321,11 @@ def preview_product_import(
             warnings.append("scraped_at geçerli bir ISO tarih değil.")
             scraped_at = None
 
-        normalized_price = _normalize_decimal(regular_price)
-        if regular_price and normalized_price is None:
+        clear_regular_price = _is_clear(regular_price)
+        normalized_price = (
+            None if clear_regular_price else _normalize_decimal(regular_price)
+        )
+        if regular_price and not clear_regular_price and normalized_price is None:
             errors.append("Perakende fiyat sayısal olmalıdır.")
         if normalized_price is not None and Decimal(normalized_price) <= 0:
             normalized_price = None
@@ -444,6 +448,7 @@ def preview_product_import(
             details=details,
             details_present=details_present,
             details_error=details_error,
+            clear_regular_price=clear_regular_price,
             clear_cost_price=clear_cost,
             clear_cash_floor_price=clear_cash,
             clear_card_floor_price=clear_card,
@@ -574,7 +579,10 @@ def _product_changes(
             current_category or ""
         ) != normalize_category_name(row.category_name):
             changes.append("Kategori")
-    if (
+    if row.clear_regular_price:
+        if product.regular_price is not None:
+            changes.append("Perakende fiyat (temizle)")
+    elif (
         row.regular_price is not None
         and product.regular_price != Decimal(row.regular_price)
     ):
@@ -1092,18 +1100,25 @@ def commit_product_import(
             if product.name != row.product_name:
                 rename(product, row.product_name)
 
-            if row.regular_price is not None:
-                new_regular = Decimal(row.regular_price)
-                if product.regular_price != new_regular:
-                    add_price_history(
-                        product,
-                        "regular_price",
-                        product.regular_price,
-                        new_regular,
-                        changed_at=price_changed_at,
-                    )
-                    product.regular_price = new_regular
-                    product.last_price_changed_at = price_changed_at
+            new_regular = (
+                None
+                if row.clear_regular_price
+                else (
+                    Decimal(row.regular_price)
+                    if row.regular_price is not None
+                    else product.regular_price
+                )
+            )
+            if product.regular_price != new_regular:
+                add_price_history(
+                    product,
+                    "regular_price",
+                    product.regular_price,
+                    new_regular,
+                    changed_at=price_changed_at,
+                )
+                product.regular_price = new_regular
+                product.last_price_changed_at = price_changed_at
 
             if (
                 chosen_decision == "clear_discount"
@@ -1593,7 +1608,7 @@ def _normalize_decimal(value: str) -> str | None:
         number = Decimal(candidate)
     except InvalidOperation:
         return None
-    if number < 0:
+    if not number.is_finite() or number < 0:
         return None
     return format(number, "f")
 
@@ -1605,6 +1620,10 @@ def _normalize_quantity(value: str) -> str | None:
         number = Decimal(value)
     except InvalidOperation:
         return None
-    if number < 0 or number != number.to_integral_value():
+    if (
+        not number.is_finite()
+        or number < 0
+        or number != number.to_integral_value()
+    ):
         return None
     return format(number, "f").split(".")[0]

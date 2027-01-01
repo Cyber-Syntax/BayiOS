@@ -416,20 +416,11 @@ def _campaign_reaches_basket(
         campaign.campaign_id, qualifying, lines, allowed_by_line
     ):
         return False
-    if contract.explicit_benefit_links:
+    if contract.benefit_links:
         return bool(
             _matching_lines(
                 campaign.campaign_id,
-                contract.explicit_benefit_links,
-                lines,
-                allowed_by_line,
-            )
-        )
-    if contract.legacy_benefit_links:
-        return bool(
-            _matching_lines(
-                campaign.campaign_id,
-                contract.legacy_benefit_links,
+                contract.benefit_links,
                 lines,
                 allowed_by_line,
             )
@@ -569,9 +560,7 @@ def _apply_qualifying_campaign_groups(
         contract = campaign.contract
         if not contract.qualifying_links or contract.one_time_links:
             continue
-        benefit_links = (
-            contract.explicit_benefit_links or contract.legacy_benefit_links
-        )
+        benefit_links = contract.benefit_links
         benefit_links = tuple(
             link for link in benefit_links if link.applies_per_unit is not False
         )
@@ -762,7 +751,7 @@ def _per_line_benefit(
     campaign: BasketCampaign, line: BasketLine
 ) -> LineBenefit | None:
     contract = campaign.contract
-    links = contract.explicit_benefit_links or contract.legacy_benefit_links
+    links = contract.benefit_links
     links = tuple(
         link for link in links if link.applies_per_unit is not False
     )

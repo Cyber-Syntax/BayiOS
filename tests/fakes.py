@@ -443,6 +443,13 @@ class FakeStockCountRepository:
         )
         return sessions[:limit]
 
+    def reassign_category_sessions(
+        self, source_id: uuid.UUID, target_id: uuid.UUID
+    ) -> None:
+        for session in self.sessions.values():
+            if session.category_id == source_id:
+                session.category_id = target_id
+
     def delete_item(self, item: StockCountItem) -> None:
         bucket = self.items.get(item.session_id, [])
         if item in bucket:

@@ -333,11 +333,23 @@ def _matching_rates(
         )
     ]
     if bank_id is not None:
-        bank_specific = [
-            rate for rate in candidates if rate.bank_id == bank_id
-        ]
-        if bank_specific:
-            return bank_specific
+        bank_specific = [rate for rate in candidates if rate.bank_id == bank_id]
+        if installment_count is not None:
+            if bank_specific:
+                return bank_specific
+        else:
+            overridden_installments = {
+                rate.installment_count for rate in bank_specific
+            }
+            return [
+                rate
+                for rate in candidates
+                if rate.bank_id == bank_id
+                or (
+                    rate.bank_id is None
+                    and rate.installment_count not in overridden_installments
+                )
+            ]
     return [rate for rate in candidates if rate.bank_id is None]
 
 
@@ -475,12 +487,6 @@ def period_bounds(year: int, month: int) -> tuple[datetime, datetime]:
     return start, end
 
 
-def _period_date(value: datetime) -> date:
-    if value.tzinfo is not None:
-        return value.astimezone(COMMISSION_PERIOD_TIMEZONE).date()
-    return value.date()
-
-
 def next_month(year: int, month: int, offset: int = 1) -> tuple[int, int]:
     index = year * 12 + (month - 1) + offset
     return index // 12, index % 12 + 1
@@ -499,9 +505,9 @@ def validate_period(
     except (ValueError, AttributeError) as exc:
         raise ValueError("Dönem anahtarı YYYY-MM biçiminde olmalıdır.") from exc
     expected_start, expected_end = period_bounds(year, month)
-    if _period_date(valid_from) != expected_start.date():
+    if valid_from != expected_start:
         raise ValueError("Dönem başlangıcı ayın ilk günü olmalıdır.")
-    if _period_date(valid_until) != expected_end.date():
+    if valid_until != expected_end:
         raise ValueError("Dönem bitişi ayın son günü olmalıdır.")
     if status not in CommissionPeriodStatus:
         raise ValueError("Geçersiz komisyon dönemi durumu.")

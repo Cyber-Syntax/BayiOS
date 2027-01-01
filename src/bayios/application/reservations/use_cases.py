@@ -513,12 +513,14 @@ def update_reservation_item_quantity(
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
 
+        old_status = ReservationStatus(line.status)
         line.quantity = updated.quantity
+        line.status = updated.status.value
         uow.reservations.add_event(
             _new_event(
                 line,
-                old_status=ReservationStatus(line.status),
-                new_status=ReservationStatus(line.status),
+                old_status=old_status,
+                new_status=updated.status,
                 quantity_delta=updated.quantity - old_quantity,
                 note=note or f"Miktar güncellendi: {old_quantity} → {updated.quantity}",
                 actor=actor,

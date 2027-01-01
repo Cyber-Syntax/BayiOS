@@ -173,6 +173,7 @@
               {% if row.regular_price is not none %}
                 <strong>{{ row.regular_price|tr_money }} TL</strong>
                 {% if row.decision != 'create' %}<span class="muted">Mevcut {% if row.existing_regular_price is not none %}{{ row.existing_regular_price|tr_money }} TL{% else %}—{% endif %}</span>{% endif %}
+              {% elif 'Perakende fiyat (temizle)' in row.changes %}<span class="preview-clear">Temizlenecek{% if row.existing_regular_price is not none %} · mevcut {{ row.existing_regular_price|tr_money }} TL{% endif %}</span>
               {% elif row.decision == 'create' %}<span class="muted">—</span>
               {% else %}<span class="muted">Değişmez · mevcut {% if row.existing_regular_price is not none %}{{ row.existing_regular_price|tr_money }} TL{% else %}—{% endif %}</span>{% endif %}
             </div>

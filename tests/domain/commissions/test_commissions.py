@@ -76,6 +76,25 @@ def test_period_helpers_and_validation() -> None:
         )
 
 
+def test_period_validation_requires_exact_local_datetime_boundaries() -> None:
+    start, end = period_bounds(2026, 11)
+
+    with pytest.raises(ValueError, match="başlangıcı"):
+        validate_period(
+            period_key="2026-11",
+            valid_from=start.replace(hour=12),
+            valid_until=end,
+            status=CommissionPeriodStatus.ACTIVE,
+        )
+    with pytest.raises(ValueError, match="bitişi"):
+        validate_period(
+            period_key="2026-11",
+            valid_from=start,
+            valid_until=end.replace(second=0, microsecond=0),
+            status=CommissionPeriodStatus.ACTIVE,
+        )
+
+
 def test_rate_validation() -> None:
     assert _rate(PaymentChannel.POS, 2, "4", bank=None).bank_id is None
     assert (
@@ -305,6 +324,30 @@ def test_category_cap_cannot_be_raised_by_bank_limit() -> None:
     )
 
 
+def test_effective_installment_cap_uses_general_rates_per_missing_installment() -> None:
+    # Fictional rows/counts; only per-installment bank precedence is under test.
+    rates = [
+        *(
+            _rate(PaymentChannel.POS, installment, "0", bank=None)
+            for installment in range(1, 5)
+        ),
+        _rate(
+            PaymentChannel.POS,
+            2,
+            "0",
+            bank="fictional-test-bank",
+        ),
+    ]
+
+    assert effective_max_installments(
+        rates,
+        [],
+        channel=PaymentChannel.POS,
+        bank_id="fictional-test-bank",
+        product_group=ProductCommissionGroup.OTHER,
+        card_type=CardType.CONSUMER,
+        total=Decimal(100),
+    ) == 4
 
 
 def test_commission_percent_lookup() -> None:

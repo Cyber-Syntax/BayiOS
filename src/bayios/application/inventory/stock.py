@@ -5,6 +5,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from sqlalchemy.exc import IntegrityError
+
 from bayios.adapters.db.models.inventory import (
     StockCountItem,
     StockCountSession,
@@ -184,7 +186,20 @@ def add_product_category(
         name_normalized=normalized,
         commission_group=commission_group,
     )
-    uow.products.add_category(category)
+    try:
+        uow.products.add_category(category)
+    except IntegrityError as exc:
+        constraint_name = getattr(
+            getattr(exc.orig, "diag", None), "constraint_name", None
+        )
+        if constraint_name not in {
+            "uq_product_categories_name",
+            "uq_product_categories_name_normalized",
+        }:
+            raise
+        raise ValidationError(
+            f"'{canonical}' adında bir kategori zaten mevcut."
+        ) from exc
     return category
 
 

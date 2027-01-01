@@ -275,24 +275,28 @@ class CampaignContract:
         )
 
     @property
-    def explicit_benefit_links(self) -> tuple[CampaignProductLink, ...]:
+    def benefit_links(self) -> tuple[CampaignProductLink, ...]:
         return tuple(
             link
             for link in self.products
             if link.relation_type
             in (ProductRelationType.BENEFIT, ProductRelationType.RELATED)
-            and link.discount_type is not None
+        )
+
+    @property
+    def explicit_benefit_links(self) -> tuple[CampaignProductLink, ...]:
+        return tuple(
+            link
+            for link in self.benefit_links
+            if link.discount_type is not None
         )
 
     @property
     def legacy_benefit_links(self) -> tuple[CampaignProductLink, ...]:
-        if self.explicit_benefit_links:
-            return ()
         return tuple(
             link
-            for link in self.products
-            if link.relation_type
-            in (ProductRelationType.BENEFIT, ProductRelationType.RELATED)
+            for link in self.benefit_links
+            if link.discount_type is None
         )
 
     @property
@@ -306,10 +310,9 @@ class CampaignContract:
 
     @property
     def one_time_links(self) -> tuple[CampaignProductLink, ...]:
-        links = self.explicit_benefit_links or self.legacy_benefit_links
         return tuple(
             link
-            for link in links
+            for link in self.benefit_links
             if link.applies_per_unit is False
         )
 

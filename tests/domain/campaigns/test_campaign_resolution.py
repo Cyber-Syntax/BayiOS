@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import Decimal
 
+import bayios.domain.campaigns as campaign_domain
 from bayios.domain.campaigns import (
     BasePriceType,
     CampaignContract,
@@ -297,6 +298,64 @@ def test_legacy_one_time_link_is_exposed_as_one_time() -> None:
     assert len(contract.legacy_benefit_links) == 1
     assert len(contract.one_time_links) == 1
     assert [link.applies_per_unit for link in contract.one_time_links] == [False]
+
+
+def test_mixed_benefit_links_apply_explicit_and_campaign_discounts() -> None:
+    contract = CampaignContract(
+        name="Sentetik karma kampanya",
+        campaign_type=CampaignType.PRODUCT_DISCOUNT,
+        starts_at=NOW,
+        ends_at=NOW,
+        base_price_type=BasePriceType.REGULAR,
+        discount_type=DiscountType.PERCENT,
+        discount_value=Decimal(10),
+        products=(
+            CampaignProductLink(
+                "p1",
+                "Sentetik ürün 1",
+                ProductRelationType.BENEFIT,
+                discount_type=DiscountType.PERCENT,
+                discount_value=Decimal(20),
+            ),
+            CampaignProductLink(
+                "p2", "Sentetik ürün 2", ProductRelationType.BENEFIT
+            ),
+        ),
+    )
+
+    assert len(contract.explicit_benefit_links) == 1
+    assert len(contract.legacy_benefit_links) == 1
+    assert len(contract.benefit_links) == 2
+
+    result = resolve_basket(
+        [
+            BasketLine("l1", "p1", None, 1, Decimal(100), None),
+            BasketLine("l2", "p2", None, 1, Decimal(200), None),
+        ],
+        _campaigns(contract),
+    )
+
+    assert result.lines["l1"].unit_discount == Decimal("20.00")
+    assert result.lines["l2"].unit_discount == Decimal("20.00")
+
+
+def test_campaign_package_keeps_dealer_pricing_exports() -> None:
+    expected = {
+        "DEFAULT_DEALER_DISCOUNT_PERCENT",
+        "HUNDRED",
+        "ZERO",
+        "quantize_money",
+        "validate_dealer_percent",
+    }
+
+    assert expected.issubset(set(campaign_domain.__all__))
+    assert isinstance(campaign_domain.DEFAULT_DEALER_DISCOUNT_PERCENT, Decimal)
+    assert campaign_domain.HUNDRED == Decimal(100)
+    assert campaign_domain.ZERO == Decimal(0)
+    assert campaign_domain.quantize_money(Decimal("1.005")) == Decimal("1.01")
+    assert campaign_domain.validate_dealer_percent(campaign_domain.ZERO) == (
+        campaign_domain.ZERO
+    )
 
 
 def test_legacy_one_time_link_is_allocated_once_not_per_unit() -> None:
