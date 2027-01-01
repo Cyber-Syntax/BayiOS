@@ -329,7 +329,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Ürün düzenleme modalında kategori, nakit/kart taban fiyatı, bayi notu, scraper ID ve fiziksel stok alanları bulunur; kategori ana verisi Ayarlar’dadır.
 - Ürün detayındaki “Düzenle” ve teklif detayından açılan ürün modalı aynı `products/_edit_modal.html` formunu kullanır. Form alanı, doğrulaması ve düzeni için tek kaynak bu ortak parçadır; değişiklik iki ekranda da otomatik görünmelidir. Teklif modalı şu an tek kullanım yeridir; diğer ekranlara eklenmesi bu kuralı değiştirmez.
 - Teklif içindeki ürün düzenleme modalında “Ürün Detayını Aç” bağlantısı ürün detayını yeni sekmede açar; teklif ve modal mevcut sekmede korunur.
-- Teklif kâr özetinde “Teklif Maliyetlerini Güncelle” eylemi her zaman bulunur ve değişmiş ürün maliyetlerini yalnızca kullanıcı seçtiğinde teklif snapshot'larına uygular. Eksik maliyet varsa bunun üzerinde ayrı “Eksik Maliyeti Güncelle” eylemi gösterilir.
+- Teklif kâr özetinde “Teklif Maliyetlerini Güncelle” eylemi her zaman bulunur ve değişmiş ürün maliyetlerini yalnızca kullanıcı seçtiğinde teklif snapshot'larına uygular. Eksik maliyet varsa uyarı metni ayrıca gösterilir; ikinci bir maliyet güncelleme butonu olmaz.
 - Aktif kampanya satırında “Kampanyayı aç” eylemi indirim/hediye bilgi satırının sağındadır; mobilde “Aç” olarak kısalır.
 - “Fiyat ve stok” ile kampanya satırlarının üst/alt boşlukları aynı ritimdedir; iç içe kart yoktur.
 
@@ -367,7 +367,7 @@ Doğrulama: 320, 360, 390 ve 1440 px'de toplu işlem paneli açıkken `document.
 - Teklif düzenleyicide Vazgeç / Teklif Oluştur veya Kaydet eylemleri ekran altındaki yapışkan çubukta kalır; telefonda nakit/kart toplamı da çubukta gösterilir.
 - Sepet satırında adet için kompakt artır/azalt kontrolü, silme için küçük ve erişilebilir × eylemi bulunur. × kontrolünün dokunma/odak davranışı korunur.
 - Detay: toplamlar, kâr/komisyon kartı, durum geçmişi, A5, rezervasyon/teslim eylemleri, silme (iki onay). Mobilde kâr/komisyon ve teklif satırları tablo değil karttır. Teklif satırları masaüstünde de yatay kaydırmaz; tüm kolonlar kapsayıcıya sığar.
-- Teklif detayında maliyeti eksik satır varsa **Eksik Maliyeti Güncelle** her durumda görünür; tüm satırların maliyeti doluysa görünmez.
+- Teklif detayında **Teklif Maliyetlerini Güncelle** her durumda görünür; maliyeti eksik satır varsa ayrıca uyarı metni gösterilir, ayrı bir “Eksik Maliyeti Güncelle” butonu bulunmaz.
 - **Teslim Et (Hızlı Sat)** bir modal açar: stok yeterliyse onay ister; stok yetersizse eksik ürünleri ve mevcut stoğu gösterip zorunlu stok gerekçesi ister.
 - Teklif satırlarındaki ürün adları, ürün kaydı hâlâ mevcutsa ürün detayına bağlantıdır; silinmiş ürün adı düz metin kalır.
 - Telefonda “fiyat verme” odaklı akış; iç kâr/komisyon ilk ekranda değil, kapalı “İç bilgiler” bölümünde.

@@ -450,7 +450,7 @@ Teklifler fiyat katmanlarını ve önerileri gösterir; nihai nakit/kart birim f
 
 **Domain ve veri**
 
-- `commission_periods`: `period_key` (`YYYY-MM`), `valid_from`, `valid_until`, durum (`draft`, `active`, `archived`) ve `copied_from_id`. Ay başında yeni dönem önceki dönemi kopyalayarak açılır; geçmiş dönem değişmez.
+- `commission_periods`: `period_key` (`YYYY-MM`), `valid_from`, `valid_until`, durum (`draft`, `active`, `archived`) ve `copied_from_id`. Sınırlar Europe/Istanbul ayına göredir (ayın ilk günü 00:00 – son günü 23:59:59.999999). Ay başında yeni dönem önceki dönemi kopyalayarak açılır; geçmiş dönem değişmez.
 - `banks`: `name` (canonical görünen ad) ve `name_normalized` (unique). Yazım varyantları aynı kaydı verir; formdan hızlı ekleme `EnsureBank` use-case'i üzerinden çalışır.
 - `commission_rates`: dönem, kanal (`pos`, `odero`, `chippin`), isteğe bağlı banka kapsamı, ürün grubu, taksit ve isteğe bağlı yapılandırılmış tutar bandı. Eşik değerleri uygulama verisinden gelir; dokümanda sayısal örnek yayımlanmaz.
 - `commission_rates` tekilliği: `(period_id, scope_key)`; `scope_key` banka ve tutar bandı boş değerlerini `-` ile temsil eder. Çözümleme banka özel -> genel -> hata sırasıyla yapılır.

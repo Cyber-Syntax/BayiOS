@@ -3,6 +3,8 @@ import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
+import pytest
+
 from bayios.adapters.db.models.products import Product
 from bayios.application.imports import ProductIndex, preview_product_import
 from tests.fakes import FakeUnitOfWork
@@ -23,6 +25,29 @@ def test_preview_product_import_classifies_new_and_invalid_rows() -> None:
         "Perakende fiyat sayısal olmalıdır.",
         "Fiziksel stok negatif olmayan tam sayı olmalıdır.",
     )
+
+
+@pytest.mark.parametrize(
+    ("price", "quantity", "expected_error"),
+    [
+        ("NaN", "1", "Perakende fiyat sayısal olmalıdır."),
+        ("Infinity", "1", "Perakende fiyat sayısal olmalıdır."),
+        ("100", "NaN", "Fiziksel stok negatif olmayan tam sayı olmalıdır."),
+        ("100", "Infinity", "Fiziksel stok negatif olmayan tam sayı olmalıdır."),
+    ],
+)
+def test_preview_rejects_non_finite_prices_and_quantities(
+    price: str, quantity: str, expected_error: str
+) -> None:
+    source = (
+        "product_name,regular_price,quantity\n"
+        f"Synthetic product,{price},{quantity}\n"
+    ).encode()
+
+    row = preview_product_import(source).rows[0]
+
+    assert row.decision == "error"
+    assert expected_error in row.errors
 
 
 def test_preview_product_import_accepts_cp1254_semicolon_and_bom() -> None:
@@ -262,6 +287,20 @@ def test_preview_marks_real_catalog_change_as_update() -> None:
     assert row.decision == "update"
     assert row.changes == ("Perakende fiyat",)
     assert row.status_label == "Güncellenecek"
+
+
+def test_preview_dash_clears_existing_regular_price() -> None:
+    uow, _source = _indexed_catalog_uow()
+    source = b"external_id,product_name,regular_price\n100,07325 A,-\n"
+
+    row = preview_product_import(
+        source, index=ProductIndex.load(uow)
+    ).rows[0]
+
+    assert row.decision == "update"
+    assert row.clear_regular_price is True
+    assert row.regular_price is None
+    assert row.changes == ("Perakende fiyat (temizle)",)
 
 
 def test_preview_product_import_orders_problematic_update_create_skip() -> None:

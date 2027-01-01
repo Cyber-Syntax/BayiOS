@@ -463,6 +463,23 @@ def test_item_edit_and_removal_rules(
     assert len(final.items) == 1
 
 
+def test_reducing_quantity_to_closed_quantity_sets_terminal_status(
+    products: tuple[FakeUnitOfWork, Product, Product],
+) -> None:
+    uow, first, _second = products
+    reservation_id = _create(uow, NewReservationItem(first.id, 2))
+    item_id = _first_item_id(uow, reservation_id)
+    deliver_item(uow, item_id, 1, idempotency_key="reduce-closed-1")
+
+    update_reservation_item_quantity(uow, item_id, 1)
+
+    view = get_reservation_detail(uow, reservation_id, now=NOW)
+    assert view is not None
+    assert view.items[0].status == "delivered"
+    assert view.items[0].open_quantity == 0
+    assert view.items[0].events[-1].old_status != view.items[0].events[-1].new_status
+
+
 def test_update_reservation_header(
     products: tuple[FakeUnitOfWork, Product, Product],
 ) -> None:

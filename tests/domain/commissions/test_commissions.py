@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 
 from bayios.domain.commissions import (
+    COMMISSION_PERIOD_TIMEZONE,
     CardType,
     CommissionLimit,
     CommissionPeriodStatus,
@@ -47,8 +48,19 @@ def test_period_helpers_and_validation() -> None:
     start, end = period_bounds(2026, 11)
 
     assert period_key_for(datetime(2026, 11, 11, tzinfo=UTC)) == "2026-11"
-    assert start == datetime(2026, 11, 1, tzinfo=UTC)
+    assert period_key_for(datetime(2026, 12, 31, 22, tzinfo=UTC)) == "2027-01"
+    assert start == datetime(2026, 11, 1, tzinfo=COMMISSION_PERIOD_TIMEZONE)
     assert end.day == 30
+    assert end == datetime(
+        2026,
+        11,
+        30,
+        23,
+        59,
+        59,
+        999999,
+        tzinfo=COMMISSION_PERIOD_TIMEZONE,
+    )
     validate_period(
         period_key="2026-11",
         valid_from=start,
@@ -60,6 +72,25 @@ def test_period_helpers_and_validation() -> None:
             period_key="2026-11",
             valid_from=start,
             valid_until=datetime(2026, 11, 29, tzinfo=UTC),
+            status=CommissionPeriodStatus.ACTIVE,
+        )
+
+
+def test_period_validation_requires_exact_local_datetime_boundaries() -> None:
+    start, end = period_bounds(2026, 11)
+
+    with pytest.raises(ValueError, match="başlangıcı"):
+        validate_period(
+            period_key="2026-11",
+            valid_from=start.replace(hour=12),
+            valid_until=end,
+            status=CommissionPeriodStatus.ACTIVE,
+        )
+    with pytest.raises(ValueError, match="bitişi"):
+        validate_period(
+            period_key="2026-11",
+            valid_from=start,
+            valid_until=end.replace(second=0, microsecond=0),
             status=CommissionPeriodStatus.ACTIVE,
         )
 
@@ -293,6 +324,30 @@ def test_category_cap_cannot_be_raised_by_bank_limit() -> None:
     )
 
 
+def test_effective_installment_cap_uses_general_rates_per_missing_installment() -> None:
+    # Fictional rows/counts; only per-installment bank precedence is under test.
+    rates = [
+        *(
+            _rate(PaymentChannel.POS, installment, "0", bank=None)
+            for installment in range(1, 5)
+        ),
+        _rate(
+            PaymentChannel.POS,
+            2,
+            "0",
+            bank="fictional-test-bank",
+        ),
+    ]
+
+    assert effective_max_installments(
+        rates,
+        [],
+        channel=PaymentChannel.POS,
+        bank_id="fictional-test-bank",
+        product_group=ProductCommissionGroup.OTHER,
+        card_type=CardType.CONSUMER,
+        total=Decimal(100),
+    ) == 4
 
 
 def test_commission_percent_lookup() -> None:

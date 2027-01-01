@@ -10,6 +10,7 @@ from decimal import Decimal
 
 import pytest
 
+from bayios.adapters.db.models.products import Product
 from bayios.application.errors import ImportFormatError
 from bayios.application.imports import commit_product_import
 from bayios.domain.products import ActorContext
@@ -54,6 +55,37 @@ def test_commit_creates_new_products_and_history_and_movements() -> None:
     assert movements[0].quantity_before == 0
     assert movements[0].quantity_after == 5
     assert movements[0].note == "İlk içe aktarma: test.csv"
+
+
+def test_commit_clears_existing_regular_price_with_dash() -> None:
+    uow = FakeUnitOfWork()
+    product = Product(
+        id=uuid.uuid4(),
+        external_id="SYNTHETIC-CLEAR",
+        name="Synthetic clear-price product",
+        name_normalized="synthetic clear-price product",
+        regular_price=Decimal("1200.00"),
+        physical_stock=1,
+    )
+    uow.products.add(product)
+
+    result = commit_product_import(
+        uow=uow,
+        file_name="test.csv",
+        file_type="csv",
+        source=(
+            b"external_id,product_name,regular_price\n"
+            b"SYNTHETIC-CLEAR,Synthetic clear-price product,-\n"
+        ),
+    )
+
+    history = uow.products.get_price_history(product.id)
+    assert result.updated_count == 1
+    assert result.error_count == 0
+    assert product.regular_price is None
+    assert [(item.old_value, item.new_value) for item in history] == [
+        (Decimal("1200.00"), None)
+    ]
 
 
 def test_commit_assigns_and_auto_creates_category() -> None:

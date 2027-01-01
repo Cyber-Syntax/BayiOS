@@ -792,45 +792,7 @@ def _post_offer(
     return client.post("/offers", data=data, follow_redirects=False)
 
 
-def test_accepted_offer_can_refresh_missing_cost(
-    client: TestClient, fake_uow: FakeUnitOfWork
-) -> None:
-    product = next(iter(fake_uow.products.get_all()))
-    product.cost_price = None
-    created = _post_offer(client, product.id)
-    assert created.status_code == 303
-    offer_id = _offer_id_from_location(created.headers["location"])
-    client.post(
-        f"/offers/{offer_id}/status", data={"target_status": "presented"}
-    )
-    client.post(
-        f"/offers/{offer_id}/status", data={"target_status": "accepted"}
-    )
-    product.cost_price = Decimal("30000.00")
-
-    detail = client.get(f"/offers/{offer_id}")
-    assert "Eksik Maliyeti Güncelle" in detail.text
-
-    response = client.post(
-        f"/offers/{offer_id}/refresh-costs", follow_redirects=False
-    )
-    assert response.status_code == 303
-    page = client.get(response.headers["location"])
-    assert "1 eksik maliyet satırı güncellendi." in page.text
-    assert "Eksik Maliyeti Güncelle" not in page.text
-
-    stored = get_offer_detail(fake_uow, offer_id)
-    assert stored is not None
-    assert stored.items[0].cost_price_snapshot == Decimal("30000.00")
-
-    repeated = client.post(
-        f"/offers/{offer_id}/refresh-costs", follow_redirects=False
-    )
-    repeated_page = client.get(repeated.headers["location"])
-    assert "maliyeti eksik satır yok" in repeated_page.text
-
-
-def test_draft_offer_can_refresh_missing_cost(
+def test_offer_detail_offers_only_sync_action_for_missing_costs(
     client: TestClient, fake_uow: FakeUnitOfWork
 ) -> None:
     product = next(iter(fake_uow.products.get_all()))
@@ -842,16 +804,28 @@ def test_draft_offer_can_refresh_missing_cost(
     detail = client.get(f"/offers/{offer_id}")
     assert detail.status_code == 200
     assert "Taslak" in detail.text
-    assert "Eksik Maliyeti Güncelle" in detail.text
+    assert "Bazı satırlarda maliyet tanımlı değil" in detail.text
+    assert "Teklif Maliyetlerini Güncelle" in detail.text
+    assert "Eksik Maliyeti Güncelle" not in detail.text
+    assert f'action="/offers/{offer_id}/refresh-costs"' not in detail.text
 
     product.cost_price = Decimal("30000.00")
     response = client.post(
-        f"/offers/{offer_id}/refresh-costs", follow_redirects=False
+        f"/offers/{offer_id}/sync-costs", follow_redirects=False
     )
     assert response.status_code == 303
     page = client.get(response.headers["location"])
-    assert "1 eksik maliyet satırı güncellendi." in page.text
-    assert "Eksik Maliyeti Güncelle" not in page.text
+    assert "1 teklif satırının maliyeti güncel ürün maliyetiyle eşitlendi." in page.text
+    assert "Bazı satırlarda maliyet tanımlı değil" not in page.text
+
+    stored = get_offer_detail(fake_uow, offer_id)
+    assert stored is not None
+    assert stored.items[0].cost_price_snapshot == Decimal("30000.00")
+
+    removed = client.post(
+        f"/offers/{offer_id}/refresh-costs", follow_redirects=False
+    )
+    assert removed.status_code == 404
 
 
 def test_offer_cost_sync_is_available_and_explicitly_updates_snapshot(

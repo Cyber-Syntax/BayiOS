@@ -49,6 +49,7 @@ def test_create_period_add_rate_and_activate(
     detail = client.get(location)
     assert detail.status_code == 200
     assert "2026-11" in detail.text
+    assert "01.11.2026 – 30.11.2026" in detail.text
 
     rate = client.post(
         f"{location}/rates",

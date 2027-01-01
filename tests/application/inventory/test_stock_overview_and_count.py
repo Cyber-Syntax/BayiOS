@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from bayios.adapters.db.models.inventory import StockMovement
 from bayios.adapters.db.models.products import Product, ProductCategory
@@ -20,6 +22,7 @@ from bayios.application.inventory import (
     save_and_complete_stock_count,
     save_counted_quantities,
 )
+from bayios.application.settings import merge_categories
 from bayios.domain.products import ActorContext
 from tests.fakes import FakeUnitOfWork
 
@@ -357,3 +360,69 @@ def test_create_product_category_rejects_duplicate_names() -> None:
 
     with pytest.raises(ValidationError, match="zaten mevcut"):
         create_product_category(uow, "Beyaz Eşya")
+
+
+def test_create_product_category_translates_concurrent_unique_violation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uow = FakeUnitOfWork()
+
+    class UniqueViolation(Exception):
+        diag = SimpleNamespace(
+            constraint_name="uq_product_categories_name_normalized"
+        )
+
+    def fail_add_category(_category: ProductCategory) -> None:
+        raise IntegrityError("INSERT", {}, UniqueViolation())
+
+    monkeypatch.setattr(uow.products, "add_category", fail_add_category)
+
+    with pytest.raises(ValidationError, match="zaten mevcut"):
+        create_product_category(uow, "Beyaz Eşya")
+
+
+def test_create_product_category_does_not_translate_other_integrity_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uow = FakeUnitOfWork()
+
+    class OtherViolation(Exception):
+        diag = SimpleNamespace(constraint_name="commission_group_valid")
+
+    def fail_add_category(_category: ProductCategory) -> None:
+        raise IntegrityError("INSERT", {}, OtherViolation())
+
+    monkeypatch.setattr(uow.products, "add_category", fail_add_category)
+
+    with pytest.raises(IntegrityError):
+        create_product_category(uow, "Beyaz Eşya")
+
+
+def test_refresh_category_count_remains_scoped_after_category_merge() -> None:
+    uow = FakeUnitOfWork()
+    source = ProductCategory(
+        id=uuid.uuid4(), name="Kaynak", name_normalized="kaynak"
+    )
+    target = ProductCategory(
+        id=uuid.uuid4(), name="Hedef", name_normalized="hedef"
+    )
+    other = ProductCategory(
+        id=uuid.uuid4(), name="Başka", name_normalized="başka"
+    )
+    for category in (source, target, other):
+        uow.products.add_category(category)
+    _add_product(
+        uow, "Kaynak ürünü", physical_stock=1, category_id=source.id
+    )
+    _add_product(uow, "Hedef ürünü", physical_stock=2, category_id=target.id)
+    _add_product(uow, "Başka ürün", physical_stock=3, category_id=other.id)
+    session = open_stock_count_session(uow, category_id=source.id)
+
+    merge_categories(uow, source.id, target.id)
+    refreshed = refresh_stock_count_session(uow, session.id)
+
+    assert refreshed.category_id == target.id
+    assert {item.product_name for item in refreshed.items} == {
+        "Kaynak ürünü",
+        "Hedef ürünü",
+    }

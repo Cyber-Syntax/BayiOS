@@ -12,15 +12,17 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
-from bayios.adapters.db.models.products import Product
+from bayios.adapters.db.models.products import Product, ProductCategory
 from bayios.adapters.db.unit_of_work import SqlAlchemyUnitOfWork
 from bayios.application.errors import ConflictError
 from bayios.application.inventory import (
     cancel_stock_count_session,
     get_stock_count_session,
     open_stock_count_session,
+    refresh_stock_count_session,
     save_and_complete_stock_count,
 )
+from bayios.application.settings import merge_categories
 
 TEST_DATABASE_URL = os.environ.get("BAYIOS_TEST_DATABASE_URL")
 
@@ -138,3 +140,62 @@ def test_cancelling_completed_count_refuses_changed_stock(
         cancel_stock_count_session(SqlAlchemyUnitOfWork(session_factory), view.id)
 
     assert _stock(session_factory, product_id) == 4
+
+
+def test_category_merge_preserves_open_stock_count_scope(
+    session_factory: sessionmaker[Session],
+) -> None:
+    source = ProductCategory(
+        id=uuid.uuid4(), name="Source category", name_normalized="source category"
+    )
+    target = ProductCategory(
+        id=uuid.uuid4(), name="Target category", name_normalized="target category"
+    )
+    other = ProductCategory(
+        id=uuid.uuid4(), name="Other category", name_normalized="other category"
+    )
+    session = session_factory()
+    try:
+        session.add_all([source, target, other])
+        session.add_all(
+            [
+                Product(
+                    id=uuid.uuid4(),
+                    name="Source product",
+                    name_normalized="source product",
+                    category_id=source.id,
+                    physical_stock=1,
+                ),
+                Product(
+                    id=uuid.uuid4(),
+                    name="Target product",
+                    name_normalized="target product",
+                    category_id=target.id,
+                    physical_stock=2,
+                ),
+                Product(
+                    id=uuid.uuid4(),
+                    name="Other product",
+                    name_normalized="other product",
+                    category_id=other.id,
+                    physical_stock=3,
+                ),
+            ]
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    view = open_stock_count_session(
+        SqlAlchemyUnitOfWork(session_factory), category_id=source.id
+    )
+    merge_categories(SqlAlchemyUnitOfWork(session_factory), source.id, target.id)
+    refreshed = refresh_stock_count_session(
+        SqlAlchemyUnitOfWork(session_factory), view.id
+    )
+
+    assert refreshed.category_id == target.id
+    assert {item.product_name for item in refreshed.items} == {
+        "Source product",
+        "Target product",
+    }

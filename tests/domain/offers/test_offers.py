@@ -4,13 +4,17 @@ from decimal import Decimal
 
 import pytest
 
-from bayios.domain.commissions import ProfitTargetType
+import bayios.domain.offers as offers_domain
 from bayios.domain.offers import (
     OfferPriceLayers,
     OfferStatus,
     PaymentType,
+    ProfitTargetType,
+    ReferencePrice,
+    calculate_reference_price,
     ensure_status_transition,
     pos_value_for_target,
+    quantize_money,
     quote_offer_item,
     summarize_offer,
 )
@@ -143,6 +147,21 @@ def test_missing_base_price_returns_warning() -> None:
     assert quote.base_price is None
     assert quote.unit_price_cash is None
     assert quote.warnings
+
+
+def test_offer_package_keeps_reference_price_exports() -> None:
+    expected = {
+        "ProfitTargetType",
+        "ReferencePrice",
+        "calculate_reference_price",
+        "quantize_money",
+    }
+
+    assert expected.issubset(set(offers_domain.__all__))
+    assert ProfitTargetType.FIXED_AMOUNT.value == "fixed_amount"
+    assert ReferencePrice.__name__ == "ReferencePrice"
+    assert callable(calculate_reference_price)
+    assert quantize_money(Decimal("1.005")) == Decimal("1.01")
 
 
 def test_pos_value_for_target_inverts_percent_discount() -> None:
