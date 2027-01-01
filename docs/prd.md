@@ -1105,6 +1105,7 @@ Aşağıdaki model ilişkisel PostgreSQL yapısı için başlangıç önerisidir
 **commission_periods**
 
 - `id`, `period_key` (`YYYY-MM`), `valid_from`, `valid_until`
+- Sınırlar Europe/Istanbul ayına göredir; dönem ayın ilk günü 00:00'da başlar, son günü 23:59:59.999999'da biter.
 - `status` (`draft`, `active`, `archived`), `copied_from_id` (nullable)
 - `note`, `created_at`, `updated_at`, `created_by_name` (nullable)
 

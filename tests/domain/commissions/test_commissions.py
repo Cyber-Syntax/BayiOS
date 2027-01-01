@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 
 from bayios.domain.commissions import (
+    COMMISSION_PERIOD_TIMEZONE,
     CardType,
     CommissionLimit,
     CommissionPeriodStatus,
@@ -47,8 +48,19 @@ def test_period_helpers_and_validation() -> None:
     start, end = period_bounds(2026, 11)
 
     assert period_key_for(datetime(2026, 11, 11, tzinfo=UTC)) == "2026-11"
-    assert start == datetime(2026, 11, 1, tzinfo=UTC)
+    assert period_key_for(datetime(2026, 12, 31, 22, tzinfo=UTC)) == "2027-01"
+    assert start == datetime(2026, 11, 1, tzinfo=COMMISSION_PERIOD_TIMEZONE)
     assert end.day == 30
+    assert end == datetime(
+        2026,
+        11,
+        30,
+        23,
+        59,
+        59,
+        999999,
+        tzinfo=COMMISSION_PERIOD_TIMEZONE,
+    )
     validate_period(
         period_key="2026-11",
         valid_from=start,

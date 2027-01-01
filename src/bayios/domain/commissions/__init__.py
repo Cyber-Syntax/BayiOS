@@ -3,14 +3,16 @@ from __future__ import annotations
 import calendar
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
+from zoneinfo import ZoneInfo
 
 MONEY_QUANTUM = Decimal("0.01")
 ZERO = Decimal(0)
 HUNDRED = Decimal(100)
 ODERO_THRESHOLD = Decimal("20000.00")
+COMMISSION_PERIOD_TIMEZONE = ZoneInfo("Europe/Istanbul")
 
 
 CARD_NETWORKS = (
@@ -448,6 +450,8 @@ def commission_percent_for(
 
 
 def period_key_for(moment: date | datetime) -> str:
+    if isinstance(moment, datetime) and moment.tzinfo is not None:
+        moment = moment.astimezone(COMMISSION_PERIOD_TIMEZONE)
     return f"{moment.year:04d}-{moment.month:02d}"
 
 
@@ -455,9 +459,26 @@ def period_bounds(year: int, month: int) -> tuple[datetime, datetime]:
     if not 1 <= month <= 12:
         raise ValueError("Ay 1 ile 12 arasında olmalıdır.")
     last_day = calendar.monthrange(year, month)[1]
-    start = datetime(year, month, 1, tzinfo=UTC)
-    end = datetime(year, month, last_day, 23, 59, 59, 999999, tzinfo=UTC)
+    start = datetime(
+        year, month, 1, tzinfo=COMMISSION_PERIOD_TIMEZONE
+    )
+    end = datetime(
+        year,
+        month,
+        last_day,
+        23,
+        59,
+        59,
+        999999,
+        tzinfo=COMMISSION_PERIOD_TIMEZONE,
+    )
     return start, end
+
+
+def _period_date(value: datetime) -> date:
+    if value.tzinfo is not None:
+        return value.astimezone(COMMISSION_PERIOD_TIMEZONE).date()
+    return value.date()
 
 
 def next_month(year: int, month: int, offset: int = 1) -> tuple[int, int]:
@@ -478,9 +499,9 @@ def validate_period(
     except (ValueError, AttributeError) as exc:
         raise ValueError("Dönem anahtarı YYYY-MM biçiminde olmalıdır.") from exc
     expected_start, expected_end = period_bounds(year, month)
-    if valid_from.date() != expected_start.date():
+    if _period_date(valid_from) != expected_start.date():
         raise ValueError("Dönem başlangıcı ayın ilk günü olmalıdır.")
-    if valid_until.date() != expected_end.date():
+    if _period_date(valid_until) != expected_end.date():
         raise ValueError("Dönem bitişi ayın son günü olmalıdır.")
     if status not in CommissionPeriodStatus:
         raise ValueError("Geçersiz komisyon dönemi durumu.")
